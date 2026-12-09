@@ -1,0 +1,503 @@
+/* Buildings: sidebar palette, drag & drop placement on the isometric field. */
+(function () {
+  'use strict';
+
+  var G = window.IsoMap;
+  var SIZE = G.SIZE, TW = G.TW, TH = G.TH, W = G.W, H = G.H;
+  var overlay = G.overlay, octx = G.octx;
+
+  var FOOT = 3;                         // each building covers 3 x 3 tiles
+  var SPRITE_W = 302, SPRITE_H = 256;   // source art size
+  var SCALE = (FOOT * TW) / 300;        // art floor (~300px wide) -> footprint width
+  var STORE_KEY = 'clashoftrash.save.v2';
+  var STARTING_GOLD = 2000;             // gold at the start of a new game
+  var INCOME = 2;                       // passive gold per second
+  var TOWN_HALL_ID = 'isometricroomtileset (67).png';
+  var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
+
+  var canvas = document.getElementById('buildings');
+  canvas.width = W;
+  canvas.height = H;
+  var ctx = canvas.getContext('2d');
+
+  var palette = document.getElementById('palette');
+  var sidebar = document.getElementById('sidebar');
+  var ghost = document.getElementById('ghost');
+  var countEl = document.getElementById('count');
+  var goldEl = document.getElementById('gold');
+  var coinEl = document.getElementById('coin');
+  var toastEl = document.getElementById('toast');
+  var editBtn = document.getElementById('editBtn');
+  var shopBtn = document.getElementById('shopBtn');
+  var shopEl = document.getElementById('shop');
+  var shopGrid = document.getElementById('shopGrid');
+  var shopGoldEl = document.getElementById('shopGold');
+  var shopCoinEl = document.getElementById('shopCoin');
+  var editing = false;
+  var toastTimer = null;
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  function coinHTML() {
+    return coinSrc
+      ? '<img class="coin" alt="" draggable="false" src="' + coinSrc + '">'
+      : '<span class="coin default"></span>';
+  }
+
+  /* Refresh the gold counter, the Shop popup and the sidebar. */
+  function updateShop() {
+    goldEl.textContent = gold.toLocaleString();
+    shopGoldEl.textContent = gold.toLocaleString();
+    Array.prototype.forEach.call(shopGrid.children, function (el) {
+      var b = byId[el.dataset.id];
+      var poor = !!b && b.price > gold;
+      el.classList.toggle('poor', poor);
+      el.querySelector('button').disabled = poor;
+      var n = inv[el.dataset.id] || 0;
+      el.querySelector('.owned').textContent = n ? 'Owned: ' + n : '';
+    });
+  }
+
+  /* Sidebar: only buildings that were paid for and are not placed yet. */
+  function renderPalette() {
+    palette.innerHTML = '';
+    var any = false;
+    catalog.forEach(function (b) {
+      var n = inv[b.id] || 0;
+      if (b.townHall || n <= 0) return;
+      any = true;
+      var el = document.createElement('div');
+      el.className = 'item';
+      el.dataset.id = b.id;
+      el.title = b.name + ' (owned: ' + n + ')';
+      el.innerHTML = '<img alt="" draggable="false"><span></span><div class="qty"></div>';
+      el.querySelector('img').src = b.src;
+      el.querySelector('span').textContent = b.name;
+      el.querySelector('.qty').textContent = 'x' + n;
+      palette.appendChild(el);
+    });
+    if (!any) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'No unplaced buildings. Buy some in the Shop.';
+      palette.appendChild(e);
+    }
+  }
+
+  function addInv(id, d) {
+    inv[id] = Math.max(0, (inv[id] || 0) + d);
+    if (!inv[id]) delete inv[id];
+  }
+
+  /* ---------- Shop popup ---------- */
+
+  function buildShop() {
+    shopGrid.innerHTML = '';
+    catalog.forEach(function (b) {
+      if (b.townHall) return;
+      var el = document.createElement('div');
+      el.className = 'shop-item';
+      el.dataset.id = b.id;
+      el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
+        '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
+      el.querySelector('img').src = b.src;
+      el.querySelector('.name').textContent = b.name;
+      el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
+      shopGrid.appendChild(el);
+    });
+  }
+
+  function openShop() { shopEl.hidden = false; updateShop(); }
+  function closeShop() { shopEl.hidden = true; }
+
+  shopBtn.addEventListener('click', openShop);
+  document.getElementById('shopClose').addEventListener('click', closeShop);
+  shopEl.addEventListener('pointerdown', function (e) { if (e.target === shopEl) closeShop(); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !shopEl.hidden) closeShop(); });
+
+  shopGrid.addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    var item = e.target.closest('.shop-item');
+    if (!btn || !item || btn.disabled) return;
+    var b = byId[item.dataset.id];
+    if (!b || b.price > gold) { toast('Not enough gold'); return; }
+    gold -= b.price;
+    addInv(b.id, 1);
+    save();
+    renderPalette();
+    updateShop();
+    toast('Bought ' + b.name + '. Press Edit Base to place it.');
+  });
+
+  /* ---------- Edit Base toggle ---------- */
+
+  function setEditing(on) {
+    editing = on;
+    document.body.classList.toggle('editing', on);
+    editBtn.textContent = on ? 'Done' : 'Edit Base';
+    editBtn.classList.toggle('active', on);
+    if (on) renderPalette();
+    octx.clearRect(0, 0, W, H);
+  }
+
+  editBtn.addEventListener('click', function () { setEditing(!editing); });
+
+  var catalog = [];      // [{id, name, src, price, townHall}]
+  var byId = {};         // id -> catalog entry
+  var gold = STARTING_GOLD;
+  var coinSrc = null;    // currency icon (null = drawn default coin)
+  var images = {};       // id -> Image
+  var masks = {};        // id -> ImageData (for click hit-testing)
+  var inv = {};          // id -> number of paid-for buildings not placed yet
+  var placed = [];       // [{uid, id, x, y}]
+  var nextUid = 1;
+  var drag = null;
+
+  /* ---------- helpers ---------- */
+
+  function toCanvas(e) {
+    var r = overlay.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* Screen position of the sprite's top-left for a footprint anchored at (x, y). */
+  function spriteOrigin(x, y) {
+    var c = G.tileCenter(x + FOOT - 1, y + FOOT - 1); // front-most tile
+    return {
+      x: c.cx - (SPRITE_W * SCALE) / 2,
+      y: c.cy + TH / 2 - SPRITE_H * SCALE
+    };
+  }
+
+  function drawSprite(c, id, x, y, alpha) {
+    var img = images[id];
+    if (!img || !img.complete || !img.naturalWidth) return;
+    var o = spriteOrigin(x, y);
+    c.save();
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    c.restore();
+  }
+
+  function occupied(ignoreUid) {
+    var grid = {};
+    placed.forEach(function (b) {
+      if (b.uid === ignoreUid) return;
+      for (var dx = 0; dx < FOOT; dx++)
+        for (var dy = 0; dy < FOOT; dy++) grid[(b.x + dx) + ',' + (b.y + dy)] = true;
+    });
+    return grid;
+  }
+
+  function canPlace(x, y, ignoreUid) {
+    if (x < 0 || y < 0 || x + FOOT > SIZE || y + FOOT > SIZE) return false;
+    var grid = occupied(ignoreUid);
+    for (var dx = 0; dx < FOOT; dx++)
+      for (var dy = 0; dy < FOOT; dy++) if (grid[(x + dx) + ',' + (y + dy)]) return false;
+    return true;
+  }
+
+  /* ---------- drawing ---------- */
+
+  function sortedBuildings() {
+    return placed.slice().sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
+  }
+
+  function drawBuildings() {
+    ctx.clearRect(0, 0, W, H);
+    sortedBuildings().forEach(function (b) {
+      if (drag && drag.building && drag.building.uid === b.uid) return;
+      drawSprite(ctx, b.id, b.x, b.y);
+    });
+    countEl.textContent = placed.length + ' placed';
+  }
+
+  function footprint(c, x, y, fill, stroke) {
+    for (var dx = 0; dx < FOOT; dx++) {
+      for (var dy = 0; dy < FOOT; dy++) {
+        var t = G.tileCenter(x + dx, y + dy);
+        G.diamondPath(c, t.cx, t.cy, 1);
+        c.fillStyle = fill;
+        c.fill();
+        c.strokeStyle = stroke;
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+    }
+  }
+
+  function drawOverlay(hover) {
+    octx.clearRect(0, 0, W, H);
+    if (drag && drag.tile) {
+      var ok = drag.valid;
+      footprint(octx, drag.tile.x, drag.tile.y,
+        ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
+        ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
+      drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
+    } else if (hover) {
+      var c = G.tileCenter(hover.x, hover.y);
+      G.diamondPath(octx, c.cx, c.cy, 1);
+      octx.fillStyle = 'rgba(255,255,255,0.22)';
+      octx.fill();
+      octx.strokeStyle = 'rgba(255,255,255,0.95)';
+      octx.lineWidth = 2;
+      octx.stroke();
+    }
+  }
+
+  /* ---------- hit testing (pixel-accurate, topmost first) ---------- */
+
+  function maskFor(id) {
+    if (masks[id]) return masks[id];
+    var img = images[id];
+    if (!img || !img.naturalWidth) return null;
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    var cx = c.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    masks[id] = cx.getImageData(0, 0, c.width, c.height);
+    return masks[id];
+  }
+
+  function buildingAt(p) {
+    var list = sortedBuildings();
+    for (var i = list.length - 1; i >= 0; i--) {
+      var b = list[i];
+      var o = spriteOrigin(b.x, b.y);
+      var u = Math.floor((p.x - o.x) / SCALE);
+      var v = Math.floor((p.y - o.y) / SCALE);
+      if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) continue;
+      var m = maskFor(b.id);
+      if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
+    }
+    return null;
+  }
+
+  /* ---------- drag & drop ---------- */
+
+  function overSidebar(e) {
+    var r = sidebar.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  }
+
+  function setGhost(e) {
+    var r = overlay.getBoundingClientRect();
+    var w = SPRITE_W * SCALE * (r.width / W);
+    ghost.style.width = w + 'px';
+    ghost.style.transform = 'translate(' + (e.clientX - w / 2) + 'px,' + (e.clientY - w * 0.55) + 'px)';
+  }
+
+  function startDrag(e, opts) {
+    drag = {
+      kind: opts.kind, id: opts.id, building: opts.building || null,
+      offX: opts.offX, offY: opts.offY, tile: null, valid: false, pointerId: e.pointerId
+    };
+    ghost.src = images[opts.id] ? images[opts.id].src : '';
+    document.body.classList.add('dragging');
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+    drawBuildings();
+    update(e);
+  }
+
+  function update(e) {
+    var removing = drag.kind === 'move' && !byId[drag.id].townHall && overSidebar(e);
+    sidebar.classList.toggle('danger', removing);
+    drag.removing = removing;
+
+    var tile = removing ? null : G.pickTile(toCanvas(e).x, toCanvas(e).y);
+    if (tile) {
+      var ax = clamp(tile.x - drag.offX, 0, SIZE - FOOT);
+      var ay = clamp(tile.y - drag.offY, 0, SIZE - FOOT);
+      drag.tile = { x: ax, y: ay };
+      drag.valid = canPlace(ax, ay, drag.building && drag.building.uid);
+    } else {
+      drag.tile = null;
+      drag.valid = false;
+    }
+    ghost.style.display = drag.tile ? 'none' : 'block';
+    if (!drag.tile) setGhost(e);
+    drawOverlay();
+  }
+
+  function endDrag() {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('keydown', onKey);
+    document.body.classList.remove('dragging');
+    sidebar.classList.remove('danger');
+    ghost.style.display = 'none';
+    drag = null;
+    drawBuildings();
+    drawOverlay();
+  }
+
+  function onMove(e) { if (drag && e.pointerId === drag.pointerId) update(e); }
+
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    update(e);
+    if (drag.removing && drag.building) {
+      placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
+      addInv(drag.id, 1); // back into storage (already paid for)
+    } else if (drag.tile && drag.valid) {
+      if (drag.building) {
+        drag.building.x = drag.tile.x;
+        drag.building.y = drag.tile.y;
+      } else {
+        placed.push({ uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y });
+        addInv(drag.id, -1);
+      }
+    }
+    save();
+    endDrag();
+    renderPalette();
+    updateShop();
+  }
+
+  function onCancel() { endDrag(); }
+  function onKey(e) { if (e.key === 'Escape') endDrag(); }
+
+  /* From the sidebar: grab a new building. */
+  palette.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || drag || !editing) return;
+    var item = e.target.closest('.item');
+    if (!item || !(inv[item.dataset.id] > 0)) return;
+    e.preventDefault();
+    startDrag(e, { kind: 'new', id: item.dataset.id, offX: 1, offY: 1 });
+  });
+
+  /* From the field: pick up a placed building (keeps the grab offset). */
+  overlay.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || drag || !editing) return;
+    var p = toCanvas(e);
+    var b = buildingAt(p);
+    if (!b) return;
+    e.preventDefault();
+    var t = G.pickTile(p.x, p.y);
+    startDrag(e, {
+      kind: 'move', id: b.id, building: b,
+      offX: t ? clamp(t.x - b.x, 0, FOOT - 1) : 1,
+      offY: t ? clamp(t.y - b.y, 0, FOOT - 1) : 1
+    });
+  });
+
+  /* Hover feedback when not dragging. */
+  overlay.addEventListener('pointermove', function (e) {
+    if (drag) return;
+    if (!editing) { overlay.style.cursor = 'default'; return; }
+    var p = toCanvas(e);
+    var b = buildingAt(p);
+    overlay.style.cursor = b ? 'grab' : 'crosshair';
+    drawOverlay(b ? null : G.pickTile(p.x, p.y));
+    if (b) {
+      octx.clearRect(0, 0, W, H);
+      footprint(octx, b.x, b.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
+    }
+  });
+  overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
+  overlay.style.touchAction = 'none';
+
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!confirm('Reset the game? All buildings (including stored ones) are removed and gold goes back to ' + STARTING_GOLD + '.')) return;
+    newGame();
+    save();
+    drawBuildings();
+    renderPalette();
+    updateShop();
+  });
+
+  /* Passive income so the player can keep buying. */
+  setInterval(function () {
+    gold += INCOME;
+    updateShop();
+  }, 1000);
+  setInterval(save, 5000);
+
+  /* ---------- persistence ---------- */
+
+  function newGame() {
+    gold = STARTING_GOLD;
+    inv = {};
+    nextUid = 1;
+    placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        gold: gold,
+        inv: inv,
+        placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
+      }));
+    } catch (err) { /* ignore */ }
+  }
+
+  function restore() {
+    newGame();
+    try {
+      var data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (!data || !Array.isArray(data.placed)) return;
+      var list = [];
+      placed = [];
+      data.placed.forEach(function (b) {
+        if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y });
+      });
+      if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
+        placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
+      }
+      if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
+      if (data.inv && typeof data.inv === 'object') {
+        Object.keys(data.inv).forEach(function (id) {
+          var n = Math.floor(Number(data.inv[id]));
+          if (byId[id] && !byId[id].townHall && n > 0) inv[id] = n;
+        });
+      }
+    } catch (err) { newGame(); }
+  }
+
+  /* ---------- boot ---------- */
+
+  fetch('/api/currency')
+    .then(function (r) { return r.json(); })
+    .catch(function () { return { icon: null }; })
+    .then(function (c) {
+      coinSrc = c.icon;
+      coinEl.outerHTML = coinHTML().replace('class="coin', 'id="coin" class="coin');
+      shopCoinEl.outerHTML = coinHTML();
+      return fetch('/api/buildings');
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (list) {
+      catalog = list;
+      var pending = list.length;
+      list.forEach(function (b) {
+        byId[b.id] = b;
+        var img = new Image();
+        img.onload = img.onerror = function () {
+          if (--pending === 0) { restore(); drawBuildings(); renderPalette(); updateShop(); }
+          else if (placed.length) drawBuildings();
+        };
+        img.src = b.src;
+        images[b.id] = img;
+
+      });
+      buildShop();
+      updateShop();
+    })
+    .catch(function () {
+      palette.textContent = 'Could not load buildings. Start the app with "npm start".';
+    });
+})();
