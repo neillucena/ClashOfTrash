@@ -6,6 +6,14 @@ const port = process.env.PORT || 3000;
 
 const fs = require('fs');
 
+/* Supabase settings for the browser (the anon key is public by design; RLS protects data). */
+app.get('/api/config', (req, res) => {
+  res.json({
+    supabaseUrl: process.env.SUPABASE_URL || null,
+    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null
+  });
+});
+
 const buildingsDir = path.join(__dirname, 'images', 'buildings');
 
 /* Lists every image in images/buildings, sorted by the number in its name. */

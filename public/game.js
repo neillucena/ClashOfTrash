@@ -435,22 +435,24 @@
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
   }
 
-  function save() {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({
-        gold: gold,
-        inv: inv,
-        placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
-      }));
-    } catch (err) { /* ignore */ }
+  function snapshot() {
+    return {
+      gold: gold,
+      inv: inv,
+      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
+    };
   }
 
-  function restore() {
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (err) { /* ignore */ }
+    if (window.Game && typeof window.Game.onSave === 'function') window.Game.onSave(snapshot());
+  }
+
+  /* Load a save object (from localStorage or the cloud) into the game. */
+  function applyData(data) {
     newGame();
     try {
-      var data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (!data || !Array.isArray(data.placed)) return;
-      var list = [];
       placed = [];
       data.placed.forEach(function (b) {
         if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y });
@@ -467,6 +469,27 @@
       }
     } catch (err) { newGame(); }
   }
+
+  function restore() {
+    var data = null;
+    try { data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (err) { /* ignore */ }
+    applyData(data);
+  }
+
+  function refreshAll() {
+    drawBuildings();
+    renderPalette();
+    updateShop();
+  }
+
+  /* Hooks used by auth.js (Supabase cloud save). */
+  window.Game = {
+    ready: false,
+    onSave: null,
+    snapshot: snapshot,
+    load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
+    onReady: function () {}
+  };
 
   /* ---------- boot ---------- */
 
@@ -487,7 +510,7 @@
         byId[b.id] = b;
         var img = new Image();
         img.onload = img.onerror = function () {
-          if (--pending === 0) { restore(); drawBuildings(); renderPalette(); updateShop(); }
+          if (--pending === 0) { restore(); refreshAll(); window.Game.ready = true; window.Game.onReady(); }
           else if (placed.length) drawBuildings();
         };
         img.src = b.src;

@@ -54,3 +54,21 @@ the variant (0-2) is a softly different green shade.
 
 Draw the land back to front by `x + y` so taller sprites (buildings, units) can
 be layered correctly as they are added.
+
+## Accounts and cloud save (Supabase)
+
+1. Create a project at supabase.com.
+2. Open **SQL Editor**, paste `supabase/schema.sql` and run it. This creates the
+   `saves` table (gold, owned buildings, placed buildings) with Row Level
+   Security, so each player can only read and write their own row.
+3. In **Authentication > Providers** keep Email enabled. For quick testing you
+   can turn off "Confirm email".
+4. Copy `.env.example` values (Project Settings > API) and start the server:
+
+```bash
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_ANON_KEY=your-anon-key npm start
+```
+
+Use the **Account** button to create an account or log in. Progress is saved to
+your account automatically (and still to localStorage). Without the env vars the
+game works exactly as before, locally.
