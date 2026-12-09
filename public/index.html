@@ -407,6 +407,61 @@
     .viewport .canvas-wrap { transform-origin: 0 0; will-change: transform; max-width: none; margin: 0; }
     .viewport.zoomed #overlay { cursor: grab; }
 
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+      width: min(240px, 60%);
+      padding: 8px 10px 9px;
+      border: 2px solid #6d4b8f;
+      border-radius: 6px;
+      background: linear-gradient(#2d1b3d, #1f1230);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .hud-name {
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #f3e8ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .hud-xp {
+      position: relative;
+      height: 16px;
+      border: 1px solid #0d0715;
+      border-radius: 3px;
+      background: #120a1c;
+      overflow: hidden;
+    }
+
+    .hud-xp-fill {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(#5fd0e8, #2a86b4);
+      transition: width 0.3s ease;
+    }
+
+    .hud-xp-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
+    }
+
     .zoom-ctl {
       position: absolute;
       right: 10px;
@@ -504,6 +559,13 @@
           <canvas id="map" aria-label="Isometric 32 by 32 plain grassland"></canvas>
           <canvas id="buildings"></canvas>
           <canvas id="overlay"></canvas>
+        </div>
+        <div class="hud" aria-label="Player">
+          <div class="hud-name" id="hudName">Player</div>
+          <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">
+            <div class="hud-xp-fill" id="hudXpFill"></div>
+            <div class="hud-xp-text" id="hudXpText">Lv 1</div>
+          </div>
         </div>
         <div class="zoom-ctl" aria-label="Zoom">
           <button type="button" class="btn small" id="zoomIn" title="Zoom in">+</button>

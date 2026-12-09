@@ -49,6 +49,10 @@
   var marketAmountEl = document.getElementById('marketAmount');
   var marketGetEl = document.getElementById('marketGet');
   var marketSellBtn = document.getElementById('marketSell');
+  var hudNameEl = document.getElementById('hudName');
+  var hudXpFill = document.getElementById('hudXpFill');
+  var hudXpText = document.getElementById('hudXpText');
+  var hudXpBar = document.getElementById('hudXpBar');
   var editing = false;
   var toastTimer = null;
 
@@ -119,6 +123,34 @@
     if (!inv[id]) delete inv[id];
   }
 
+  /* ---------- Player HUD: display name + experience bar ---------- */
+
+  /* XP needed to go from level L to L+1: 100, 150, 200, ... */
+  function xpNeeded(level) { return 100 + (level - 1) * 50; }
+
+  function levelInfo() {
+    var level = 1, left = Math.floor(xp);
+    while (left >= xpNeeded(level)) { left -= xpNeeded(level); level++; }
+    return { level: level, into: left, need: xpNeeded(level) };
+  }
+
+  function updateHud() {
+    var i = levelInfo();
+    hudXpFill.style.width = (i.into / i.need * 100) + '%';
+    hudXpText.textContent = 'Lv ' + i.level + ' \u00b7 ' + i.into.toLocaleString() + ' / ' + i.need.toLocaleString();
+    hudXpBar.setAttribute('aria-valuenow', i.into);
+    hudXpBar.setAttribute('aria-valuemax', i.need);
+  }
+
+  function addXp(n) {
+    if (!(n > 0)) return;
+    var before = levelInfo().level;
+    xp += n;
+    var after = levelInfo().level;
+    updateHud();
+    if (after > before) toast('Level up! You are now level ' + after);
+  }
+
   /* ---------- Shop popup ---------- */
 
   function buildShop() {
@@ -152,6 +184,7 @@
     var b = byId[item.dataset.id];
     if (!b || b.price > gold) { toast('Not enough gold'); return; }
     gold -= b.price;
+    addXp(Math.floor(b.price / 10)); // buying earns experience
     addInv(b.id, 1);
     save();
     renderPalette();
@@ -197,6 +230,7 @@
     if (get < 1) { toast('Need at least ' + GRAINS_PER_GOLD + ' grains to sell'); return; }
     grains -= get * GRAINS_PER_GOLD;
     gold += get;
+    addXp(get); // 1 XP per gold earned at the market
     marketAmountEl.value = '';
     save();
     updateShop();
@@ -237,6 +271,7 @@
   var byId = {};         // id -> catalog entry
   var gold = STARTING_GOLD;
   var grains = STARTING_GRAINS;
+  var xp = 0;            // experience points (level is derived from this)
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
   var masks = {};        // id -> ImageData (for click hit-testing)
@@ -558,6 +593,7 @@
   function newGame() {
     gold = STARTING_GOLD;
     grains = STARTING_GRAINS;
+    xp = 0;
     inv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
@@ -568,7 +604,7 @@
       gold: gold,
       grains: grains,
       savedAt: Date.now(),
-      inv: inv,
+      inv: Object.assign({}, inv, { _xp: Math.floor(xp) }), // XP rides along in inv so no database change is needed
       placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
     };
   }
@@ -598,6 +634,7 @@
         grains += farmCount() * FARM_RATE * secs;
       }
       lastTick = Date.now();
+      if (data.inv && typeof data.inv._xp === 'number' && data.inv._xp > 0) xp = data.inv._xp;
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
           var n = Math.floor(Number(data.inv[id]));
@@ -617,6 +654,7 @@
     drawBuildings();
     renderPalette();
     updateShop();
+    updateHud();
   }
 
   /* Hooks used by auth.js (Supabase cloud save). */
@@ -626,6 +664,7 @@
     snapshot: snapshot,
     load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
     onReady: function () {},
+    setName: function (n) { hudNameEl.textContent = n || 'Player'; },
     /* Each account gets its own local save slot so accounts never share a world. */
     setUser: function (uid, blank) {
       STORE_KEY = uid ? STORE_BASE + '.' + uid : STORE_BASE;

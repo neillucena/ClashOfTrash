@@ -34,6 +34,9 @@
     whoEl.hidden = !on;
     logoutBtn.hidden = !on;
     if (on) whoEl.textContent = (user.user_metadata && user.user_metadata.username) || user.email;
+    if (on && window.Game && window.Game.setName) {
+      window.Game.setName((user.user_metadata && user.user_metadata.username) || (user.email || '').split('@')[0]);
+    }
   }
 
   /* ---------- cloud save ---------- */
