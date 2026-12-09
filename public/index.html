@@ -395,6 +395,30 @@
       line-height: 1.6;
     }
 
+    .viewport {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 18px;
+    }
+
+    .viewport .canvas-wrap { transform-origin: 0 0; will-change: transform; max-width: none; margin: 0; }
+    .viewport.zoomed #overlay { cursor: grab; }
+
+    .zoom-ctl {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .zoom-ctl .btn { background: rgba(16, 21, 15, 0.8); min-width: 44px; }
+
     .canvas-wrap {
       position: relative;
       width: 100%;
@@ -475,10 +499,17 @@
         <div id="palette" aria-label="Available buildings"></div>
       </aside>
 
-      <div class="canvas-wrap">
-        <canvas id="map" aria-label="Isometric 32 by 32 plain grassland"></canvas>
-        <canvas id="buildings"></canvas>
-        <canvas id="overlay"></canvas>
+      <div class="viewport" id="viewport">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="map" aria-label="Isometric 32 by 32 plain grassland"></canvas>
+          <canvas id="buildings"></canvas>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="zoom-ctl" aria-label="Zoom">
+          <button type="button" class="btn small" id="zoomIn" title="Zoom in">+</button>
+          <button type="button" class="btn small" id="zoomOut" title="Zoom out">&minus;</button>
+          <button type="button" class="btn small" id="zoomReset" title="Reset zoom"><span id="zoomLevel">100%</span></button>
+        </div>
       </div>
     </div>
     <div class="modal" id="shop" hidden>
@@ -525,6 +556,7 @@
   <script src="grassland.js"></script>
   <script src="render.js"></script>
   <script src="game.js"></script>
+  <script src="zoom.js"></script>
   <script src="auth.js"></script>
 </body>
 </html>

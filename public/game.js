@@ -481,6 +481,28 @@
     });
   });
 
+  /* Highlight a building: its footprint plus a soft white glow over the sprite's own pixels. */
+  var tintCanvas = document.createElement('canvas');
+  function highlightBuilding(b) {
+    octx.clearRect(0, 0, W, H);
+    footprint(octx, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
+    var img = images[b.id];
+    if (!img || !img.naturalWidth) return;
+    tintCanvas.width = img.naturalWidth;
+    tintCanvas.height = img.naturalHeight;
+    var t = tintCanvas.getContext('2d');
+    t.clearRect(0, 0, tintCanvas.width, tintCanvas.height);
+    t.drawImage(img, 0, 0);
+    t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = 'rgba(255,255,255,0.35)';
+    t.fillRect(0, 0, tintCanvas.width, tintCanvas.height);
+    var o = spriteOrigin(b.x, b.y);
+    octx.save();
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    octx.restore();
+  }
+
   /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm). */
   function townHallAt(e) {
     var b = buildingAt(toCanvas(e));
@@ -496,7 +518,13 @@
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
     if (drag) return;
-    if (!editing) { overlay.style.cursor = townHallAt(e) ? 'pointer' : 'default'; return; }
+    if (!editing) {
+      var hb = buildingAt(toCanvas(e));
+      var isHall = !!hb && !!byId[hb.id] && byId[hb.id].townHall;
+      overlay.style.cursor = isHall ? 'pointer' : 'default';
+      if (hb) highlightBuilding(hb); else octx.clearRect(0, 0, W, H);
+      return;
+    }
     var p = toCanvas(e);
     var b = buildingAt(p);
     overlay.style.cursor = b ? 'grab' : 'crosshair';
