@@ -172,6 +172,12 @@
     .market-get { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; color: #ffd95a; }
     .market-get .label { font-weight: 500; font-size: 13px; color: var(--muted); }
 
+    .tree-confirm-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+    .tree-confirm-body p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+    .tree-confirm-body p b { color: #ffd95a; }
+    .tree-confirm-actions { display: flex; gap: 10px; }
+    .tree-confirm-actions .btn { flex: 1; }
+
     .sidebar {
       position: sticky;
       top: 16px;
@@ -538,7 +544,7 @@
       <div class="gold" title="Your gold"><span id="coin"></span><span id="gold">0</span></div>
       <div class="gold grains" title="Your grains (produced by Farms)"><span id="grainCoin"></span><span id="grains">0</span></div>
       <span class="count" id="count">0 placed</span>
-      <span class="count" id="treeCount" title="Auto-grown trees. Cut one for 100 gold.">Trees 0/8</span>
+      <span class="count" id="treeCount" title="Auto-grown trees (3 per day). Cut one for 100 gold.">Trees 0/8</span>
       <span class="spacer"></span>
       <button type="button" class="btn primary" id="shopBtn">Shop</button>
       <button type="button" class="btn" id="editBtn">Edit Base</button>
@@ -609,10 +615,26 @@
         </div>
       </div>
     </div>
+    <div class="modal" id="treeConfirm" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Cut tree" style="width:min(400px,100%)">
+        <div class="modal-head">
+          <h2>Cut Tree</h2>
+          <button type="button" class="btn small" id="treeConfirmClose">Close</button>
+        </div>
+        <div class="tree-confirm-body">
+          <p>Cutting this tree costs <b>100 gold</b> and takes <b>10 seconds</b>.</p>
+          <div class="gold" style="margin-top:0" title="Your gold"><span id="treeConfirmCoin"></span><span id="treeConfirmGold">0</span></div>
+          <div class="tree-confirm-actions">
+            <button type="button" class="btn" id="treeCancel">Cancel</button>
+            <button type="button" class="btn primary" id="treeCut">Cut Tree (-100 gold)</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="toast"></div>
     <img id="ghost" alt="" draggable="false">
 
-    <footer>32 &times; 32 tiles &middot; 1024 buildable tiles &middot; plain grass &middot; trees grow on their own (max 8) &mdash; click one to cut it for 100 gold</footer>
+    <footer>32 &times; 32 tiles &middot; 1024 buildable tiles &middot; plain grass &middot; trees grow 3 per day (max 8) &mdash; click one to cut it for 100 gold in 10 seconds</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

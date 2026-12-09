@@ -16,12 +16,15 @@ browser tab keeps a shareable seed via `?seed=1337`.
 
 ## Trees
 
-Trees grow automatically (one every 15 seconds) until 8 are standing. The first
-3 trees appear when a fresh world starts. A tree occupies one tile and blocks
-building placement; click it and pay 100 gold to cut it down. Trees are stored
-with the rest of the save, so they survive reloads and follow the account to the
-cloud. The gameplay values are at the top of `public/game.js`
-(`TREE_COST`, `TREE_MAX`, `TREE_SPAWN_MS`, `TREE_START`).
+Trees grow automatically at **3 per day** (one every 8 hours) until 8 are
+standing; the first 3 appear when a fresh world starts. Growth uses a saved
+timestamp, so time spent offline is caught up on the next load. A tree occupies
+one tile and blocks building placement. Clicking a tree opens a confirmation
+dialog; paying **100 gold** starts a **10 second** cut with an on-map countdown,
+after which the tree disappears. Trees and cuts in progress are stored with the
+rest of the save, so they survive reloads and follow the account to the cloud.
+The gameplay values are at the top of `public/game.js` (`TREE_COST`, `TREE_MAX`,
+`TREE_PER_DAY`, `TREE_DESTROY_MS`, `TREE_START`).
 
 ## Files
 

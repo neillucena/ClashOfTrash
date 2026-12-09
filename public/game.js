@@ -17,7 +17,9 @@
   var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
   var TREE_COST = 100;                  // gold the player pays to cut one tree
   var TREE_MAX = 8;                     // at most this many trees on the field
-  var TREE_SPAWN_MS = 15000;            // a new tree grows this often (until TREE_MAX)
+  var TREE_PER_DAY = 3;                 // auto-grown trees per day
+  var TREE_SPAWN_MS = 24 * 60 * 60 * 1000 / TREE_PER_DAY; // one new tree every 8 hours
+  var TREE_DESTROY_MS = 10000;          // cutting a tree takes 10 seconds
   var TREE_START = 3;                   // trees a fresh world starts with
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
@@ -54,6 +56,10 @@
   var marketAmountEl = document.getElementById('marketAmount');
   var marketGetEl = document.getElementById('marketGet');
   var marketSellBtn = document.getElementById('marketSell');
+  var treeConfirmEl = document.getElementById('treeConfirm');
+  var treeConfirmGoldEl = document.getElementById('treeConfirmGold');
+  var treeConfirmCoinEl = document.getElementById('treeConfirmCoin');
+  var treeCutBtn = document.getElementById('treeCut');
   var hudNameEl = document.getElementById('hudName');
   var hudXpFill = document.getElementById('hudXpFill');
   var hudXpText = document.getElementById('hudXpText');
@@ -87,6 +93,7 @@
     grainsEl.textContent = Math.floor(grains).toLocaleString();
     shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
     updateMarket();
+    updateTreeConfirm();
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var poor = !!b && b.price > gold;
@@ -259,6 +266,13 @@
   marketEl.addEventListener('pointerdown', function (e) { if (e.target === marketEl) closeMarket(); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !marketEl.hidden) closeMarket(); });
 
+  /* Tree confirmation modal. */
+  document.getElementById('treeCancel').addEventListener('click', closeTreeConfirm);
+  document.getElementById('treeConfirmClose').addEventListener('click', closeTreeConfirm);
+  treeCutBtn.addEventListener('click', confirmCutTree);
+  treeConfirmEl.addEventListener('pointerdown', function (e) { if (e.target === treeConfirmEl) closeTreeConfirm(); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !treeConfirmEl.hidden) closeTreeConfirm(); });
+
   /* ---------- Edit Base toggle ---------- */
 
   function setEditing(on) {
@@ -282,7 +296,10 @@
   var masks = {};        // id -> ImageData (for click hit-testing)
   var inv = {};          // id -> number of paid-for buildings not placed yet
   var placed = [];       // [{uid, id, x, y}]
-  var trees = [];        // [{x, y, v}] auto-grown scenery, 1x1 tile each
+  var trees = [];        // [{x, y, v, cutAt?}] auto-grown scenery, 1x1 tile each
+  var treeNextAt = 0;    // timestamp when the next tree will auto-grow
+  var pendingTree = null;// tree waiting for confirmation in the modal
+  var cutTicker = null;  // redraws/checks while trees are being cut
   var nextUid = 1;
   var drag = null;
 
@@ -369,35 +386,99 @@
       if (!spot) break;
       trees.push({ x: spot.x, y: spot.y, v: Math.floor(Math.random() * 2) });
     }
+    treeNextAt = Date.now() + TREE_SPAWN_MS;
   }
 
-  /* Grow one tree if there is room. Returns true when a tree appeared. */
-  function growTree() {
+  /* Place one tree on a free tile. Returns true when it appeared. */
+  function spawnTree() {
     if (trees.length >= TREE_MAX) return false;
     var spot = freeTreeTile();
     if (!spot) return false;
     trees.push({ x: spot.x, y: spot.y, v: Math.floor(Math.random() * 2) });
-    updateTreeCount();
-    drawBuildings();
     return true;
+  }
+
+  /* Grow every tree whose 8-hour timer has elapsed (including time spent offline). */
+  function catchUpTreeSpawns() {
+    var now = Date.now();
+    if (!treeNextAt || !isFinite(treeNextAt)) treeNextAt = now + TREE_SPAWN_MS;
+    var guard = 0;
+    while (treeNextAt <= now && guard++ < 100) {
+      if (!spawnTree()) { treeNextAt = now + TREE_SPAWN_MS; break; } // field is full: wait for the next slot
+      treeNextAt += TREE_SPAWN_MS;
+    }
+    if (treeNextAt <= now) treeNextAt = now + TREE_SPAWN_MS;
   }
 
   function updateTreeCount() {
     if (!treeCountEl) return;
     treeCountEl.textContent = 'Trees ' + trees.length + '/' + TREE_MAX;
-    treeCountEl.title = 'Auto-grown trees. Cut one for ' + TREE_COST + ' gold.';
+    treeCountEl.title = 'Auto-grown trees (' + TREE_PER_DAY + ' per day). Cut one for ' + TREE_COST + ' gold.';
   }
 
-  function cutTree(t) {
-    if (gold < TREE_COST) { toast('Need ' + TREE_COST + ' gold to cut this tree'); return; }
+  /* ---------- tree confirmation + 10 second cutting ---------- */
+
+  function updateTreeConfirm() {
+    if (!treeConfirmEl || treeConfirmEl.hidden) return;
+    treeConfirmGoldEl.textContent = gold.toLocaleString();
+    var poor = gold < TREE_COST;
+    treeCutBtn.disabled = poor;
+    treeCutBtn.textContent = poor ? 'Need ' + TREE_COST + ' gold' : 'Cut Tree (-' + TREE_COST + ' gold)';
+  }
+
+  function openTreeConfirm(t) {
+    if (t.cutAt) { toast('This tree is already being cut'); return; }
+    pendingTree = t;
+    treeConfirmEl.hidden = false;
+    updateTreeConfirm();
+  }
+
+  function closeTreeConfirm() {
+    pendingTree = null;
+    if (treeConfirmEl) treeConfirmEl.hidden = true;
+  }
+
+  function confirmCutTree() {
+    var t = pendingTree;
+    if (!t || trees.indexOf(t) < 0 || t.cutAt) { closeTreeConfirm(); return; }
+    if (gold < TREE_COST) { toast('Need ' + TREE_COST + ' gold to cut this tree'); updateTreeConfirm(); return; }
     gold -= TREE_COST;
-    trees = trees.filter(function (x) { return x !== t; });
+    t.cutAt = Date.now() + TREE_DESTROY_MS;
+    closeTreeConfirm();
     save();
     updateShop();
-    updateTreeCount();
     drawBuildings();
     octx.clearRect(0, 0, W, H);
-    toast('Tree cut (-' + TREE_COST + ' gold)');
+    ensureCutTicker();
+    toast('Cutting tree... ' + Math.round(TREE_DESTROY_MS / 1000) + ' seconds');
+  }
+
+  function ensureCutTicker() {
+    if (cutTicker) return;
+    if (!trees.some(function (t) { return t.cutAt; })) return;
+    cutTicker = setInterval(tickTreeCuts, 200);
+    tickTreeCuts();
+  }
+
+  /* Redraws the countdown bar and removes trees whose 10 seconds are over. */
+  function tickTreeCuts() {
+    var now = Date.now();
+    var removed = 0;
+    trees = trees.filter(function (t) {
+      if (t.cutAt && now >= t.cutAt) { removed++; return false; }
+      return true;
+    });
+    if (removed) {
+      save();
+      updateTreeCount();
+      octx.clearRect(0, 0, W, H);
+      toast(removed > 1 ? removed + ' trees cut!' : 'Tree cut!');
+    }
+    drawBuildings();
+    if (!trees.some(function (t) { return t.cutAt; })) {
+      clearInterval(cutTicker);
+      cutTicker = null;
+    }
   }
 
   /* Pixel hit test for a tree (canopy included). */
@@ -424,12 +505,13 @@
     octx.font = 'bold 24px ui-sans-serif, system-ui, sans-serif';
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
-    var label = TREE_COST + 'g';
+    var cutting = !!t.cutAt;
+    var label = cutting ? Math.max(0, Math.ceil((t.cutAt - Date.now()) / 1000)) + 's' : TREE_COST + 'g';
     var ty = c.cy - (t.v === 1 ? 112 : 78);
     octx.lineWidth = 5;
     octx.strokeStyle = 'rgba(0,0,0,0.65)';
     octx.strokeText(label, c.cx, ty);
-    octx.fillStyle = '#ffd95a';
+    octx.fillStyle = cutting ? '#e9efe2' : '#ffd95a';
     octx.fillText(label, c.cx, ty);
     octx.restore();
   }
@@ -471,6 +553,30 @@
       c.beginPath(); c.arc(cx + 8, cy - 50, 14, 0, Math.PI * 2); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.18)';
       c.beginPath(); c.arc(cx + 12, cy - 56, 6, 0, Math.PI * 2); c.fill();
+    }
+
+    /* Cutting progress: countdown bar above the canopy. */
+    if (t.cutAt) {
+      var left = Math.max(0, t.cutAt - Date.now());
+      var pct = Math.max(0, Math.min(1, 1 - left / TREE_DESTROY_MS));
+      var bw = 46, bh = 8;
+      var bx = cx - bw / 2;
+      var by = cy - (t.v === 1 ? 124 : 94);
+      c.fillStyle = 'rgba(0,0,0,0.65)';
+      c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillRect(bx, by, bw, bh);
+      c.fillStyle = '#7bd24f';
+      c.fillRect(bx, by, bw * pct, bh);
+      c.font = 'bold 20px ui-sans-serif, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      var secs = Math.ceil(left / 1000);
+      c.lineWidth = 5;
+      c.strokeStyle = 'rgba(0,0,0,0.75)';
+      c.strokeText(secs + 's', cx, by - 18);
+      c.fillStyle = '#ffffff';
+      c.fillText(secs + 's', cx, by - 18);
     }
     c.restore();
   }
@@ -698,14 +804,18 @@
   }
 
   /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm).
-     Clicking a tree (in any mode) cuts it for TREE_COST gold. */
+     Clicking a tree (in any mode) opens the cut confirmation. */
   overlay.addEventListener('click', function (e) {
     if (drag) return;
     var p = toCanvas(e);
     var hb = buildingAt(p);
     if (!hb) {
       var tree = treeAtPoint(p);
-      if (tree) { cutTree(tree); return; }
+      if (tree) {
+        if (tree.cutAt) toast('This tree is already being cut');
+        else openTreeConfirm(tree);
+        return;
+      }
     }
     if (editing || !hb) return;
     if (!byId[hb.id] || !byId[hb.id].townHall) return;
@@ -763,12 +873,17 @@
     updateShop();
   }, 1000);
   setInterval(save, 5000);
-  /* Trees grow back automatically, but never above TREE_MAX on the field. */
+  /* Trees grow 3 per day (one every 8 hours), capped at TREE_MAX.
+     Uses a saved timestamp so time spent offline is caught up on the next load. */
   setInterval(function () {
-    if (!growTree()) return;
+    var before = trees.length;
+    catchUpTreeSpawns();
+    if (trees.length === before) return;
+    updateTreeCount();
+    drawBuildings();
     save();
     if (!document.hidden) toast('A new tree grew. Cut it for ' + TREE_COST + ' gold.');
-  }, TREE_SPAWN_MS);
+  }, 30000);
   window.addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
 
@@ -786,7 +901,12 @@
 
   function snapshot() {
     var invOut = Object.assign({}, inv, { _xp: Math.floor(xp) }); // XP rides along in inv so no database change is needed
-    invOut._trees = trees.map(function (t) { return { x: t.x, y: t.y, v: t.v }; }); // trees fit in the same JSON blob
+    invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
+    invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
+      var o = { x: t.x, y: t.y, v: t.v };
+      if (t.cutAt) o.cutAt = t.cutAt;
+      return o;
+    });
     return {
       gold: gold,
       grains: grains,
@@ -816,17 +936,30 @@
       }
       /* Restore trees, or seed them for saves made before trees existed. */
       var savedTrees = data.inv && data.inv._trees;
+      var now = Date.now();
       if (Array.isArray(savedTrees)) {
         savedTrees.forEach(function (t) {
           var x = Math.floor(Number(t && t.x));
           var y = Math.floor(Number(t && t.y));
           if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x >= SIZE || y >= SIZE) return;
           if (trees.length >= TREE_MAX || tileBlockedForTree(x, y)) return;
-          trees.push({ x: x, y: y, v: t && t.v === 1 ? 1 : 0 });
+          var tree = { x: x, y: y, v: t && t.v === 1 ? 1 : 0 };
+          var cutAt = Number(t && t.cutAt);
+          if (cutAt > 0) {
+            if (cutAt <= now) return; // the 10 seconds finished while the game was closed
+            tree.cutAt = cutAt;
+          }
+          trees.push(tree);
         });
       } else {
         plantStarterTrees();
       }
+      if (data.inv && typeof data.inv._treeNext === 'number' && isFinite(data.inv._treeNext) && data.inv._treeNext > 0) {
+        treeNextAt = data.inv._treeNext;
+      } else {
+        treeNextAt = now + TREE_SPAWN_MS;
+      }
+      catchUpTreeSpawns();
       if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
       /* Catch up on the time that passed since this save (refresh, closed tab, offline). */
@@ -857,6 +990,7 @@
     updateShop();
     updateHud();
     updateTreeCount();
+    ensureCutTicker();
   }
 
   /* Hooks used by auth.js (Supabase cloud save). */
@@ -894,6 +1028,7 @@
       shopGrainCoinEl.outerHTML = grainHTML();
       marketGoldCoinEl.outerHTML = coinHTML();
       marketGrainCoinEl.outerHTML = grainHTML();
+      if (treeConfirmCoinEl) treeConfirmCoinEl.outerHTML = coinHTML();
       return fetch('/api/buildings');
     })
     .then(function (r) { return r.json(); })
