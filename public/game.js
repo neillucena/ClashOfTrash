@@ -537,14 +537,21 @@
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
-  /* Gold no longer grows by itself. Grains come only from Farms: every placed Farm adds FARM_RATE grains per second. */
+  /* Gold no longer grows by itself. Grains come only from Farms: every placed Farm adds FARM_RATE grains per second.
+     Uses the real clock (not the tick count) so throttled background tabs still produce the right amount. */
+  var lastTick = Date.now();
   setInterval(function () {
-    var farms = placed.filter(function (b) { return byId[b.id] && byId[b.id].farm; }).length;
+    var now = Date.now();
+    var dt = Math.max(0, (now - lastTick) / 1000);
+    lastTick = now;
+    var farms = farmCount();
     if (!farms) return;
-    grains += farms * FARM_RATE;
+    grains += farms * FARM_RATE * dt;
     updateShop();
   }, 1000);
   setInterval(save, 5000);
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
 
   /* ---------- persistence ---------- */
 
@@ -559,7 +566,8 @@
   function snapshot() {
     return {
       gold: gold,
-      grains: Math.floor(grains),
+      grains: grains,
+      savedAt: Date.now(),
       inv: inv,
       placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
     };
@@ -584,6 +592,12 @@
       }
       if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
+      /* Catch up on the time that passed since this save (refresh, closed tab, offline). */
+      if (typeof data.savedAt === 'number' && data.savedAt > 0) {
+        var secs = Math.max(0, (Date.now() - data.savedAt) / 1000);
+        grains += farmCount() * FARM_RATE * secs;
+      }
+      lastTick = Date.now();
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
           var n = Math.floor(Number(data.inv[id]));
