@@ -9,7 +9,8 @@
   var FOOT = 3;                         // each building covers 3 x 3 tiles
   var SPRITE_W = 302, SPRITE_H = 256;   // source art size
   var SCALE = (FOOT * TW) / 300;        // art floor (~300px wide) -> footprint width
-  var STORE_KEY = 'clashoftrash.save.v2';
+  var STORE_BASE = 'clashoftrash.save.v2';
+  var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
   var STARTING_GOLD = 2000;             // gold at the start of a new game
   var INCOME = 2;                       // passive gold per second
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
@@ -479,7 +480,19 @@
     onSave: null,
     snapshot: snapshot,
     load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
-    onReady: function () {}
+    onReady: function () {},
+    /* Each account gets its own local save slot so accounts never share a world. */
+    setUser: function (uid, blank) {
+      STORE_KEY = uid ? STORE_BASE + '.' + uid : STORE_BASE;
+      if (blank) newGame(); else restore();
+      refreshAll();
+    },
+    /* Fresh world: starting gold + Town Hall only. */
+    reset: function () {
+      newGame();
+      refreshAll();
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ }
+    }
   };
 
   /* ---------- boot ---------- */
@@ -501,7 +514,7 @@
         byId[b.id] = b;
         var img = new Image();
         img.onload = img.onerror = function () {
-          if (--pending === 0) { restore(); refreshAll(); window.Game.ready = true; window.Game.onReady(); }
+          if (--pending === 0) { newGame(); refreshAll(); window.Game.ready = true; window.Game.onReady(); } // world is loaded later by auth.js (per account)
           else if (placed.length) drawBuildings();
         };
         img.src = b.src;

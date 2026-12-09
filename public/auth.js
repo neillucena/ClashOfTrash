@@ -10,9 +10,16 @@
   var sb = null;
   var user = null;
   var pushTimer = null;
+  var synced = false; // only upload after this account's cloud save has been loaded
+
+  /* Not logged in / not configured: play locally with the shared local save. */
+  function playLocal() {
+    function go() { window.Game.setUser(null); show(); }
+    if (window.Game.ready) go(); else window.Game.onReady = go;
+  }
 
   function show() { if (gate) { gate.remove(); gate = null; } }
-  setTimeout(show, 4000); // never leave the page blank
+  setTimeout(show, 6000); // never leave the page blank
 
   function toast(t) {
     toastEl.textContent = t;
@@ -32,7 +39,7 @@
   /* ---------- cloud save ---------- */
 
   function push(data) {
-    if (!sb || !user) return;
+    if (!sb || !user || !synced) return;
     sb.from('saves').upsert({
       user_id: user.id,
       username: (user.user_metadata && user.user_metadata.username) || null,
@@ -46,15 +53,22 @@
     if (!sb || !user) return;
     sb.from('saves').select('gold, inv, placed').eq('user_id', user.id).maybeSingle()
       .then(function (r) {
-        if (r.error) { toast('Could not load cloud save'); return; }
+        if (r.error) { toast('Could not load cloud save'); show(); return; } // stay un-synced so we never overwrite it
         var row = r.data;
-        if (!row || !row.placed || !row.placed.length) { push(window.Game.snapshot()); return; }
-        window.Game.load({ gold: row.gold, inv: row.inv, placed: row.placed });
-        toast('Cloud save loaded');
+        synced = true;
+        if (!row || !row.placed || !row.placed.length) {
+          window.Game.reset(); // brand-new account: start a fresh world
+          push(window.Game.snapshot());
+        } else {
+          window.Game.load({ gold: row.gold, inv: row.inv, placed: row.placed });
+        }
+        show();
       });
   }
 
   function hookGame() {
+    synced = false;
+    window.Game.setUser(user.id, true); // separate local slot per account (starts empty until the cloud save loads)
     window.Game.onSave = function (data) {
       clearTimeout(pushTimer);
       pushTimer = setTimeout(function () { push(data); }, 1500);
@@ -72,17 +86,16 @@
   fetch('/api/config')
     .then(function (r) { return r.json(); })
     .then(function (c) {
-      if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) { show(); return; } // not configured: play locally
+      if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) { playLocal(); return; } // not configured: play locally
       sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
       return sb.auth.getSession().then(function (r) {
         if (!r.data.session) { toLogin(); return; }
         user = r.data.session.user;
-        render();
-        show();
+        render(); // the game stays hidden behind the gate until this account's save is loaded
         sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') toLogin(); });
         if (window.Game.ready) hookGame();
         else window.Game.onReady = hookGame;
       });
     })
-    .catch(show);
+    .catch(playLocal);
 })();
