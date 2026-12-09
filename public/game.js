@@ -503,7 +503,7 @@
     .then(function (r) { return r.json(); })
     .catch(function () { return { icon: null }; })
     .then(function (c) {
-      coinSrc = c.icon;
+      coinSrc = '/images/grains.png?v=2'; // grains icon lives in public/images (served as a plain static file)
       coinEl.outerHTML = coinHTML().replace('class="coin', 'id="coin" class="coin');
       shopCoinEl.outerHTML = coinHTML();
       return fetch('/api/buildings');
