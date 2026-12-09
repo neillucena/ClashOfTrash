@@ -26,6 +26,22 @@ rest of the save, so they survive reloads and follow the account to the cloud.
 The gameplay values are at the top of `public/game.js` (`TREE_COST`, `TREE_MAX`,
 `TREE_PER_DAY`, `TREE_DESTROY_MS`, `TREE_START`).
 
+## Town Hall: auto-sell grains
+
+Click the Town Hall to open the market. The **Auto-sell** toggle converts every
+grain your Farms make into gold at the market rate (`GRAINS_PER_GOLD` in
+`public/game.js`). The setting is saved with the game and also sells what the
+Farms produced while the game was closed.
+
+## Houses and population
+
+A new game starts with **5 population** (`START_POP`); the cap is **20**
+(`MAX_POP`). Each placed **House** adds **+5** population, and you can own at
+most **3** Houses (placed + unplaced). The House price, limit and bonus are set
+at the top of `server.js` (`HOUSE_PRICE`, `HOUSE_MAX`, `HOUSE_POP`); its art is
+`images/buildings/house.png`. The population counter sits next to the grains in
+the toolbar.
+
 ## Files
 
 | File                    | Purpose                                                     |

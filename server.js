@@ -27,6 +27,12 @@ const priceOf = (n) => 100 + (n - 1) * 25;
 const FARM = 'isometricroomtileset (30).png';
 const FARM_PRICE = 200;
 
+/* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
+const HOUSE = 'house.png';
+const HOUSE_PRICE = 400;
+const HOUSE_MAX = 3;
+const HOUSE_POP = 5;
+
 /* First image found in images/assets/currency is used as the gold icon. */
 app.get('/api/currency', (req, res) => {
   let icon = null;
@@ -48,10 +54,13 @@ app.get('/api/buildings', (req, res) => {
   res.json(
     files.map((file, i) => ({
       id: file,
-      name: file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : 'Building ' + (num(file) || i + 1),
-      price: file === FARM ? FARM_PRICE : priceOf(num(file) || i + 1),
+      name: file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+      price: file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
       townHall: file === TOWN_HALL,
       farm: file === FARM,
+      house: file === HOUSE,
+      pop: file === HOUSE ? HOUSE_POP : 0,
+      maxOwned: file === HOUSE ? HOUSE_MAX : 0,
       src: '/images/buildings/' + encodeURIComponent(file)
     }))
   );

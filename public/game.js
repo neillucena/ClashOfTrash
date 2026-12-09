@@ -14,6 +14,8 @@
   var STARTING_GOLD = 2000;             // gold at the start of a new game
   var STARTING_GRAINS = 0;              // grains at the start of a new game
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
+  var START_POP = 5;                    // population of a new game
+  var MAX_POP = 20;                     // population can never go above this
   var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
   var TREE_COST = 100;                  // gold the player pays to cut one tree
   var TREE_MAX = 8;                     // at most this many trees on the field
@@ -33,6 +35,7 @@
   var sidebar = document.getElementById('sidebar');
   var ghost = document.getElementById('ghost');
   var countEl = document.getElementById('count');
+  var popEl = document.getElementById('pop');
   var treeCountEl = document.getElementById('treeCount');
   var goldEl = document.getElementById('gold');
   var coinEl = document.getElementById('coin');
@@ -99,10 +102,14 @@
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var poor = !!b && b.price > gold;
-      el.classList.toggle('poor', poor);
-      el.querySelector('button').disabled = poor;
+      var maxed = !!b && !!b.maxOwned && ownedTotal(b.id) >= b.maxOwned;
+      el.classList.toggle('poor', poor && !maxed);
+      var btn = el.querySelector('button');
+      btn.disabled = poor || maxed;
+      btn.textContent = maxed ? 'Max' : 'Buy';
       var n = inv[el.dataset.id] || 0;
-      el.querySelector('.owned').textContent = n ? 'Owned: ' + n : '';
+      if (b && b.maxOwned) el.querySelector('.owned').textContent = 'Owned: ' + ownedTotal(b.id) + ' / ' + b.maxOwned;
+      else el.querySelector('.owned').textContent = n ? 'Owned: ' + n : '';
     });
   }
 
@@ -177,7 +184,7 @@
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
       el.querySelector('img').src = b.src;
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '');
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -196,6 +203,7 @@
     var item = e.target.closest('.shop-item');
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
+    if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (!b || b.price > gold) { toast('Not enough gold'); return; }
     gold -= b.price;
     addXp(Math.floor(b.price / 10)); // buying earns experience
@@ -205,6 +213,23 @@
     updateShop();
     toast('Bought ' + b.name + '. Press Edit Base to place it.');
   });
+
+  /* ---------- Population: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
+
+  function population() {
+    var p = START_POP;
+    placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop) p += byId[b.id].pop; });
+    return Math.min(MAX_POP, p);
+  }
+
+  function updatePop() { popEl.textContent = population() + ' / ' + MAX_POP; }
+
+  /* How many of a building the player owns in total (placed + waiting in the sidebar). */
+  function ownedTotal(id) {
+    var n = inv[id] || 0;
+    placed.forEach(function (b) { if (b.id === id) n++; });
+    return n;
+  }
 
   /* ---------- Town Hall market: sell grains for gold ---------- */
 
@@ -640,6 +665,8 @@
       }
     });
     countEl.textContent = placed.length + ' placed';
+    updatePop();
+    if (!shopEl.hidden) updateShop();
   }
 
   function footprint(c, x, y, fill, stroke) {
@@ -1028,6 +1055,7 @@
     renderPalette();
     updateShop();
     updateHud();
+    updatePop();
     renderAutoSell();
     updateTreeCount();
     ensureCutTicker();

@@ -298,6 +298,14 @@
       color: #f3d27a;
     }
 
+    .gold.pop {
+      margin-left: 8px;
+      border-color: rgba(120, 200, 255, 0.35);
+      background: rgba(120, 200, 255, 0.1);
+      color: #9fd8ff;
+    }
+    .pop-ico { flex: none; }
+
     .coin {
       display: inline-block;
       width: 20px;
@@ -543,6 +551,15 @@
     <div class="toolbar">
       <div class="gold" title="Your gold"><span id="coin"></span><span id="gold">0</span></div>
       <div class="gold grains" title="Your grains (produced by Farms)"><span id="grainCoin"></span><span id="grains">0</span></div>
+      <div class="gold pop" id="popBox" title="Population (each placed House adds +5)">
+        <svg class="pop-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="8" cy="8" r="3.2" fill="currentColor"/>
+          <path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor"/>
+          <circle cx="17" cy="9" r="2.6" fill="currentColor" opacity=".75"/>
+          <path d="M14.8 14.3c.7-.2 1.4-.3 2.2-.3 2.8 0 5 2 5 5.2V20h-6.2c0-2.3-.4-4-1-5.7z" fill="currentColor" opacity=".75"/>
+        </svg>
+        <span id="pop">5 / 20</span>
+      </div>
       <span class="count" id="count">0 placed</span>
       <span class="count" id="treeCount" title="Auto-grown trees (3 per day). Cut one for 100 gold.">Trees 0/8</span>
       <span class="spacer"></span>
