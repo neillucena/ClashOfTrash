@@ -56,6 +56,8 @@
   var marketAmountEl = document.getElementById('marketAmount');
   var marketGetEl = document.getElementById('marketGet');
   var marketSellBtn = document.getElementById('marketSell');
+  var autoSellBtn = document.getElementById('autoSellBtn');
+  var autoSellHintEl = document.getElementById('autoSellHint');
   var treeConfirmEl = document.getElementById('treeConfirm');
   var treeConfirmGoldEl = document.getElementById('treeConfirmGold');
   var treeConfirmCoinEl = document.getElementById('treeConfirmCoin');
@@ -248,6 +250,39 @@
     updateShop();
     toast('Sold ' + (get * GRAINS_PER_GOLD).toLocaleString() + ' grains for ' + get.toLocaleString() + ' gold');
   }
+
+  /* Auto-sell: when on, every grain the Farms make is converted to gold at the market rate
+     (leftover grains below GRAINS_PER_GOLD wait until there are enough). Saved with the game. */
+  var autoSell = false;
+
+  function renderAutoSell() {
+    autoSellBtn.textContent = 'Auto-sell: ' + (autoSell ? 'ON' : 'OFF');
+    autoSellBtn.classList.toggle('active', autoSell);
+    autoSellBtn.setAttribute('aria-pressed', autoSell ? 'true' : 'false');
+    autoSellHintEl.textContent = autoSell
+      ? 'Grains are sold for gold as soon as they are produced.'
+      : 'Turn on to sell grains for gold automatically.';
+  }
+
+  /* Convert all sellable grains to gold. Returns the gold earned. */
+  function autoSellNow() {
+    var get = Math.floor(grains / GRAINS_PER_GOLD);
+    if (get < 1) return 0;
+    grains -= get * GRAINS_PER_GOLD;
+    gold += get;
+    addXp(get); // same 1 XP per gold as manual selling
+    return get;
+  }
+
+  autoSellBtn.addEventListener('click', function () {
+    autoSell = !autoSell;
+    renderAutoSell();
+    var get = autoSell ? autoSellNow() : 0;
+    save();
+    updateShop();
+    if (get) toast('Auto-sell on: sold ' + (get * GRAINS_PER_GOLD).toLocaleString() + ' grains for ' + get.toLocaleString() + ' gold');
+    else toast(autoSell ? 'Auto-sell on' : 'Auto-sell off');
+  });
 
   marketAmountEl.addEventListener('input', updateMarket);
   marketAmountEl.addEventListener('keydown', function (e) {
@@ -868,9 +903,9 @@
     var dt = Math.max(0, (now - lastTick) / 1000);
     lastTick = now;
     var farms = farmCount();
-    if (!farms) return;
-    grains += farms * FARM_RATE * dt;
-    updateShop();
+    if (farms) grains += farms * FARM_RATE * dt;
+    if (autoSell) autoSellNow();
+    if (farms || autoSell) updateShop();
   }, 1000);
   setInterval(save, 5000);
   /* Trees grow 3 per day (one every 8 hours), capped at TREE_MAX.
@@ -893,6 +928,7 @@
     gold = STARTING_GOLD;
     grains = STARTING_GRAINS;
     xp = 0;
+    autoSell = false;
     inv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
@@ -901,6 +937,7 @@
 
   function snapshot() {
     var invOut = Object.assign({}, inv, { _xp: Math.floor(xp) }); // XP rides along in inv so no database change is needed
+    invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
       var o = { x: t.x, y: t.y, v: t.v };
@@ -968,7 +1005,9 @@
         grains += farmCount() * FARM_RATE * secs;
       }
       lastTick = Date.now();
+      autoSell = !!(data.inv && data.inv._autoSell);
       if (data.inv && typeof data.inv._xp === 'number' && data.inv._xp > 0) xp = data.inv._xp;
+      if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
           var n = Math.floor(Number(data.inv[id]));
@@ -989,6 +1028,7 @@
     renderPalette();
     updateShop();
     updateHud();
+    renderAutoSell();
     updateTreeCount();
     ensureCutTicker();
   }

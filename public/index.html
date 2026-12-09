@@ -157,6 +157,8 @@
     .market-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
     .market-body .rate { font-size: 13px; color: var(--muted); }
     .market-body .rate b { color: #ffd95a; }
+    .auto-row { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .auto-hint { flex: 1; min-width: 160px; font-size: 12px; color: var(--muted); line-height: 1.4; }
     .market-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .market-row input {
       flex: 1;
@@ -414,11 +416,8 @@
     .viewport.zoomed #overlay { cursor: grab; }
 
     .hud {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 5;
-      width: min(240px, 60%);
+      position: relative;
+      width: min(360px, 100%);
       padding: 8px 10px 9px;
       border: 2px solid #6d4b8f;
       border-radius: 6px;
@@ -532,12 +531,13 @@
   <main class="app">
     <header>
       <div class="eyebrow">Clash of Trash &middot; level draft</div>
-      <h1>Plain Grassland <span class="badge">32 &times; 32</span></h1>
-      <p class="lede">
-        A flat, empty green field in 2:1 isometric view &mdash; the clean canvas
-        for placing buildings. Buy buildings in the Shop, then press Edit Base to place
-        and move them.
-      </p>
+      <div class="hud" aria-label="Player">
+        <div class="hud-name" id="hudName">Player</div>
+        <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">
+          <div class="hud-xp-fill" id="hudXpFill"></div>
+          <div class="hud-xp-text" id="hudXpText">Lv 1</div>
+        </div>
+      </div>
     </header>
 
     <div class="toolbar">
@@ -566,13 +566,6 @@
           <canvas id="map" aria-label="Isometric 32 by 32 plain grassland"></canvas>
           <canvas id="buildings"></canvas>
           <canvas id="overlay"></canvas>
-        </div>
-        <div class="hud" aria-label="Player">
-          <div class="hud-name" id="hudName">Player</div>
-          <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">
-            <div class="hud-xp-fill" id="hudXpFill"></div>
-            <div class="hud-xp-text" id="hudXpText">Lv 1</div>
-          </div>
         </div>
         <div class="zoom-ctl" aria-label="Zoom">
           <button type="button" class="btn small" id="zoomIn" title="Zoom in">+</button>
@@ -604,6 +597,10 @@
             <div class="gold grains" style="margin-top:0;margin-left:0" title="Your grains"><span id="marketGrainCoin"></span><span id="marketGrains">0</span></div>
           </div>
           <div class="rate">Rate: <b id="marketRate"></b></div>
+          <div class="market-row auto-row">
+            <button type="button" class="btn small" id="autoSellBtn" aria-pressed="false">Auto-sell: OFF</button>
+            <span class="auto-hint" id="autoSellHint">Turn on to sell grains for gold automatically.</span>
+          </div>
           <div class="market-row">
             <input type="number" id="marketAmount" min="0" step="1" placeholder="Grains to sell" inputmode="numeric">
             <button type="button" class="btn small" data-sell="100">100</button>
