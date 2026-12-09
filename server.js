@@ -23,6 +23,10 @@ const currencyDir = path.join(__dirname, 'images', 'assets', 'currency');
 /* Price of a building: 100 gold for #1, +25 per number (edit freely). */
 const priceOf = (n) => 100 + (n - 1) * 25;
 
+/* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
+const FARM = 'isometricroomtileset (30).png';
+const FARM_PRICE = 200;
+
 /* First image found in images/assets/currency is used as the gold icon. */
 app.get('/api/currency', (req, res) => {
   let icon = null;
@@ -44,9 +48,10 @@ app.get('/api/buildings', (req, res) => {
   res.json(
     files.map((file, i) => ({
       id: file,
-      name: file === TOWN_HALL ? 'Town Hall' : 'Building ' + (num(file) || i + 1),
-      price: priceOf(num(file) || i + 1),
+      name: file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : 'Building ' + (num(file) || i + 1),
+      price: file === FARM ? FARM_PRICE : priceOf(num(file) || i + 1),
       townHall: file === TOWN_HALL,
+      farm: file === FARM,
       src: '/images/buildings/' + encodeURIComponent(file)
     }))
   );

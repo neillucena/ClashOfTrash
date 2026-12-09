@@ -11,8 +11,8 @@
   var SCALE = (FOOT * TW) / 300;        // art floor (~300px wide) -> footprint width
   var STORE_BASE = 'clashoftrash.save.v2';
   var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
-  var STARTING_GOLD = 2000;             // gold at the start of a new game
-  var INCOME = 2;                       // passive gold per second
+  var STARTING_GOLD = 2000;             // grains at the start of a new game (stored in the 'gold' column)
+  var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
 
@@ -107,7 +107,7 @@
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
       el.querySelector('img').src = b.src;
-      el.querySelector('.name').textContent = b.name;
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '');
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -126,7 +126,7 @@
     var item = e.target.closest('.shop-item');
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
-    if (!b || b.price > gold) { toast('Not enough gold'); return; }
+    if (!b || b.price > gold) { toast('Not enough grains'); return; }
     gold -= b.price;
     addInv(b.id, 1);
     save();
@@ -411,9 +411,11 @@
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
-  /* Passive income so the player can keep buying. */
+  /* Grains come only from Farms: every placed Farm adds FARM_RATE grains per second. */
   setInterval(function () {
-    gold += INCOME;
+    var farms = placed.filter(function (b) { return byId[b.id] && byId[b.id].farm; }).length;
+    if (!farms) return;
+    gold += farms * FARM_RATE;
     updateShop();
   }, 1000);
   setInterval(save, 5000);
