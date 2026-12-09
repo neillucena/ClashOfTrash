@@ -265,6 +265,13 @@
       color: #ffd95a;
     }
 
+    .gold.grains {
+      margin-left: 8px;
+      border-color: rgba(230, 180, 60, 0.35);
+      background: rgba(230, 180, 60, 0.1);
+      color: #f3d27a;
+    }
+
     .coin {
       display: inline-block;
       width: 20px;
@@ -431,7 +438,8 @@
     </header>
 
     <div class="toolbar">
-      <div class="gold" title="Your grains"><span id="coin"></span><span id="gold">0</span></div>
+      <div class="gold" title="Your gold"><span id="coin"></span><span id="gold">0</span></div>
+      <div class="gold grains" title="Your grains (produced by Farms)"><span id="grainCoin"></span><span id="grains">0</span></div>
       <span class="count" id="count">0 placed</span>
       <span class="spacer"></span>
       <button type="button" class="btn primary" id="shopBtn">Shop</button>
@@ -459,7 +467,8 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Shop">
         <div class="modal-head">
           <h2>Shop</h2>
-          <div class="gold" title="Your grains"><span id="shopCoin"></span><span id="shopGold">0</span></div>
+          <div class="gold" title="Your gold"><span id="shopCoin"></span><span id="shopGold">0</span></div>
+          <div class="gold grains" title="Your grains"><span id="shopGrainCoin"></span><span id="shopGrains">0</span></div>
           <button type="button" class="btn small" id="shopClose">Close</button>
         </div>
         <div id="shopGrid"></div>

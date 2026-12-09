@@ -10,6 +10,9 @@ create table if not exists public.saves (
   updated_at timestamptz not null default now()
 );
 
+-- Second currency (produced by Farms). Safe to run on an existing table.
+alter table public.saves add column if not exists grains integer not null default 0 check (grains >= 0);
+
 -- Row Level Security: each player can only touch their own save.
 alter table public.saves enable row level security;
 

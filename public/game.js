@@ -11,7 +11,8 @@
   var SCALE = (FOOT * TW) / 300;        // art floor (~300px wide) -> footprint width
   var STORE_BASE = 'clashoftrash.save.v2';
   var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
-  var STARTING_GOLD = 2000;             // grains at the start of a new game (stored in the 'gold' column)
+  var STARTING_GOLD = 2000;             // gold at the start of a new game
+  var STARTING_GRAINS = 0;              // grains at the start of a new game
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
@@ -27,6 +28,10 @@
   var countEl = document.getElementById('count');
   var goldEl = document.getElementById('gold');
   var coinEl = document.getElementById('coin');
+  var grainsEl = document.getElementById('grains');
+  var grainCoinEl = document.getElementById('grainCoin');
+  var shopGrainsEl = document.getElementById('shopGrains');
+  var shopGrainCoinEl = document.getElementById('shopGrainCoin');
   var toastEl = document.getElementById('toast');
   var editBtn = document.getElementById('editBtn');
   var shopBtn = document.getElementById('shopBtn');
@@ -44,6 +49,12 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
+  var GRAIN_ICON = '/images/grains.png?v=2'; // rice icon (public/images/grains.png)
+
+  function grainHTML() {
+    return '<img class="coin" alt="" draggable="false" src="' + GRAIN_ICON + '">';
+  }
+
   function coinHTML() {
     return coinSrc
       ? '<img class="coin" alt="" draggable="false" src="' + coinSrc + '">'
@@ -54,6 +65,8 @@
   function updateShop() {
     goldEl.textContent = gold.toLocaleString();
     shopGoldEl.textContent = gold.toLocaleString();
+    grainsEl.textContent = Math.floor(grains).toLocaleString();
+    shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var poor = !!b && b.price > gold;
@@ -126,7 +139,7 @@
     var item = e.target.closest('.shop-item');
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
-    if (!b || b.price > gold) { toast('Not enough grains'); return; }
+    if (!b || b.price > gold) { toast('Not enough gold'); return; }
     gold -= b.price;
     addInv(b.id, 1);
     save();
@@ -151,6 +164,7 @@
   var catalog = [];      // [{id, name, src, price, townHall}]
   var byId = {};         // id -> catalog entry
   var gold = STARTING_GOLD;
+  var grains = STARTING_GRAINS;
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
   var masks = {};        // id -> ImageData (for click hit-testing)
@@ -411,11 +425,11 @@
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
-  /* Grains come only from Farms: every placed Farm adds FARM_RATE grains per second. */
+  /* Gold no longer grows by itself. Grains come only from Farms: every placed Farm adds FARM_RATE grains per second. */
   setInterval(function () {
     var farms = placed.filter(function (b) { return byId[b.id] && byId[b.id].farm; }).length;
     if (!farms) return;
-    gold += farms * FARM_RATE;
+    grains += farms * FARM_RATE;
     updateShop();
   }, 1000);
   setInterval(save, 5000);
@@ -424,6 +438,7 @@
 
   function newGame() {
     gold = STARTING_GOLD;
+    grains = STARTING_GRAINS;
     inv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
@@ -432,6 +447,7 @@
   function snapshot() {
     return {
       gold: gold,
+      grains: Math.floor(grains),
       inv: inv,
       placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
     };
@@ -455,6 +471,7 @@
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
       }
       if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
+      if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
           var n = Math.floor(Number(data.inv[id]));
@@ -503,9 +520,11 @@
     .then(function (r) { return r.json(); })
     .catch(function () { return { icon: null }; })
     .then(function (c) {
-      coinSrc = '/images/grains.png?v=2'; // grains icon lives in public/images (served as a plain static file)
+      coinSrc = c.icon; // gold icon from images/assets/currency
       coinEl.outerHTML = coinHTML().replace('class="coin', 'id="coin" class="coin');
       shopCoinEl.outerHTML = coinHTML();
+      grainCoinEl.outerHTML = grainHTML();
+      shopGrainCoinEl.outerHTML = grainHTML();
       return fetch('/api/buildings');
     })
     .then(function (r) { return r.json(); })

@@ -44,6 +44,7 @@
       user_id: user.id,
       username: (user.user_metadata && user.user_metadata.username) || null,
       gold: Math.floor(data.gold),
+      grains: Math.floor(data.grains || 0),
       inv: data.inv,
       placed: data.placed
     }).then(function (r) { if (r.error) console.warn('Cloud save failed', r.error.message); });
@@ -51,7 +52,7 @@
 
   function pull() {
     if (!sb || !user) return;
-    sb.from('saves').select('gold, inv, placed').eq('user_id', user.id).maybeSingle()
+    sb.from('saves').select('gold, grains, inv, placed').eq('user_id', user.id).maybeSingle()
       .then(function (r) {
         if (r.error) { toast('Could not load cloud save'); show(); return; } // stay un-synced so we never overwrite it
         var row = r.data;
@@ -60,7 +61,7 @@
           window.Game.reset(); // brand-new account: start a fresh world
           push(window.Game.snapshot());
         } else {
-          window.Game.load({ gold: row.gold, inv: row.inv, placed: row.placed });
+          window.Game.load({ gold: row.gold, grains: row.grains, inv: row.inv, placed: row.placed });
         }
         show();
       });
