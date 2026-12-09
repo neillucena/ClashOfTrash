@@ -1,26 +1,18 @@
-/* Accounts + cloud save with Supabase. Needs SUPABASE_URL / SUPABASE_ANON_KEY (see .env.example). */
+/* Game page: requires a Supabase login (redirects to /login.html) and syncs the cloud save. */
 (function () {
   'use strict';
 
-  var modal = document.getElementById('auth');
-  var btn = document.getElementById('accountBtn');
-  var outEl = document.getElementById('authOut');
-  var inEl = document.getElementById('authIn');
-  var msg = document.getElementById('authMsg');
-  var who = document.getElementById('authWho');
-  var title = document.getElementById('authTitle');
-  var fUser = document.getElementById('authUser');
-  var fEmail = document.getElementById('authEmail');
-  var fPass = document.getElementById('authPass');
-  var submit = document.getElementById('authSubmit');
-  var tabSignup = document.getElementById('tabSignup');
-  var tabLogin = document.getElementById('tabLogin');
+  var gate = document.getElementById('auth-gate');
+  var whoEl = document.getElementById('who');
+  var logoutBtn = document.getElementById('logoutBtn');
   var toastEl = document.getElementById('toast');
 
-  var sb = null;          // supabase client (null = not configured)
+  var sb = null;
   var user = null;
-  var mode = 'signup';
   var pushTimer = null;
+
+  function show() { if (gate) { gate.remove(); gate = null; } }
+  setTimeout(show, 4000); // never leave the page blank
 
   function toast(t) {
     toastEl.textContent = t;
@@ -28,44 +20,16 @@
     setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
   }
 
-  function say(text, isErr) {
-    msg.textContent = text || '';
-    msg.classList.toggle('err', !!isErr);
-  }
-
-  function setMode(m) {
-    mode = m;
-    var signup = m === 'signup';
-    tabSignup.classList.toggle('active', signup);
-    tabLogin.classList.toggle('active', !signup);
-    fUser.style.display = signup ? '' : 'none';
-    fPass.autocomplete = signup ? 'new-password' : 'current-password';
-    submit.textContent = signup ? 'Create account' : 'Log in';
-    say('');
-  }
+  function toLogin() { location.replace('/login.html'); }
 
   function render() {
-    btn.textContent = user ? (user.user_metadata && user.user_metadata.username) || 'Account' : 'Account';
-    outEl.hidden = !!user;
-    inEl.hidden = !user;
-    title.textContent = user ? 'Your account' : 'Account';
-    if (user) who.textContent = 'Signed in as ' + user.email;
+    var on = !!user;
+    whoEl.hidden = !on;
+    logoutBtn.hidden = !on;
+    if (on) whoEl.textContent = (user.user_metadata && user.user_metadata.username) || user.email;
   }
 
   /* ---------- cloud save ---------- */
-
-  function pull() {
-    if (!sb || !user) return Promise.resolve();
-    return sb.from('saves').select('gold, inv, placed').eq('user_id', user.id).maybeSingle()
-      .then(function (r) {
-        if (r.error) { toast('Could not load cloud save'); return; }
-        var row = r.data;
-        var fresh = !row || (!row.placed || !row.placed.length);
-        if (fresh) { push(window.Game.snapshot()); return; }   // first login: upload local progress
-        window.Game.load({ gold: row.gold, inv: row.inv, placed: row.placed });
-        toast('Cloud save loaded');
-      });
-  }
 
   function push(data) {
     if (!sb || !user) return;
@@ -78,71 +42,29 @@
     }).then(function (r) { if (r.error) console.warn('Cloud save failed', r.error.message); });
   }
 
-  function schedulePush(data) {
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () { push(data); }, 1500);
+  function pull() {
+    if (!sb || !user) return;
+    sb.from('saves').select('gold, inv, placed').eq('user_id', user.id).maybeSingle()
+      .then(function (r) {
+        if (r.error) { toast('Could not load cloud save'); return; }
+        var row = r.data;
+        if (!row || !row.placed || !row.placed.length) { push(window.Game.snapshot()); return; }
+        window.Game.load({ gold: row.gold, inv: row.inv, placed: row.placed });
+        toast('Cloud save loaded');
+      });
   }
 
   function hookGame() {
-    window.Game.onSave = schedulePush;
-    if (user) pull();
+    window.Game.onSave = function (data) {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () { push(data); }, 1500);
+    };
+    pull();
   }
 
-  /* ---------- UI ---------- */
-
-  function open() {
-    if (!sb) {
-      toast('Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.');
-      return;
-    }
-    modal.hidden = false;
-    render();
-  }
-  function close() { modal.hidden = true; }
-
-  btn.addEventListener('click', open);
-  document.getElementById('authClose').addEventListener('click', close);
-  modal.addEventListener('pointerdown', function (e) { if (e.target === modal) close(); });
-  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
-  tabSignup.addEventListener('click', function () { setMode('signup'); });
-  tabLogin.addEventListener('click', function () { setMode('login'); });
-  [fUser, fEmail, fPass].forEach(function (f) {
-    f.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit.click(); });
-  });
-
-  submit.addEventListener('click', function () {
-    var email = fEmail.value.trim();
-    var pass = fPass.value;
-    var name = fUser.value.trim();
-    if (!email || pass.length < 6) { say('Enter an email and a password of at least 6 characters.', true); return; }
-    if (mode === 'signup' && !name) { say('Choose a username.', true); return; }
-    submit.disabled = true;
-    say('Please wait...');
-
-    var req = mode === 'signup'
-      ? sb.auth.signUp({ email: email, password: pass, options: { data: { username: name } } })
-      : sb.auth.signInWithPassword({ email: email, password: pass });
-
-    req.then(function (r) {
-      submit.disabled = false;
-      if (r.error) { say(r.error.message, true); return; }
-      if (mode === 'signup' && !r.data.session) {
-        say('Account created. Check your email to confirm it, then log in.');
-        setMode('login');
-        say('Account created. Check your email to confirm it, then log in.');
-        return;
-      }
-      fPass.value = '';
-      say('');
-      close();
-    }).catch(function (err) {
-      submit.disabled = false;
-      say(String(err && err.message || err), true);
-    });
-  });
-
-  document.getElementById('authLogout').addEventListener('click', function () {
-    sb.auth.signOut().then(close);
+  logoutBtn.addEventListener('click', function () {
+    if (!sb) return;
+    sb.auth.signOut().then(toLogin);
   });
 
   /* ---------- boot ---------- */
@@ -150,23 +72,17 @@
   fetch('/api/config')
     .then(function (r) { return r.json(); })
     .then(function (c) {
-      if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) return;
+      if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) { show(); return; } // not configured: play locally
       sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
-      sb.auth.onAuthStateChange(function (event, session) {
-        var was = user;
-        user = session ? session.user : null;
+      return sb.auth.getSession().then(function (r) {
+        if (!r.data.session) { toLogin(); return; }
+        user = r.data.session.user;
         render();
-        if (user && (!was || was.id !== user.id) && window.Game.ready) pull();
+        show();
+        sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') toLogin(); });
+        if (window.Game.ready) hookGame();
+        else window.Game.onReady = hookGame;
       });
-      sb.auth.getSession().then(function (r) {
-        user = r.data.session ? r.data.session.user : null;
-        render();
-      });
-      if (window.Game.ready) hookGame();
-      else window.Game.onReady = hookGame;
     })
-    .catch(function () { /* offline / not configured: game still works locally */ });
-
-  setMode('signup');
-  render();
+    .catch(show);
 })();

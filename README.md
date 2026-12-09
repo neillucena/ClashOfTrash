@@ -69,6 +69,6 @@ be layered correctly as they are added.
 SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_ANON_KEY=your-anon-key npm start
 ```
 
-Use the **Account** button to create an account or log in. Progress is saved to
+The game opens on `/login.html` (create account or log in) and redirects there when you are signed out; use **Log out** in the top bar to switch accounts. Progress is saved to
 your account automatically (and still to localStorage). Without the env vars the
 game works exactly as before, locally.

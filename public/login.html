@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in &middot; Clash of Trash</title>
+  <style>
+    :root {
+      --bg: #10150f;
+      --text: #e9efe2;
+      --muted: #96a48c;
+      --line: rgba(255, 255, 255, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(1100px 650px at 80% -10%, rgba(74, 128, 60, 0.26), transparent 60%),
+        radial-gradient(900px 600px at 10% 110%, rgba(40, 74, 36, 0.35), transparent 60%),
+        var(--bg);
+    }
+
+    .wrap { width: min(420px, 100%); }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 38px);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .lede { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(20, 28, 18, 0.85);
+    }
+
+    .tabs { display: flex; gap: 6px; }
+
+    .btn {
+      font: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 16px;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .tabs .btn { flex: 1; }
+    .btn.active { background: rgba(94, 172, 65, 0.32); border-color: rgba(255, 255, 255, 0.25); }
+    .btn.primary { background: #3f8a2c; border-color: #6fc255; }
+    .btn.primary:hover { background: #4aa034; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+
+    input {
+      font: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 11px;
+    }
+
+    input:focus { outline: none; border-color: #6fc255; background: rgba(255, 255, 255, 0.09); }
+
+    .msg { min-height: 18px; font-size: 12px; line-height: 1.5; color: #ffd95a; }
+    .msg.err { color: #ff8a80; }
+    .msg a { color: #cfe6bf; }
+
+    footer { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="eyebrow">Clash of Trash</div>
+    <h1>Welcome, chief</h1>
+    <p class="lede">Log in to build your base on the grassland. Your gold and buildings are saved to your account.</p>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="btn active" id="tabLogin">Log in</button>
+        <button type="button" class="btn" id="tabSignup">Create account</button>
+      </div>
+
+      <label id="userRow" hidden>Username
+        <input id="user" type="text" autocomplete="username" maxlength="24" placeholder="Your chief name">
+      </label>
+      <label>Email
+        <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>Password
+        <input id="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+      </label>
+
+      <div class="msg" id="msg"></div>
+      <button type="button" class="btn primary" id="submit">Log in</button>
+    </div>
+
+    <footer>32 &times; 32 tiles &middot; plain grass</footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="login.js"></script>
+</body>
+</html>

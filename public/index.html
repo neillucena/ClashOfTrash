@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <style id="auth-gate">html { visibility: hidden; }</style>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clash of Trash &middot; Isometric Grassland 32&times;32</title>
@@ -54,6 +55,7 @@
 
     .toolbar .gold { margin-top: 0; font-size: 16px; padding: 6px 12px; }
     .toolbar .spacer { flex: 1; }
+    .toolbar .who { font-size: 13px; color: #cfe6bf; }
     .toolbar .count { font-size: 12px; color: var(--muted); }
 
     .btn {
@@ -103,22 +105,6 @@
     }
 
     .modal[hidden] { display: none; }
-
-    .auth-card { width: min(380px, 100%); }
-    .auth-body { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
-    .auth-tabs { display: flex; gap: 6px; }
-    .auth-tabs .btn { flex: 1; }
-    .auth-body input {
-      font: inherit;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 9px 10px;
-    }
-    .auth-msg { min-height: 18px; font-size: 12px; line-height: 1.4; color: #ffd95a; }
-    .auth-msg.err { color: #ff8a80; }
-    .auth-who { font-size: 13px; color: var(--muted); word-break: break-all; }
 
     .modal-card {
       display: flex;
@@ -450,8 +436,8 @@
       <span class="spacer"></span>
       <button type="button" class="btn primary" id="shopBtn">Shop</button>
       <button type="button" class="btn" id="editBtn">Edit Base</button>
-      <button type="button" class="btn small" id="clear">Reset game</button>
-      <button type="button" class="btn" id="accountBtn">Account</button>
+      <span class="who" id="who" hidden></span>
+      <button type="button" class="btn small" id="logoutBtn" hidden>Log out</button>
     </div>
 
     <div class="layout">
@@ -477,30 +463,6 @@
           <button type="button" class="btn small" id="shopClose">Close</button>
         </div>
         <div id="shopGrid"></div>
-      </div>
-    </div>
-    <div class="modal" id="auth" hidden>
-      <div class="modal-card auth-card" role="dialog" aria-modal="true" aria-label="Account">
-        <div class="modal-head">
-          <h2 id="authTitle">Account</h2>
-          <button type="button" class="btn small" id="authClose">Close</button>
-        </div>
-        <div class="auth-body" id="authOut">
-          <div class="auth-tabs">
-            <button type="button" class="btn active" id="tabSignup">Create account</button>
-            <button type="button" class="btn" id="tabLogin">Log in</button>
-          </div>
-          <input id="authUser" type="text" placeholder="Username" autocomplete="username" maxlength="24">
-          <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-          <input id="authPass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
-          <div class="auth-msg" id="authMsg"></div>
-          <button type="button" class="btn primary" id="authSubmit">Create account</button>
-        </div>
-        <div class="auth-body" id="authIn" hidden>
-          <div class="auth-who" id="authWho"></div>
-          <div class="auth-msg" id="authInMsg">Your base is saved to your account automatically.</div>
-          <button type="button" class="btn" id="authLogout">Log out</button>
-        </div>
       </div>
     </div>
     <div id="toast"></div>

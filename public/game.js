@@ -410,15 +410,6 @@
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
-  document.getElementById('clear').addEventListener('click', function () {
-    if (!confirm('Reset the game? All buildings (including stored ones) are removed and gold goes back to ' + STARTING_GOLD + '.')) return;
-    newGame();
-    save();
-    drawBuildings();
-    renderPalette();
-    updateShop();
-  });
-
   /* Passive income so the player can keep buying. */
   setInterval(function () {
     gold += INCOME;
