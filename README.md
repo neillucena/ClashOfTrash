@@ -1,8 +1,9 @@
 # Clash of Trash - Isometric Plain Grassland 32x32
 
 A plain 32x32 grass field rendered in 2:1 isometric view for a Clash of Clans
-style game. There are no obstacles, water or decorations: all 1024 tiles are
-buildable grass.
+style game. All 1024 tiles are buildable grass; up to 8 small trees grow on
+their own and block building placement until the player cuts them for 100 gold
+each.
 
 ## Run the preview
 
@@ -12,6 +13,15 @@ npm start          # http://localhost:3000
 
 The page shows the isometric land. Hovering a tile highlights it, and the
 browser tab keeps a shareable seed via `?seed=1337`.
+
+## Trees
+
+Trees grow automatically (one every 15 seconds) until 8 are standing. The first
+3 trees appear when a fresh world starts. A tree occupies one tile and blocks
+building placement; click it and pay 100 gold to cut it down. Trees are stored
+with the rest of the save, so they survive reloads and follow the account to the
+cloud. The gameplay values are at the top of `public/game.js`
+(`TREE_COST`, `TREE_MAX`, `TREE_SPAWN_MS`, `TREE_START`).
 
 ## Files
 

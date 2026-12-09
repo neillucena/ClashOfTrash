@@ -15,6 +15,10 @@
   var STARTING_GRAINS = 0;              // grains at the start of a new game
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
   var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
+  var TREE_COST = 100;                  // gold the player pays to cut one tree
+  var TREE_MAX = 8;                     // at most this many trees on the field
+  var TREE_SPAWN_MS = 15000;            // a new tree grows this often (until TREE_MAX)
+  var TREE_START = 3;                   // trees a fresh world starts with
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
 
@@ -27,6 +31,7 @@
   var sidebar = document.getElementById('sidebar');
   var ghost = document.getElementById('ghost');
   var countEl = document.getElementById('count');
+  var treeCountEl = document.getElementById('treeCount');
   var goldEl = document.getElementById('gold');
   var coinEl = document.getElementById('coin');
   var grainsEl = document.getElementById('grains');
@@ -277,6 +282,7 @@
   var masks = {};        // id -> ImageData (for click hit-testing)
   var inv = {};          // id -> number of paid-for buildings not placed yet
   var placed = [];       // [{uid, id, x, y}]
+  var trees = [];        // [{x, y, v}] auto-grown scenery, 1x1 tile each
   var nextUid = 1;
   var drag = null;
 
@@ -316,6 +322,7 @@
       for (var dx = 0; dx < FOOT; dx++)
         for (var dy = 0; dy < FOOT; dy++) grid[(b.x + dx) + ',' + (b.y + dy)] = true;
     });
+    trees.forEach(function (t) { grid[t.x + ',' + t.y] = true; });
     return grid;
   }
 
@@ -327,17 +334,169 @@
     return true;
   }
 
+  /* ---------- trees: auto-growing scenery the player pays gold to cut ---------- */
+
+  function treeAtTile(x, y) {
+    for (var i = 0; i < trees.length; i++) if (trees[i].x === x && trees[i].y === y) return trees[i];
+    return null;
+  }
+
+  /* A tree takes a single tile and cannot overlap a building or another tree. */
+  function tileBlockedForTree(x, y) {
+    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return true;
+    if (treeAtTile(x, y)) return true;
+    return placed.some(function (b) {
+      return x >= b.x && x < b.x + FOOT && y >= b.y && y < b.y + FOOT;
+    });
+  }
+
+  function freeTreeTile() {
+    for (var i = 0; i < 400; i++) {
+      var x = Math.floor(Math.random() * SIZE);
+      var y = Math.floor(Math.random() * SIZE);
+      if (tileBlockedForTree(x, y)) continue;
+      /* Keep the Town Hall and its direct surroundings clear. */
+      if (Math.abs(x - TOWN_HALL_POS.x) < FOOT && Math.abs(y - TOWN_HALL_POS.y) < FOOT) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  }
+
+  function plantStarterTrees() {
+    trees = [];
+    for (var i = 0; i < TREE_START && trees.length < TREE_MAX; i++) {
+      var spot = freeTreeTile();
+      if (!spot) break;
+      trees.push({ x: spot.x, y: spot.y, v: Math.floor(Math.random() * 2) });
+    }
+  }
+
+  /* Grow one tree if there is room. Returns true when a tree appeared. */
+  function growTree() {
+    if (trees.length >= TREE_MAX) return false;
+    var spot = freeTreeTile();
+    if (!spot) return false;
+    trees.push({ x: spot.x, y: spot.y, v: Math.floor(Math.random() * 2) });
+    updateTreeCount();
+    drawBuildings();
+    return true;
+  }
+
+  function updateTreeCount() {
+    if (!treeCountEl) return;
+    treeCountEl.textContent = 'Trees ' + trees.length + '/' + TREE_MAX;
+    treeCountEl.title = 'Auto-grown trees. Cut one for ' + TREE_COST + ' gold.';
+  }
+
+  function cutTree(t) {
+    if (gold < TREE_COST) { toast('Need ' + TREE_COST + ' gold to cut this tree'); return; }
+    gold -= TREE_COST;
+    trees = trees.filter(function (x) { return x !== t; });
+    save();
+    updateShop();
+    updateTreeCount();
+    drawBuildings();
+    octx.clearRect(0, 0, W, H);
+    toast('Tree cut (-' + TREE_COST + ' gold)');
+  }
+
+  /* Pixel hit test for a tree (canopy included). */
+  function treeAtPoint(p) {
+    for (var i = trees.length - 1; i >= 0; i--) {
+      var t = trees[i];
+      var c = G.tileCenter(t.x, t.y);
+      var top = c.cy - (t.v === 1 ? 100 : 64);
+      if (p.x >= c.cx - 24 && p.x <= c.cx + 24 && p.y >= top && p.y <= c.cy + 16) return t;
+    }
+    return null;
+  }
+
+  function highlightTree(t) {
+    octx.clearRect(0, 0, W, H);
+    var c = G.tileCenter(t.x, t.y);
+    G.diamondPath(octx, c.cx, c.cy, 1);
+    octx.fillStyle = 'rgba(255,220,90,0.18)';
+    octx.fill();
+    octx.strokeStyle = 'rgba(255,220,90,0.95)';
+    octx.lineWidth = 2;
+    octx.stroke();
+    octx.save();
+    octx.font = 'bold 24px ui-sans-serif, system-ui, sans-serif';
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    var label = TREE_COST + 'g';
+    var ty = c.cy - (t.v === 1 ? 112 : 78);
+    octx.lineWidth = 5;
+    octx.strokeStyle = 'rgba(0,0,0,0.65)';
+    octx.strokeText(label, c.cx, ty);
+    octx.fillStyle = '#ffd95a';
+    octx.fillText(label, c.cx, ty);
+    octx.restore();
+  }
+
   /* ---------- drawing ---------- */
+
+  function drawTree(c, t) {
+    var p = G.tileCenter(t.x, t.y);
+    var cx = p.cx, cy = p.cy;
+    c.save();
+
+    /* Ground shadow. */
+    c.fillStyle = 'rgba(0,0,0,0.20)';
+    c.beginPath();
+    c.ellipse(cx, cy + 9, 19, 7, 0, 0, Math.PI * 2);
+    c.fill();
+
+    /* Trunk. */
+    c.fillStyle = '#6b4323';
+    c.fillRect(cx - 4, cy - 26, 8, 34);
+    c.fillStyle = 'rgba(255,255,255,0.14)';
+    c.fillRect(cx - 4, cy - 26, 3, 34);
+
+    if (t.v === 1) {
+      /* Pine tree. */
+      c.fillStyle = '#2e6b2c';
+      c.beginPath(); c.moveTo(cx, cy - 74); c.lineTo(cx + 22, cy - 34); c.lineTo(cx - 22, cy - 34); c.closePath(); c.fill();
+      c.fillStyle = '#3f8a37';
+      c.beginPath(); c.moveTo(cx, cy - 86); c.lineTo(cx + 17, cy - 50); c.lineTo(cx - 17, cy - 50); c.closePath(); c.fill();
+      c.fillStyle = '#55a847';
+      c.beginPath(); c.moveTo(cx, cy - 96); c.lineTo(cx + 12, cy - 66); c.lineTo(cx - 12, cy - 66); c.closePath(); c.fill();
+    } else {
+      /* Round leafy tree. */
+      c.fillStyle = '#2f6b2a';
+      c.beginPath(); c.arc(cx, cy - 38, 22, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#3f8a33';
+      c.beginPath(); c.arc(cx - 9, cy - 44, 16, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#54a743';
+      c.beginPath(); c.arc(cx + 8, cy - 50, 14, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.18)';
+      c.beginPath(); c.arc(cx + 12, cy - 56, 6, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
 
   function sortedBuildings() {
     return placed.slice().sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
   }
 
+  /* Buildings and trees share one depth-sorted list so nothing overlaps wrongly. */
+  function sortedDrawables() {
+    var list = [];
+    placed.forEach(function (b) { list.push({ x: b.x, y: b.y, b: b }); });
+    trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
+    list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
+    return list;
+  }
+
   function drawBuildings() {
     ctx.clearRect(0, 0, W, H);
-    sortedBuildings().forEach(function (b) {
-      if (drag && drag.building && drag.building.uid === b.uid) return;
-      drawSprite(ctx, b.id, b.x, b.y);
+    sortedDrawables().forEach(function (d) {
+      if (d.b) {
+        if (drag && drag.building && drag.building.uid === d.b.uid) return;
+        drawSprite(ctx, d.b.id, d.b.x, d.b.y);
+      } else {
+        drawTree(ctx, d.t);
+      }
     });
     countEl.textContent = placed.length + ' placed';
   }
@@ -538,14 +697,18 @@
     octx.restore();
   }
 
-  /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm). */
-  function townHallAt(e) {
-    var b = buildingAt(toCanvas(e));
-    return b && byId[b.id] && byId[b.id].townHall ? b : null;
-  }
-
+  /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm).
+     Clicking a tree (in any mode) cuts it for TREE_COST gold. */
   overlay.addEventListener('click', function (e) {
-    if (editing || drag || !townHallAt(e)) return;
+    if (drag) return;
+    var p = toCanvas(e);
+    var hb = buildingAt(p);
+    if (!hb) {
+      var tree = treeAtPoint(p);
+      if (tree) { cutTree(tree); return; }
+    }
+    if (editing || !hb) return;
+    if (!byId[hb.id] || !byId[hb.id].townHall) return;
     if (!farmCount()) { toast('Build a Farm first to sell grains at the Town Hall'); return; }
     openMarket();
   });
@@ -553,20 +716,35 @@
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
     if (drag) return;
+    var p = toCanvas(e);
+    var hb = buildingAt(p);
+    var tree = hb ? null : treeAtPoint(p);
+
     if (!editing) {
-      var hb = buildingAt(toCanvas(e));
-      var isHall = !!hb && !!byId[hb.id] && byId[hb.id].townHall;
-      overlay.style.cursor = isHall ? 'pointer' : 'default';
-      if (hb) highlightBuilding(hb); else octx.clearRect(0, 0, W, H);
+      if (hb) {
+        var isHall = !!byId[hb.id] && byId[hb.id].townHall;
+        overlay.style.cursor = isHall ? 'pointer' : 'default';
+        highlightBuilding(hb);
+      } else if (tree) {
+        overlay.style.cursor = 'pointer';
+        highlightTree(tree);
+      } else {
+        overlay.style.cursor = 'default';
+        octx.clearRect(0, 0, W, H);
+      }
       return;
     }
-    var p = toCanvas(e);
-    var b = buildingAt(p);
-    overlay.style.cursor = b ? 'grab' : 'crosshair';
-    drawOverlay(b ? null : G.pickTile(p.x, p.y));
-    if (b) {
-      octx.clearRect(0, 0, W, H);
-      footprint(octx, b.x, b.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
+
+    if (hb) {
+      overlay.style.cursor = 'grab';
+      drawOverlay(null);
+      footprint(octx, hb.x, hb.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
+    } else if (tree) {
+      overlay.style.cursor = 'pointer';
+      highlightTree(tree);
+    } else {
+      overlay.style.cursor = 'crosshair';
+      drawOverlay(G.pickTile(p.x, p.y));
     }
   });
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
@@ -585,6 +763,12 @@
     updateShop();
   }, 1000);
   setInterval(save, 5000);
+  /* Trees grow back automatically, but never above TREE_MAX on the field. */
+  setInterval(function () {
+    if (!growTree()) return;
+    save();
+    if (!document.hidden) toast('A new tree grew. Cut it for ' + TREE_COST + ' gold.');
+  }, TREE_SPAWN_MS);
   window.addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
 
@@ -597,14 +781,17 @@
     inv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
+    plantStarterTrees();
   }
 
   function snapshot() {
+    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp) }); // XP rides along in inv so no database change is needed
+    invOut._trees = trees.map(function (t) { return { x: t.x, y: t.y, v: t.v }; }); // trees fit in the same JSON blob
     return {
       gold: gold,
       grains: grains,
       savedAt: Date.now(),
-      inv: Object.assign({}, inv, { _xp: Math.floor(xp) }), // XP rides along in inv so no database change is needed
+      inv: invOut,
       placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
     };
   }
@@ -619,12 +806,26 @@
     newGame();
     try {
       if (!data || !Array.isArray(data.placed)) return;
+      trees = []; // the save below lists exactly which trees are standing
       placed = [];
       data.placed.forEach(function (b) {
         if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y });
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
+      }
+      /* Restore trees, or seed them for saves made before trees existed. */
+      var savedTrees = data.inv && data.inv._trees;
+      if (Array.isArray(savedTrees)) {
+        savedTrees.forEach(function (t) {
+          var x = Math.floor(Number(t && t.x));
+          var y = Math.floor(Number(t && t.y));
+          if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x >= SIZE || y >= SIZE) return;
+          if (trees.length >= TREE_MAX || tileBlockedForTree(x, y)) return;
+          trees.push({ x: x, y: y, v: t && t.v === 1 ? 1 : 0 });
+        });
+      } else {
+        plantStarterTrees();
       }
       if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
@@ -655,6 +856,7 @@
     renderPalette();
     updateShop();
     updateHud();
+    updateTreeCount();
   }
 
   /* Hooks used by auth.js (Supabase cloud save). */
