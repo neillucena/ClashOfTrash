@@ -14,6 +14,7 @@
   var STARTING_GOLD = 2000;             // gold at the start of a new game
   var STARTING_GRAINS = 0;              // grains at the start of a new game
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
+  var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
 
@@ -39,6 +40,15 @@
   var shopGrid = document.getElementById('shopGrid');
   var shopGoldEl = document.getElementById('shopGold');
   var shopCoinEl = document.getElementById('shopCoin');
+  var marketEl = document.getElementById('market');
+  var marketGoldEl = document.getElementById('marketGold');
+  var marketGoldCoinEl = document.getElementById('marketGoldCoin');
+  var marketGrainsEl = document.getElementById('marketGrains');
+  var marketGrainCoinEl = document.getElementById('marketGrainCoin');
+  var marketRateEl = document.getElementById('marketRate');
+  var marketAmountEl = document.getElementById('marketAmount');
+  var marketGetEl = document.getElementById('marketGet');
+  var marketSellBtn = document.getElementById('marketSell');
   var editing = false;
   var toastTimer = null;
 
@@ -67,6 +77,7 @@
     shopGoldEl.textContent = gold.toLocaleString();
     grainsEl.textContent = Math.floor(grains).toLocaleString();
     shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
+    updateMarket();
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var poor = !!b && b.price > gold;
@@ -148,6 +159,67 @@
     toast('Bought ' + b.name + '. Press Edit Base to place it.');
   });
 
+  /* ---------- Town Hall market: sell grains for gold ---------- */
+
+  function farmCount() {
+    return placed.filter(function (b) { return byId[b.id] && byId[b.id].farm; }).length;
+  }
+
+  function marketAmount() {
+    var n = Math.floor(Number(marketAmountEl.value));
+    if (!isFinite(n) || n < 0) n = 0;
+    return Math.min(n, Math.floor(grains));
+  }
+
+  /* Refresh balances and the "you get" preview (does nothing while closed). */
+  function updateMarket() {
+    if (marketEl.hidden) return;
+    var have = Math.floor(grains);
+    marketGoldEl.textContent = gold.toLocaleString();
+    marketGrainsEl.textContent = have.toLocaleString();
+    var amt = marketAmount();
+    var get = Math.floor(amt / GRAINS_PER_GOLD);
+    marketGetEl.textContent = get.toLocaleString();
+    marketSellBtn.disabled = get < 1;
+  }
+
+  function openMarket() {
+    marketRateEl.textContent = GRAINS_PER_GOLD + ' grains = 1 gold';
+    marketAmountEl.value = '';
+    marketEl.hidden = false;
+    updateMarket();
+    marketAmountEl.focus();
+  }
+  function closeMarket() { marketEl.hidden = true; }
+
+  function sellGrains(amount) {
+    var get = Math.floor(amount / GRAINS_PER_GOLD);
+    if (get < 1) { toast('Need at least ' + GRAINS_PER_GOLD + ' grains to sell'); return; }
+    grains -= get * GRAINS_PER_GOLD;
+    gold += get;
+    marketAmountEl.value = '';
+    save();
+    updateShop();
+    toast('Sold ' + (get * GRAINS_PER_GOLD).toLocaleString() + ' grains for ' + get.toLocaleString() + ' gold');
+  }
+
+  marketAmountEl.addEventListener('input', updateMarket);
+  marketAmountEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') sellGrains(marketAmount());
+  });
+  marketSellBtn.addEventListener('click', function () { sellGrains(marketAmount()); });
+  marketEl.addEventListener('click', function (e) {
+    var q = e.target.closest('[data-sell]');
+    if (!q) return;
+    var v = q.dataset.sell;
+    var amt = v === 'max' ? Math.floor(grains) : Math.min(Number(v), Math.floor(grains));
+    marketAmountEl.value = amt;
+    updateMarket();
+  });
+  document.getElementById('marketClose').addEventListener('click', closeMarket);
+  marketEl.addEventListener('pointerdown', function (e) { if (e.target === marketEl) closeMarket(); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !marketEl.hidden) closeMarket(); });
+
   /* ---------- Edit Base toggle ---------- */
 
   function setEditing(on) {
@@ -155,7 +227,7 @@
     document.body.classList.toggle('editing', on);
     editBtn.textContent = on ? 'Done' : 'Edit Base';
     editBtn.classList.toggle('active', on);
-    if (on) renderPalette();
+    if (on) { renderPalette(); closeMarket(); }
     octx.clearRect(0, 0, W, H);
   }
 
@@ -409,10 +481,22 @@
     });
   });
 
+  /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm). */
+  function townHallAt(e) {
+    var b = buildingAt(toCanvas(e));
+    return b && byId[b.id] && byId[b.id].townHall ? b : null;
+  }
+
+  overlay.addEventListener('click', function (e) {
+    if (editing || drag || !townHallAt(e)) return;
+    if (!farmCount()) { toast('Build a Farm first to sell grains at the Town Hall'); return; }
+    openMarket();
+  });
+
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
     if (drag) return;
-    if (!editing) { overlay.style.cursor = 'default'; return; }
+    if (!editing) { overlay.style.cursor = townHallAt(e) ? 'pointer' : 'default'; return; }
     var p = toCanvas(e);
     var b = buildingAt(p);
     overlay.style.cursor = b ? 'grab' : 'crosshair';
@@ -525,6 +609,8 @@
       shopCoinEl.outerHTML = coinHTML();
       grainCoinEl.outerHTML = grainHTML();
       shopGrainCoinEl.outerHTML = grainHTML();
+      marketGoldCoinEl.outerHTML = coinHTML();
+      marketGrainCoinEl.outerHTML = grainHTML();
       return fetch('/api/buildings');
     })
     .then(function (r) { return r.json(); })

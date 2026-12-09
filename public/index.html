@@ -154,6 +154,24 @@
     .shop-item .price .coin { width: 14px; height: 14px; }
     .shop-item.poor .price { color: #ff8a80; }
 
+    .market-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+    .market-body .rate { font-size: 13px; color: var(--muted); }
+    .market-body .rate b { color: #ffd95a; }
+    .market-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .market-row input {
+      flex: 1;
+      min-width: 120px;
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .market-get { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; color: #ffd95a; }
+    .market-get .label { font-weight: 500; font-size: 13px; color: var(--muted); }
+
     .sidebar {
       position: sticky;
       top: 16px;
@@ -472,6 +490,29 @@
           <button type="button" class="btn small" id="shopClose">Close</button>
         </div>
         <div id="shopGrid"></div>
+      </div>
+    </div>
+    <div class="modal" id="market" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Town Hall market" style="width:min(460px,100%)">
+        <div class="modal-head">
+          <h2>Town Hall &middot; Sell Grains</h2>
+          <button type="button" class="btn small" id="marketClose">Close</button>
+        </div>
+        <div class="market-body">
+          <div class="market-row">
+            <div class="gold" style="margin-top:0" title="Your gold"><span id="marketGoldCoin"></span><span id="marketGold">0</span></div>
+            <div class="gold grains" style="margin-top:0;margin-left:0" title="Your grains"><span id="marketGrainCoin"></span><span id="marketGrains">0</span></div>
+          </div>
+          <div class="rate">Rate: <b id="marketRate"></b></div>
+          <div class="market-row">
+            <input type="number" id="marketAmount" min="0" step="1" placeholder="Grains to sell" inputmode="numeric">
+            <button type="button" class="btn small" data-sell="100">100</button>
+            <button type="button" class="btn small" data-sell="1000">1,000</button>
+            <button type="button" class="btn small" data-sell="max">Max</button>
+          </div>
+          <div class="market-get"><span class="label">You get</span><span id="marketGet">0</span><span class="label">gold</span></div>
+          <button type="button" class="btn primary" id="marketSell" disabled>Sell</button>
+        </div>
       </div>
     </div>
     <div id="toast"></div>
