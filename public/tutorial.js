@@ -3,6 +3,7 @@
   'use strict';
 
   var card = document.getElementById('tutorialCard');
+  var avatarEl = document.getElementById('tutAvatar');
   var textEl = document.getElementById('tutText');
   var actionsEl = document.getElementById('tutActions');
   var nextBtn = document.getElementById('tutNext');
@@ -42,6 +43,7 @@
 
   function finish() {
     step = null;
+    document.body.classList.remove('in-tutorial');
     clearPulse();
     stopWait();
     card.hidden = true;
@@ -50,6 +52,7 @@
 
   function setStep(s) {
     step = s;
+    document.body.classList.toggle('in-tutorial', !!s);
     clearPulse();
     stopWait();
 
@@ -106,8 +109,14 @@
 
   window.Tutorial = {
     bind: function (gameApi) { api = gameApi; },
-    start: function () { setStep('1a'); },
+    start: function () {
+      if (avatarEl && !avatarEl.getAttribute('src')) {
+        avatarEl.src = (window.assetUrl || function (p) { return p; })('/images/seto.png');
+      }
+      setStep('1a');
+    },
     isActive: function () { return !!step; },
+    step: function () { return step; },
     highlightTarget: function () {
       if (step === '3a') return 'farm';
       if (step === '4a') return 'townHall';

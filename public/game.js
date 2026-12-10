@@ -314,6 +314,7 @@
   }
 
   function openShop() {
+    if (window.Tutorial && window.Tutorial.isActive() && window.Tutorial.step() !== '1b' && window.Tutorial.step() !== '2a') return;
     shopEl.hidden = false;
     shopGrid.querySelectorAll('img[data-src]').forEach(function (im) { // load the building art on first open (lazy = only what scrolls into view)
       im.src = im.dataset.src;
@@ -478,6 +479,7 @@
   /* ---------- Edit Base toggle ---------- */
 
   function setEditing(on) {
+    if (on && window.Tutorial && window.Tutorial.isActive()) return;
     editing = on;
     document.body.classList.toggle('editing', on);
     (editBtn.querySelector('.lbl') || editBtn).textContent = on ? 'Done' : 'Edit';
@@ -2004,6 +2006,19 @@
       return;
     }
     var p = toCanvas(e);
+    var tutStep = window.Tutorial && window.Tutorial.step ? window.Tutorial.step() : null;
+    if (tutStep) {
+      if (tutStep === '2b' || tutStep === '3a') {
+        var tbf = farmBadgeAt(p);
+        if (tbf) { claimFarm(tbf); return; }
+        var thb = buildingAt(p);
+        if (thb && isFarm(thb.id) && farmPending(thb) >= 1) { claimFarm(thb); }
+      } else if (tutStep === '4a') {
+        var mhb = buildingAt(p);
+        if (mhb && byId[mhb.id] && byId[mhb.id].townHall) openMarket();
+      }
+      return;
+    }
     if (!editing) {
       var bf = farmBadgeAt(p);
       if (bf) { claimFarm(bf); return; } // tapped the floating grain pill
@@ -2520,6 +2535,7 @@
   }
 
   function searchOpponent() {
+    if (window.Tutorial && window.Tutorial.isActive()) return;
     if (battle) return;
     if (!army.total()) { toast('Train some troops first. You need units to attack.'); return; }
     foundOpp = null;
