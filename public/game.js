@@ -104,9 +104,10 @@
 
   var GRAIN_ICON = (window.assetUrl || function (p) { return p; })('/images/grains.png'); // rice icon (public/images/grains.png)
   var RANK_SHEET = (window.assetUrl || function (p) { return p; })('/images/ranks.png'); // compressed 10-rank shield sprite sheet
+  var BG_FOREST = (window.assetUrl || function (p) { return p; })('/images/bg-forest.jpg');
   (function injectRankSheetCss() {
     var st = document.createElement('style');
-    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}';
+    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}.viewport{background-image:url("' + BG_FOREST + '")}';
     document.head.appendChild(st);
   })();
 
