@@ -744,12 +744,12 @@ body.battle #trainPanel { display: none !important; }
 }
 #battleLoot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 #battleLoot[hidden] { display: none; }
-#battleLoot .res { height: 28px; min-width: 0; padding: 0 10px 0 8px; font-size: 15px; }
-#battleLoot .res .coin { width: 20px; height: 20px; }
+#battleLoot .res { min-width: 150px; }
 #battleTimer {
   position: fixed;
   z-index: 40;
@@ -1063,8 +1063,7 @@ body.in-tutorial #shopGrid .shop-item:not(.tut-pulse) {
   #battleDestroy { bottom: auto; top: calc(48px + var(--safe-t)); font-size: 18px; }
   .battle-enemy { top: auto; bottom: calc(22px + var(--safe-b)); left: auto; right: calc(14px + var(--safe-r)); max-width: 50vw; align-items: flex-end; }
   #battleVs { font-size: 16px; }
-  #battleLoot .res { height: 24px; font-size: 13px; }
-  #battleLoot .res .coin { width: 16px; height: 16px; }
+  #battleLoot .res { min-width: 112px; height: 30px; font-size: 16px; }
   #battleTimer { top: calc(8px + var(--safe-t)); font-size: 30px; }
   .stars.big { font-size: 60px; }
   .panel-head h2 { font-size: 20px; }

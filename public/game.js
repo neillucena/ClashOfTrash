@@ -2460,7 +2460,7 @@
     function fits(b, x, y) {
       if (!b) return false;
       var n = sizeOf(b.id);
-      if (x < 2 || y < 2 || x + n > SIZE - 2 || y + n > SIZE - 2) return false;
+      if (x < 4 || y < 4 || x + n > SIZE - 4 || y + n > SIZE - 4) return false;
       for (var dx = 0; dx < n; dx++)
         for (var dy = 0; dy < n; dy++)
           if (taken[(x + dx) + ',' + (y + dy)]) return false;
@@ -2503,8 +2503,8 @@
     for (var tw = 0; tw < numTowers; tw++) putNear(tower, 5, 9, 80);
     for (var ld = 0; ld < numLodges; ld++) putNear(lodge, 5, 9, 80);
     putNear(rax, 6, 11, 80);
-    for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 13, 80);
-    for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 13, 80);
+    for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 10, 80);
+    for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 10, 80);
 
     // Wall ring around the core (denser at higher ranks)
     if (wall) {
@@ -2677,8 +2677,8 @@
     var lootEl = el('battleLoot');
     if (lootEl) {
       if (up) {
-        lootEl.innerHTML = '<div class="res gold-res" title="Available gold">' + coinHTML() + '<span>' + up.gold.toLocaleString() + '</span></div>' +
-          '<div class="res grains" title="Available grains">' + grainHTML() + '<span>' + up.grains.toLocaleString() + '</span></div>';
+        lootEl.innerHTML = '<div class="res gold-res" title="Available gold"><span>' + up.gold.toLocaleString() + '</span>' + coinHTML() + '</div>' +
+          '<div class="res grains" title="Available grains"><span>' + up.grains.toLocaleString() + '</span>' + grainHTML() + '</div>';
         lootEl.hidden = false;
       } else {
         lootEl.hidden = true;

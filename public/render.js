@@ -142,14 +142,14 @@
     bctx.save();
     bctx.globalCompositeOperation = 'destination-in';
     bctx.beginPath();
-    bctx.moveTo(OX, OY - TH / 2 + 24);
-    bctx.lineTo(OX + MAP_W / 2 - 48, OY + ((SIZE - 1) * TH) / 2);
-    bctx.lineTo(OX, OY + (SIZE - 1) * TH + TH / 2 - 24);
-    bctx.lineTo(OX - MAP_W / 2 + 48, OY + ((SIZE - 1) * TH) / 2);
+    bctx.moveTo(OX, OY - TH / 2 + 14);
+    bctx.lineTo(OX + MAP_W / 2 - 28, OY + ((SIZE - 1) * TH) / 2);
+    bctx.lineTo(OX, OY + (SIZE - 1) * TH + TH / 2 - 14);
+    bctx.lineTo(OX - MAP_W / 2 + 28, OY + ((SIZE - 1) * TH) / 2);
     bctx.closePath();
     bctx.fillStyle = '#000';
     bctx.shadowColor = '#000';
-    bctx.shadowBlur = 44;
+    bctx.shadowBlur = 28;
     bctx.fill();
     bctx.restore();
   }
