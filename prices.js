@@ -2,7 +2,8 @@
 
 /* SHOP PRICES: edit any number, save, then restart the server.
  *
- *   gold   = gold needed to buy one
+ *   gold   = gold needed to buy the FIRST one. Each one the player already owns adds 20% of this
+ *            to the next (PRICE_STEP in public/game.js). Walls keep a flat price.
  *   grains = grains needed to buy one (0 = no grains needed)
  *
  * Use whole numbers. Keep the names as they are: they must match the names shown in the Shop.

@@ -222,7 +222,7 @@ sprites in `public/images/units/`. You can own one of each training building.
 
 Every placed building shows an **HP bar** (`HP_DEFAULT`, `HP_TOWN_HALL`, `HP_BONFIRE` at the top of `public/game.js`; HP is saved with each building) only for a moment after it is hit (`HIT_BAR_MS`).
 A **Bonfire** shows how many trained troops stand at it (e.g. `4/5`). A training building shows a **training progress bar** with the seconds left (and `x N` when more are queued).
-Each **Farm** stacks `FARM_RATE` grains per second and shows the pile above it; tap the farm to collect.
+You can own at most **3** Farms (`FARM_MAX` in `server.js`). Each **Farm** stacks `FARM_RATE` grains per second and shows the pile above it; tap the farm to collect.
 Training is blocked until a Bonfire is placed on the land (and while all Bonfires are full); the train button explains which.
 
 ## Battle stars

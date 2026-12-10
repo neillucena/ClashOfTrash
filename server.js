@@ -105,8 +105,9 @@ const TOWN_HALL = 'isometricroomtileset (67).png';
 const PRICES = require('./prices.js');
 const priceOf = (n) => 100 + (n - 1) * 25;
 
-/* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
+/* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js); you can own at most FARM_MAX. */
 const FARM = 'isometricroomtileset (30).png';
+const FARM_MAX = 3;
 
 /* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
 const HOUSE = 'house.png';
@@ -189,7 +190,7 @@ function buildCatalog() {
     wall: file === WALL,
     size: file === WALL ? 1 : file === CANNON ? 2 : 3, // footprint in tiles per side
     pop: file === HOUSE ? HOUSE_POP : 0,
-    maxOwned: file === WALL ? WALL_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
+    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
     build: buildSecondsOf(file), // seconds of construction after placing
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,

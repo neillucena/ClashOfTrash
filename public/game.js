@@ -16,6 +16,7 @@
   var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
   var STARTING_GOLD = 2000;             // gold at the start of a new game
   var STARTING_GRAINS = 0;              // grains at the start of a new game
+  var PRICE_STEP = 0.2;                 // each one you already own adds 20% of the base price to the next (walls excluded)
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
   var START_POP = 5;                    // population of a new game
   var MAX_POP = 20;                     // population can never go above this
@@ -104,8 +105,20 @@
       : '<span class="coin default"></span>';
   }
 
+  /* Price of the NEXT one of this building: base price + PRICE_STEP x base for every one already owned.
+     Walls are bought in packs and keep their flat price. */
+  function costOf(b) {
+    var m = b.wall ? 1 : 1 + PRICE_STEP * ownedTotal(b.id);
+    return { gold: Math.round(b.price * m), grains: Math.round((b.grainPrice || 0) * m) };
+  }
+
   /* Can the player pay for `qty` of this building (gold, and grains unless it is a Farm)? */
-  function canPay(b, qty) { return b.price * qty <= gold && (b.grainPrice || 0) * qty <= grains; }
+  function canPay(b, qty) { var c = costOf(b); return c.gold * qty <= gold && c.grains * qty <= grains; }
+
+  function priceHTML(b) {
+    var c = costOf(b);
+    return coinHTML() + c.gold.toLocaleString() + (c.grains ? ' ' + grainHTML() + c.grains.toLocaleString() : '');
+  }
 
   /* Refresh the gold counter, the Shop popup and the sidebar. */
   function updateShop() {
@@ -124,7 +137,8 @@
       el.classList.toggle('poor', !locked && poor && !maxed);
       var btn = el.querySelector('button.buy');
       btn.disabled = locked || poor || maxed;
-      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : !poor ? 'Buy' : b.price > gold ? 'Need gold' : 'Need grains';
+      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : !poor ? 'Buy' : costOf(b).gold > gold ? 'Need gold' : 'Need grains';
+      if (!locked) el.querySelector('.price').innerHTML = priceHTML(b); // goes up with each one owned
       var many = el.querySelector('.buy-many');
       if (many && b) { // wall packs: as many as fit under the limit, up to 10
         var room = Math.min(10, b.maxOwned - ownedTotal(b.id));
@@ -217,7 +231,7 @@
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
-        : coinHTML() + b.price.toLocaleString() + (b.grainPrice ? ' ' + grainHTML() + b.grainPrice.toLocaleString() : '');
+        : priceHTML(b);
       shopGrid.appendChild(el);
     });
   }
@@ -248,10 +262,11 @@
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
     if (!b) return;
-    if (b.price * qty > gold) { toast('Not enough gold'); return; }
+    var cost = costOf(b);
+    if (cost.gold * qty > gold) { toast('Not enough gold'); return; }
     if (!canPay(b, qty)) { toast(autoSell ? 'Not enough grains. Turn Auto-sell off at the Town Hall to save them' : 'Not enough grains. Collect them from your Farms'); return; }
-    gold -= b.price * qty;
-    grains -= (b.grainPrice || 0) * qty;
+    gold -= cost.gold * qty;
+    grains -= cost.grains * qty;
     addXp(Math.floor(b.price / 10) * qty); // buying earns experience
     addInv(b.id, qty);
     save();
