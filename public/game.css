@@ -450,6 +450,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .shop-item .price .coin { width: 22px; height: 22px; }
 .shop-item.poor .price { color: #ff9b87; }
 .shop-item .btn { width: 100%; }
+.shop-item.locked { opacity: 0.85; }
+.shop-item.locked img { filter: grayscale(0.9); opacity: 0.65; }
+.shop-item.locked .name { color: var(--ink-soft); }
+.shop-item.locked .price { font-family: var(--body); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); white-space: nowrap; }
+.shop-item.locked .price .soon { display: inline-flex; align-items: center; gap: 4px; }
+.shop-item.locked .btn { filter: grayscale(1) brightness(0.9); }
 
 .market-body, .tree-confirm-body { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
 .market-body .rate { font-size: 15px; color: var(--ink-soft); }

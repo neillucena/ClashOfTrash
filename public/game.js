@@ -114,12 +114,13 @@
     if (shopEl.hidden) return; // the grid is refreshed when the shop opens
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
+      var locked = !!b && !isFunctional(b);
       var poor = !!b && b.price > gold;
       var maxed = !!b && !!b.maxOwned && ownedTotal(b.id) >= b.maxOwned;
-      el.classList.toggle('poor', poor && !maxed);
+      el.classList.toggle('poor', !locked && poor && !maxed);
       var btn = el.querySelector('button.buy');
-      btn.disabled = poor || maxed;
-      btn.textContent = maxed ? 'Max' : 'Buy';
+      btn.disabled = locked || poor || maxed;
+      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : 'Buy';
       var many = el.querySelector('.buy-many');
       if (many && b) { // wall packs: as many as fit under the limit, up to 10
         var room = Math.min(10, b.maxOwned - ownedTotal(b.id));
@@ -199,16 +200,20 @@
     shopGrid.innerHTML = '';
     catalog.forEach(function (b) {
       if (b.townHall) return;
+      var locked = !isFunctional(b);
       var el = document.createElement('div');
-      el.className = 'shop-item';
+      el.className = 'shop-item' + (locked ? ' locked' : '');
       el.dataset.id = b.id;
+      if (locked) el.title = b.name + ' has no function yet.';
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
       el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
-      el.querySelector('.build-time').textContent = b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
-      el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
+      el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
+      el.querySelector('.price').innerHTML = locked
+        ? '<span class="soon">&#128274; Coming soon</span>'
+        : coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
   }
@@ -234,6 +239,7 @@
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
     var qty = Math.max(1, Math.floor(Number(btn.dataset.qty)) || 1);
+    if (!isFunctional(b)) { toast('That building is not available yet.'); return; }
     if (b && pend && !b.wall) { toast('Place or cancel your new ' + byId[pend.id].name + ' first'); return; }
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
@@ -573,6 +579,13 @@
   var cannonSheet = null;
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
+  /* Buildings that do something for the village. Everything else in the catalog is art only:
+     the Shop shows it as "Coming soon" and it cannot be bought. */
+  function isFunctional(b) {
+    if (!b) return false;
+    if (typeof b.functional === 'boolean') return b.functional;
+    return !!(b.townHall || b.farm || b.house || b.cannon || b.wall || b.train || b.troops);
+  }
 
   /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
      wallSet holds the tiles that have a wall ("x,y" -> true) for the scene being drawn. */

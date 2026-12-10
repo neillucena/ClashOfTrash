@@ -197,6 +197,9 @@ function buildCatalog() {
     build: buildSecondsOf(file), // seconds of construction after placing
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
+    // A building is functional when it does something for the village. The rest are art only:
+    // the Shop lists them as "Coming soon" and they cannot be bought (see public/game.js).
+    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || TRAIN[file]),
     src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }
