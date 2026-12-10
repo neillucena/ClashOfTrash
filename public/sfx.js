@@ -77,44 +77,65 @@ window.Sfx = (function () {
   return { unlock: unlock, play: play, stopAll: stopAll };
 })();
 
-/* Background music: one looping track for the home base, one for attacking. */
+/* Background music: one looping track for the home base, one for attacking.
+   Nothing is downloaded until the player's first tap or key press (browsers would block the sound
+   before that anyway). Each track is then created the first time it is needed, so the attack
+   music is only fetched when the first battle starts. */
 window.Music = (function () {
   'use strict';
   var VOLUME = 0.25; // kept low so the attack sounds stay audible
-  var tracks = {
-    base:   new Audio('/sounds/base_background.mp3'),
-    attack: new Audio('/sounds/attack_background.mp3')
+  var FILES = {
+    base:   '/sounds/base_background.mp3',
+    attack: '/sounds/attack_background.mp3'
   };
-  Object.keys(tracks).forEach(function (name) { tracks[name].loop = true; });
-  window.Volume.watch(function (v) {
-    Object.keys(tracks).forEach(function (name) { tracks[name].volume = VOLUME * v; tracks[name].muted = !v; });
-  });
-  tracks.attack.preload = 'none'; // only downloaded once a battle starts
+  var tracks = {};      // name -> Audio, created on demand
+  var level = 1;        // master volume from the slider
   var current = 'base';
+  var unlocked = false; // set by the first tap / key press
 
-  /* Does nothing until the browser allows sound; the listeners below retry on the first click or key. */
+  function tune(t) { t.volume = VOLUME * level; t.muted = !level; }
+  window.Volume.watch(function (v) {
+    level = v;
+    Object.keys(tracks).forEach(function (name) { tune(tracks[name]); });
+  });
+
+  function track(name) {
+    if (!tracks[name]) {
+      var t = new Audio();
+      t.loop = true;
+      t.preload = 'auto';
+      tune(t);
+      t.src = FILES[name];
+      tracks[name] = t;
+    }
+    return tracks[name];
+  }
+
+  /* Does nothing before the first tap; after it, starts (or restarts) the current track. */
   function resume() {
-    var t = tracks[current];
-    if (document.hidden || !t.paused) return;
+    if (!unlocked || document.hidden) return;
+    var t = track(current);
+    if (!t.paused) return;
     var p = t.play();
     if (p) p.catch(function () {});
   }
 
+  function unlock() { unlocked = true; resume(); }
+
   function play(name) {
     if (name !== current) {
-      tracks[current].pause();
+      if (tracks[current]) tracks[current].pause();
       current = name;
-      if (name === 'attack') tracks.attack.currentTime = 0; // each battle starts the track over
+      if (name === 'attack' && tracks.attack) tracks.attack.currentTime = 0; // each battle starts the track over
     }
     resume();
   }
 
-  window.addEventListener('pointerdown', resume, true);
-  window.addEventListener('keydown', resume, true);
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) tracks[current].pause(); else resume();
+    if (document.hidden) { if (tracks[current]) tracks[current].pause(); } else resume();
   });
-  resume();
 
   return { play: play };
 })();

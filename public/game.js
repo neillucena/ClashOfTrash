@@ -205,7 +205,7 @@
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
-      el.querySelector('img').src = b.src;
+      el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
       el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
       el.querySelector('.build-time').textContent = b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
@@ -213,7 +213,14 @@
     });
   }
 
-  function openShop() { shopEl.hidden = false; updateShop(); }
+  function openShop() {
+    shopEl.hidden = false;
+    shopGrid.querySelectorAll('img[data-src]').forEach(function (im) { // load the building art on first open (lazy = only what scrolls into view)
+      im.src = im.dataset.src;
+      im.removeAttribute('data-src');
+    });
+    updateShop();
+  }
   function closeShop() { shopEl.hidden = true; }
 
   shopBtn.addEventListener('click', openShop);
@@ -414,6 +421,35 @@
   }
   var siteArt = {};      // id -> [stage 1 Image, stage 2 Image] (only buildings with their own construction art)
 
+  /* Building art is loaded on demand: the first time a building is drawn (placed, dragged,
+     hit-tested) its image is requested, and the map redraws once when it arrives. The shop and
+     the Edit tray just set <img src> themselves, so only art the player actually sees is downloaded. */
+  var artRedrawQueued = false;
+  function queueArtRedraw() {
+    if (artRedrawQueued) return;
+    artRedrawQueued = true;
+    requestAnimationFrame(function () { artRedrawQueued = false; drawBuildings(); });
+  }
+  function getArt(id) {
+    var img = images[id];
+    if (img) return img;
+    var b = byId[id];
+    if (!b) return null;
+    img = new Image();
+    img.onload = queueArtRedraw;
+    img.src = b.src;
+    images[id] = img;
+    if (b.buildArt && !siteArt[id]) { // construction stages, only for buildings that are being built
+      siteArt[id] = b.buildArt.map(function (src) {
+        var im = new Image();
+        im.onload = queueArtRedraw;
+        im.src = src;
+        return im;
+      });
+    }
+    return img;
+  }
+
   var army = window.createArmy({
     placed: function () { return placed.filter(isBuilt); }, // unfinished buildings do not hold or train troops
     byId: function (id) { return byId[id]; },
@@ -558,7 +594,7 @@
   /* pose (cannons only): { dir: sheet row, frame: sheet column } */
   function drawSprite(c, id, x, y, alpha, pose) {
     if (isWall(id)) { drawWall(c, x, y, alpha); return; }
-    var img = images[id], sx = 0, sy = 0;
+    var img = getArt(id), sx = 0, sy = 0;
     if (pose && isCannon(id) && cannonSheet.complete && cannonSheet.naturalWidth) {
       img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H;
     }
@@ -933,6 +969,7 @@
 
   function drawSite(c, b) {
     var now = Date.now(), p = buildProgress(b), n = sizeOf(b.id);
+    getArt(b.id); // starts loading the site art too
     var art = siteArt[b.id], ready = function (im) { return im && im.complete && im.naturalWidth; };
     var o = spriteOrigin(b.x, b.y, b.id), k = scaleOf(b.id);
 
@@ -974,7 +1011,7 @@
     c.restore();
 
     if (!isWall(b.id)) { // the real sprite is revealed from the ground up as the timer runs
-      var img = images[b.id], rev = clamp((p - 0.15) / 0.85, 0, 1);
+      var img = getArt(b.id), rev = clamp((p - 0.15) / 0.85, 0, 1);
       if (img && img.complete && img.naturalWidth && rev > 0) {
         var hgt = SPRITE_H * k, top = o.y + hgt * (1 - rev);
         c.save();
@@ -1203,7 +1240,7 @@
 
   function maskFor(id) {
     if (masks[id]) return masks[id];
-    var img = images[id];
+    var img = getArt(id);
     if (!img || !img.naturalWidth) return null;
     var c = document.createElement('canvas');
     c.width = img.naturalWidth;
@@ -1380,7 +1417,7 @@
       offX: opts.offX, offY: opts.offY, tile: null, valid: false, pointerId: e.pointerId,
       trail: opts.paint ? [] : null // tiles painted so far (laying a row of walls on empty ground)
     };
-    ghost.src = images[opts.id] ? images[opts.id].src : '';
+    ghost.src = byId[opts.id] ? byId[opts.id].src : '';
     document.body.classList.add('dragging');
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -1545,7 +1582,7 @@
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
     if (isWall(b.id) || isBuilding(b)) return;
-    var img = images[b.id];
+    var img = getArt(b.id);
     if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
     tintCanvas.height = img.naturalHeight;
@@ -2381,28 +2418,10 @@
     .then(function (r) { return r.json(); })
     .then(function (list) {
       catalog = list;
-      var pending = list.length;
-      list.forEach(function (b) {
-        byId[b.id] = b;
-        var img = new Image();
-        img.onload = img.onerror = function () {
-          if (--pending === 0) { newGame(); refreshAll(); window.Game.ready = true; window.Game.onReady(); } // world is loaded later by auth.js (per account)
-          else if (placed.length) drawBuildings();
-        };
-        img.src = b.src;
-        images[b.id] = img;
-        if (b.buildArt) { // construction stages (not needed to start the game, they just redraw when ready)
-          siteArt[b.id] = b.buildArt.map(function (src) {
-            var im = new Image();
-            im.onload = function () { if (placed.length) drawBuildings(); };
-            im.src = src;
-            return im;
-          });
-        }
-      });
+      list.forEach(function (b) { byId[b.id] = b; }); // art itself is fetched later, by getArt()
       army.setDefs(list);
       buildShop();
-      updateShop();
+      newGame(); refreshAll(); window.Game.ready = true; window.Game.onReady(); // world is loaded later by auth.js (per account)
     })
     .catch(function () {
       palette.textContent = 'Could not load buildings. Start the app with "npm start".';
