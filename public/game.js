@@ -29,6 +29,7 @@
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 300;                  // hit points of a Cannon
+  var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
 
   var canvas = document.getElementById('buildings');
@@ -348,6 +349,7 @@
     editBtn.classList.toggle('active', on);
     if (on) { renderPalette(); closeMarket(); }
     octx.clearRect(0, 0, W, H);
+    drawBuildings(); // show or hide the gridlines
   }
 
   editBtn.addEventListener('click', function () { setEditing(!editing); });
@@ -864,9 +866,47 @@
     return floaters.length > 0 || placed.some(function (b) { return b.queue && b.queue.length; });
   }
 
+  /* Tile gridlines over the grassland, shown in Edit Base. */
+  function drawGridLines(c) {
+    c.save();
+    c.beginPath();
+    for (var i = 0; i <= SIZE; i++) {
+      [[i, 0, i, SIZE], [0, i, SIZE, i]].forEach(function (l) { // tile corners sit half a tile off the centres
+        var a = G.tileCenter(l[0] - 0.5, l[1] - 0.5), b = G.tileCenter(l[2] - 0.5, l[3] - 0.5);
+        c.moveTo(a.cx, a.cy);
+        c.lineTo(b.cx, b.cy);
+      });
+    }
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.restore();
+  }
+
+  /* Attack radius of a Cannon anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen. */
+  function drawRange(c, x, y) {
+    var p = G.tileCenter(x + 1, y + 1), r = CANNON_RANGE * Math.SQRT2;
+    c.save();
+    c.beginPath();
+    c.ellipse(p.cx, p.cy, r * TW / 2, r * TH / 2, 0, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,90,60,0.10)';
+    c.fill();
+    c.setLineDash([10, 7]);
+    c.strokeStyle = 'rgba(255,225,200,0.9)';
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.restore();
+  }
+
   function drawBuildings() {
     if (battle) { drawBattle(); return; }
     ctx.clearRect(0, 0, W, H);
+    if (editing) {
+      drawGridLines(ctx);
+      placed.forEach(function (b) {
+        if (isCannon(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.x, b.y);
+      });
+    }
     sortedDrawables().forEach(function (d) {
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
@@ -908,6 +948,7 @@
       footprint(octx, drag.tile.x, drag.tile.y,
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
+      if (isCannon(drag.id)) drawRange(octx, drag.tile.x, drag.tile.y);
       drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
     } else if (hover) {
       var c = G.tileCenter(hover.x, hover.y);
@@ -1068,6 +1109,7 @@
   function highlightBuilding(b) {
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
+    if (isCannon(b.id)) drawRange(octx, b.x, b.y);
     var img = images[b.id];
     if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
@@ -1529,7 +1571,7 @@
 
   /* Keep one target until it dies or leaves range, turn towards it, light the fuse, then fire. */
   function cannonStep(d, units, now) {
-    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1)) <= DEFENSE_RANGE; };
+    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1)) <= CANNON_RANGE; };
     if (!d.aim || !inRange(d.aim)) {
       var bd = 1e9;
       d.aim = null;
