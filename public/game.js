@@ -6,9 +6,12 @@
   var SIZE = G.SIZE, TW = G.TW, TH = G.TH, W = G.W, H = G.H;
   var overlay = G.overlay, octx = G.octx;
 
-  var FOOT = 3;                         // each building covers 3 x 3 tiles
+  var FOOT = 3;                         // a building covers 3 x 3 tiles unless its catalog entry has another size
   var SPRITE_W = 302, SPRITE_H = 256;   // source art size
-  var SCALE = (FOOT * TW) / 300;        // art floor (~300px wide) -> footprint width
+
+  function sizeOf(id) { return (byId[id] && byId[id].size) || FOOT; }          // tiles per side
+  function scaleOf(id) { return (sizeOf(id) * TW) / 300; }                     // art floor (~300px wide) -> footprint width
+  function midOf(b) { return (sizeOf(b.id) - 1) / 2; }                         // anchor tile -> footprint centre
   var STORE_BASE = 'clashoftrash.save.v2';
   var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
   var STARTING_GOLD = 2000;             // gold at the start of a new game
@@ -455,11 +458,12 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
   /* Screen position of the sprite's top-left for a footprint anchored at (x, y). */
-  function spriteOrigin(x, y) {
-    var c = G.tileCenter(x + FOOT - 1, y + FOOT - 1); // front-most tile
+  function spriteOrigin(x, y, id) {
+    var n = sizeOf(id), k = scaleOf(id);
+    var c = G.tileCenter(x + n - 1, y + n - 1); // front-most tile
     return {
-      x: c.cx - (SPRITE_W * SCALE) / 2,
-      y: c.cy + TH / 2 - SPRITE_H * SCALE
+      x: c.cx - (SPRITE_W * k) / 2,
+      y: c.cy + TH / 2 - SPRITE_H * k
     };
   }
 
@@ -488,11 +492,11 @@
     }
     if (isFire(id) && fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
     if (!img || !img.complete || !img.naturalWidth) return;
-    var o = spriteOrigin(x, y);
+    var o = spriteOrigin(x, y, id), k = scaleOf(id);
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, sx, sy, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    c.drawImage(img, sx, sy, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * k, SPRITE_H * k);
     c.restore();
   }
 
@@ -500,18 +504,19 @@
     var grid = {};
     placed.forEach(function (b) {
       if (b.uid === ignoreUid) return;
-      for (var dx = 0; dx < FOOT; dx++)
-        for (var dy = 0; dy < FOOT; dy++) grid[(b.x + dx) + ',' + (b.y + dy)] = true;
+      for (var dx = 0; dx < sizeOf(b.id); dx++)
+        for (var dy = 0; dy < sizeOf(b.id); dy++) grid[(b.x + dx) + ',' + (b.y + dy)] = true;
     });
     trees.forEach(function (t) { grid[t.x + ',' + t.y] = true; });
     return grid;
   }
 
-  function canPlace(x, y, ignoreUid) {
-    if (x < 0 || y < 0 || x + FOOT > SIZE || y + FOOT > SIZE) return false;
+  function canPlace(id, x, y, ignoreUid) {
+    var n = sizeOf(id);
+    if (x < 0 || y < 0 || x + n > SIZE || y + n > SIZE) return false;
     var grid = occupied(ignoreUid);
-    for (var dx = 0; dx < FOOT; dx++)
-      for (var dy = 0; dy < FOOT; dy++) if (grid[(x + dx) + ',' + (y + dy)]) return false;
+    for (var dx = 0; dx < n; dx++)
+      for (var dy = 0; dy < n; dy++) if (grid[(x + dx) + ',' + (y + dy)]) return false;
     return true;
   }
 
@@ -527,7 +532,7 @@
     if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return true;
     if (treeAtTile(x, y)) return true;
     return placed.some(function (b) {
-      return x >= b.x && x < b.x + FOOT && y >= b.y && y < b.y + FOOT;
+      return x >= b.x && x < b.x + sizeOf(b.id) && y >= b.y && y < b.y + sizeOf(b.id);
     });
   }
 
@@ -752,7 +757,7 @@
   /* Buildings and trees share one depth-sorted list so nothing overlaps wrongly. */
   function sortedDrawables() {
     var list = [];
-    placed.forEach(function (b) { list.push({ x: b.x + 1, y: b.y + 1, b: b }); }); // sort by footprint centre
+    placed.forEach(function (b) { list.push({ x: b.x + midOf(b), y: b.y + midOf(b), b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
     army.drawables().forEach(function (u) { list.push(u); });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
@@ -817,9 +822,9 @@
   }
 
   function drawStatus(c, b) {
-    var o = spriteOrigin(b.x, b.y);
-    var cx = o.x + (SPRITE_W * SCALE) / 2;
-    var y = o.y + artTop(b.id) * SCALE - 16;
+    var o = spriteOrigin(b.x, b.y, b.id);
+    var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
+    var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
     var max = maxHp(b.id), hp = hpOf(b), pct = hp / max;
     c.save();
     bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
@@ -848,9 +853,9 @@
     floaters = floaters.filter(function (f) { return now - f.t < FLOAT_MS && placed.indexOf(f.b) >= 0; });
     floaters.forEach(function (f) {
       var age = (now - f.t) / FLOAT_MS;
-      var o = spriteOrigin(f.b.x, f.b.y);
-      var cx = o.x + (SPRITE_W * SCALE) / 2;
-      var y = o.y + artTop(f.b.id) * SCALE - 40 - age * 46;
+      var o = spriteOrigin(f.b.x, f.b.y, f.b.id);
+      var cx = o.x + (SPRITE_W * scaleOf(f.b.id)) / 2;
+      var y = o.y + artTop(f.b.id) * scaleOf(f.b.id) - 40 - age * 46;
       c.save();
       c.globalAlpha = Math.max(0, 1 - age * age);
       label(c, f.text, cx + 10, y, '#b9f26b', 20);
@@ -884,8 +889,8 @@
   }
 
   /* Attack radius of a Cannon anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen. */
-  function drawRange(c, x, y) {
-    var p = G.tileCenter(x + 1, y + 1), r = CANNON_RANGE * Math.SQRT2;
+  function drawRange(c, id, x, y) {
+    var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = CANNON_RANGE * Math.SQRT2;
     c.save();
     c.beginPath();
     c.ellipse(p.cx, p.cy, r * TW / 2, r * TH / 2, 0, 0, Math.PI * 2);
@@ -904,7 +909,7 @@
     if (editing) {
       drawGridLines(ctx);
       placed.forEach(function (b) {
-        if (isCannon(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.x, b.y);
+        if (isCannon(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y);
       });
     }
     sortedDrawables().forEach(function (d) {
@@ -927,9 +932,9 @@
     if (!shopEl.hidden) updateShop();
   }
 
-  function footprint(c, x, y, fill, stroke) {
-    for (var dx = 0; dx < FOOT; dx++) {
-      for (var dy = 0; dy < FOOT; dy++) {
+  function footprint(c, id, x, y, fill, stroke) {
+    for (var dx = 0; dx < sizeOf(id); dx++) {
+      for (var dy = 0; dy < sizeOf(id); dy++) {
         var t = G.tileCenter(x + dx, y + dy);
         G.diamondPath(c, t.cx, t.cy, 1);
         c.fillStyle = fill;
@@ -945,10 +950,10 @@
     octx.clearRect(0, 0, W, H);
     if (drag && drag.tile) {
       var ok = drag.valid;
-      footprint(octx, drag.tile.x, drag.tile.y,
+      footprint(octx, drag.id, drag.tile.x, drag.tile.y,
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
-      if (isCannon(drag.id)) drawRange(octx, drag.tile.x, drag.tile.y);
+      if (isCannon(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
       drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
     } else if (hover) {
       var c = G.tileCenter(hover.x, hover.y);
@@ -980,9 +985,9 @@
     var list = sortedBuildings();
     for (var i = list.length - 1; i >= 0; i--) {
       var b = list[i];
-      var o = spriteOrigin(b.x, b.y);
-      var u = Math.floor((p.x - o.x) / SCALE);
-      var v = Math.floor((p.y - o.y) / SCALE);
+      var o = spriteOrigin(b.x, b.y, b.id);
+      var u = Math.floor((p.x - o.x) / scaleOf(b.id));
+      var v = Math.floor((p.y - o.y) / scaleOf(b.id));
       if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) continue;
       var m = maskFor(b.id);
       if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
@@ -999,7 +1004,7 @@
 
   function setGhost(e) {
     var r = overlay.getBoundingClientRect();
-    var w = SPRITE_W * SCALE * (r.width / W);
+    var w = SPRITE_W * scaleOf(drag.id) * (r.width / W);
     ghost.style.width = w + 'px';
     ghost.style.transform = 'translate(' + (e.clientX - w / 2) + 'px,' + (e.clientY - w * 0.55) + 'px)';
   }
@@ -1026,10 +1031,10 @@
 
     var tile = removing ? null : G.pickTile(toCanvas(e).x, toCanvas(e).y);
     if (tile) {
-      var ax = clamp(tile.x - drag.offX, 0, SIZE - FOOT);
-      var ay = clamp(tile.y - drag.offY, 0, SIZE - FOOT);
+      var ax = clamp(tile.x - drag.offX, 0, SIZE - sizeOf(drag.id));
+      var ay = clamp(tile.y - drag.offY, 0, SIZE - sizeOf(drag.id));
       drag.tile = { x: ax, y: ay };
-      drag.valid = canPlace(ax, ay, drag.building && drag.building.uid);
+      drag.valid = canPlace(drag.id, ax, ay, drag.building && drag.building.uid);
     } else {
       drag.tile = null;
       drag.valid = false;
@@ -1099,8 +1104,8 @@
     var t = G.pickTile(p.x, p.y);
     startDrag(e, {
       kind: 'move', id: b.id, building: b,
-      offX: t ? clamp(t.x - b.x, 0, FOOT - 1) : 1,
-      offY: t ? clamp(t.y - b.y, 0, FOOT - 1) : 1
+      offX: t ? clamp(t.x - b.x, 0, sizeOf(b.id) - 1) : 1,
+      offY: t ? clamp(t.y - b.y, 0, sizeOf(b.id) - 1) : 1
     });
   });
 
@@ -1108,8 +1113,8 @@
   var tintCanvas = document.createElement('canvas');
   function highlightBuilding(b) {
     octx.clearRect(0, 0, W, H);
-    footprint(octx, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
-    if (isCannon(b.id)) drawRange(octx, b.x, b.y);
+    footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
+    if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
     var img = images[b.id];
     if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
@@ -1120,10 +1125,10 @@
     t.globalCompositeOperation = 'source-atop';
     t.fillStyle = 'rgba(255,255,255,0.35)';
     t.fillRect(0, 0, tintCanvas.width, tintCanvas.height);
-    var o = spriteOrigin(b.x, b.y);
+    var o = spriteOrigin(b.x, b.y, b.id);
     octx.save();
     octx.imageSmoothingEnabled = false;
-    octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * scaleOf(b.id), SPRITE_H * scaleOf(b.id));
     octx.restore();
   }
 
@@ -1176,7 +1181,7 @@
     if (hb) {
       overlay.style.cursor = 'grab';
       drawOverlay(null);
-      footprint(octx, hb.x, hb.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
+      footprint(octx, hb.id, hb.x, hb.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
     } else if (tree) {
       overlay.style.cursor = 'pointer';
       highlightTree(tree);
@@ -1270,7 +1275,7 @@
       trees = []; // the save below lists exactly which trees are standing
       placed = [];
       data.placed.forEach(function (b) {
-        if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
+        if (byId[b.id] && canPlace(b.id, b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
           hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
       });
@@ -1389,14 +1394,14 @@
   }
 
   function footDist(x, y, b) {
-    return Math.hypot(x - clamp(x, b.x, b.x + FOOT - 1), y - clamp(y, b.y, b.y + FOOT - 1));
+    return Math.hypot(x - clamp(x, b.x, b.x + sizeOf(b.id) - 1), y - clamp(y, b.y, b.y + sizeOf(b.id) - 1));
   }
 
   function battleGrid() {
     var g = {};
     battle.blds.forEach(function (b) {
       if (b.hp <= 0) return;
-      for (var dx = 0; dx < FOOT; dx++) for (var dy = 0; dy < FOOT; dy++) g[(b.x + dx) + ',' + (b.y + dy)] = true;
+      for (var dx = 0; dx < sizeOf(b.id); dx++) for (var dy = 0; dy < sizeOf(b.id); dy++) g[(b.x + dx) + ',' + (b.y + dy)] = true;
     });
     return g;
   }
@@ -1431,9 +1436,10 @@
     var out = [], taken = {};
     (Array.isArray(placedList) ? placedList : []).forEach(function (b) {
       var x = Math.floor(Number(b && b.x)), y = Math.floor(Number(b && b.y));
-      if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + FOOT > SIZE || y + FOOT > SIZE) return;
-      for (var dx = 0; dx < FOOT; dx++) for (var dy = 0; dy < FOOT; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
-      for (var ex = 0; ex < FOOT; ex++) for (var ey = 0; ey < FOOT; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
+      if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + sizeOf(b.id) > SIZE || y + sizeOf(b.id) > SIZE) return;
+      var n = sizeOf(b.id);
+      for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
+      for (var ex = 0; ex < n; ex++) for (var ey = 0; ey < n; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
       out.push({ id: b.id, x: x, y: y });
     });
     return out;
@@ -1565,19 +1571,19 @@
 
   /* Sheet row that faces from the cannon towards a unit, judged by where the unit is on screen. */
   function cannonDir(c, u) {
-    var dx = u.x - (c.x + 1), dy = u.y - (c.y + 1);
+    var dx = u.x - (c.x + midOf(c)), dy = u.y - (c.y + midOf(c));
     var right = dx - dy >= 0, down = dx + dy >= 0;
     return down ? (right ? 0 : 1) : (right ? 2 : 3);
   }
 
   /* Keep one target until it dies or leaves range, turn towards it, light the fuse, then fire. */
   function cannonStep(d, units, now) {
-    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1)) <= CANNON_RANGE; };
+    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - (d.x + midOf(d)), u.y - (d.y + midOf(d))) <= CANNON_RANGE; };
     if (!d.aim || !inRange(d.aim)) {
       var bd = 1e9;
       d.aim = null;
       units.forEach(function (u) {
-        var dist = Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1));
+        var dist = Math.hypot(u.x - (d.x + midOf(d)), u.y - (d.y + midOf(d)));
         if (inRange(u) && dist < bd) { bd = dist; d.aim = u; }
       });
     }
@@ -1620,8 +1626,8 @@
     var now = Date.now();
     battle.shells.forEach(function (s) {
       var k = Math.min(1, (now - s.t) / CANNON_FLIGHT_MS);
-      var o = spriteOrigin(s.from.x, s.from.y), m = CANNON_MUZZLE[s.dir];
-      var ax = o.x + m[0] * SCALE, ay = o.y + m[1] * SCALE;
+      var o = spriteOrigin(s.from.x, s.from.y, s.from.id), m = CANNON_MUZZLE[s.dir];
+      var ax = o.x + m[0] * scaleOf(s.from.id), ay = o.y + m[1] * scaleOf(s.from.id);
       var p = G.tileCenter(s.to.x, s.to.y);
       c.fillStyle = '#26262b';
       c.strokeStyle = 'rgba(255,255,255,0.6)';
@@ -1657,15 +1663,15 @@
         var swing = Math.floor(u.t / army.attackPeriod(u.type)); // one sound per attack animation
         if (swing !== u.swing) { u.swing = swing; window.Sfx.play(u.type); }
         t.hitT = now; // the building shakes while it is being hit
-        if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + 1, y: t.y + 1, h: 36 }, t: now }); }
-        u.dir = (Math.round(Math.atan2(((t.x + 1 - u.x) - (t.y + 1 - u.y)) * 2, (t.x + 1 - u.x) + (t.y + 1 - u.y)) / (Math.PI / 4)) + 8) % 8;
+        if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
+        u.dir = (Math.round(Math.atan2(((t.x + midOf(t) - u.x) - (t.y + midOf(t) - u.y)) * 2, (t.x + midOf(t) - u.x) + (t.y + midOf(t) - u.y)) / (Math.PI / 4)) + 8) % 8;
         t.hp -= u.dps * dt;
         if (t.hp <= 0) t.hp = 0;
-        if (u.range > 2 && now - u.fxT > 450) { u.fxT = now; b.fx.push({ a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + 1, y: t.y + 1, h: 30 }, t: now, c: '#9fe0ff' }); }
+        if (u.range > 2 && now - u.fxT > 450) { u.fxT = now; b.fx.push({ a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 30 }, t: now, c: '#9fe0ff' }); }
         return;
       }
       if (!u.path) {
-        u.path = bfs(g, { x: Math.round(u.x), y: Math.round(u.y) }, function (x, y) { return footDist(x, y, t) <= u.range; }) || [{ x: t.x + 1, y: t.y + 1 }];
+        u.path = bfs(g, { x: Math.round(u.x), y: Math.round(u.y) }, function (x, y) { return footDist(x, y, t) <= u.range; }) || [{ x: t.x + 1, y: t.y + 1 }]; // a real tile inside the footprint
       }
       var left = u.speed * dt;
       u.attacking = false;
@@ -1686,13 +1692,13 @@
       var best = null, bd = 1e9;
       liveUnits.forEach(function (u) {
         if (u.hp <= 0) return;
-        var dist = Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1));
+        var dist = Math.hypot(u.x - (d.x + midOf(d)), u.y - (d.y + midOf(d)));
         if (dist <= DEFENSE_RANGE && dist < bd) { bd = dist; best = u; }
       });
       if (!best) return;
       best.hp -= d.dps * dt;
       if (best.hp <= 0 && !best.diedAt) best.diedAt = now; // plays the falling-down frame
-      if (now - d.fxT > 500) { d.fxT = now; b.fx.push({ a: { x: d.x + 1, y: d.y + 1, h: 70 }, b: { x: best.x, y: best.y, h: 30 }, t: now, c: '#ff9a5a' }); }
+      if (now - d.fxT > 500) { d.fxT = now; b.fx.push({ a: { x: d.x + midOf(d), y: d.y + midOf(d), h: 70 }, b: { x: best.x, y: best.y, h: 30 }, t: now, c: '#ff9a5a' }); }
     });
 
     shellStep(now);
@@ -1708,7 +1714,7 @@
     ctx.clearRect(0, 0, W, H);
     var list = [];
     battle.blds.forEach(function (b) {
-      if (b.hp > 0) list.push({ x: b.x + 1, y: b.y + 1, draw: function (c) {
+      if (b.hp > 0) list.push({ x: b.x + midOf(b), y: b.y + midOf(b), draw: function (c) {
         var shake = Date.now() - (b.hitT || 0) < 150;
         if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
         drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : null);

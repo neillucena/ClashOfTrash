@@ -88,6 +88,7 @@ app.get('/api/buildings', (req, res) => {
       farm: file === FARM,
       house: file === HOUSE,
       cannon: file === CANNON,
+      size: file === CANNON ? 2 : 3, // footprint in tiles per side
       pop: file === HOUSE ? HOUSE_POP : 0,
       maxOwned: file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
       troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
