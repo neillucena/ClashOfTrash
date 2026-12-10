@@ -277,6 +277,7 @@
   if (ranksModalEl) {
     document.getElementById('ranksClose').addEventListener('click', function () { ranksModalEl.hidden = true; });
     ranksModalEl.addEventListener('pointerdown', function (e) { if (e.target === ranksModalEl) ranksModalEl.hidden = true; });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !ranksModalEl.hidden) ranksModalEl.hidden = true; });
   }
 
   function addXp(n) {
@@ -319,6 +320,7 @@
       im.removeAttribute('data-src');
     });
     updateShop();
+    if (window.Tutorial) window.Tutorial.onEvent('shopOpen');
   }
   function closeShop() { shopEl.hidden = true; }
 
@@ -399,6 +401,7 @@
     marketEl.hidden = false;
     updateMarket();
     marketAmountEl.focus();
+    if (window.Tutorial) window.Tutorial.onEvent('marketOpen');
   }
   function closeMarket() { marketEl.hidden = true; }
 
@@ -412,6 +415,7 @@
     save();
     updateShop();
     toast('Sold ' + (get * GRAINS_PER_GOLD).toLocaleString() + ' grains for ' + get.toLocaleString() + ' gold');
+    if (window.Tutorial) window.Tutorial.onEvent('grainSold');
   }
 
   /* Auto-sell: when on, every grain the Farms make is converted to gold at the market rate
@@ -492,6 +496,7 @@
   var grains = STARTING_GRAINS;
   var xp = 0;            // experience points (level is derived from this)
   var trophies = 0;      // ranking trophies (earned from battle stars)
+  var tutDone = false;   // true once Seto's new-player tutorial is finished or skipped
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
   var masks = {};        // id -> ImageData (for click hit-testing)
@@ -1462,6 +1467,7 @@
     updateShop();
     save();
     drawBuildings();
+    if (window.Tutorial) window.Tutorial.onEvent('farmClaimed');
   }
 
   var floaters = [];     // [{b, t, text}] short-lived "+10 grains" popups
@@ -1552,6 +1558,14 @@
       if (drag && drag.building && drag.building.uid === b.uid) return;
       drawStatus(ctx, b);
     });
+    var tutTarget = window.Tutorial && window.Tutorial.highlightTarget ? window.Tutorial.highlightTarget() : null;
+    if (tutTarget) {
+      placed.forEach(function (b) {
+        if ((tutTarget === 'farm' && isFarm(b.id) && isBuilt(b)) || (tutTarget === 'townHall' && b.id === TOWN_HALL_ID)) {
+          footprint(ctx, b.id, b.x, b.y, 'rgba(255, 212, 84, 0.35)', '#ffd454');
+        }
+      });
+    }
     drawFloaters(ctx);
     countEl.textContent = placed.length + ' placed';
     updatePop();
@@ -1676,6 +1690,7 @@
     drawBuildings();
     positionPlaceBar();
     toast('Drag ' + byId[id].name + ' to a free spot, then tap the green check');
+    if (window.Tutorial && isFarm(id)) window.Tutorial.onEvent('farmBuying');
   }
 
   function endPlacement() {
@@ -1693,9 +1708,11 @@
   /* The X: nothing is lost, the paid-for building waits in the Edit tray. */
   function cancelPlacement(silent) {
     if (!pend) return;
+    var wasFarm = isFarm(pend.id);
     var name = byId[pend.id].name;
     endPlacement();
     if (!silent) toast(name + ' is waiting in your Edit tray');
+    if (!silent && wasFarm && window.Tutorial) window.Tutorial.onEvent('farmPlaceCancel');
   }
 
   /* The check: pay nothing more, put it on the ground and start the construction timer. */
@@ -1712,6 +1729,7 @@
     save(); renderPalette(); updateShop();
     drawBuildings();
     if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
+    if (isFarm(nb.id) && window.Tutorial) window.Tutorial.onEvent('farmPlaced');
   }
 
   function positionPlaceBar() {
@@ -2087,6 +2105,7 @@
     grains = STARTING_GRAINS;
     xp = 0;
     trophies = 0;
+    tutDone = false;
     autoSell = false;
     inv = {};
     nextUid = 1;
@@ -2099,7 +2118,7 @@
   }
 
   function snapshot() {
-    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)) }); // XP & trophies ride along in inv so no database change is needed
+    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0 }); // XP, trophies & tutorial ride along in inv
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
@@ -2189,6 +2208,7 @@
       if (data.inv && typeof data.inv._xp === 'number' && data.inv._xp > 0) xp = data.inv._xp;
       var savedTrophies = typeof data.trophies === 'number' ? data.trophies : (data.inv && typeof data.inv._trophies === 'number' ? data.inv._trophies : 0);
       if (savedTrophies > 0) trophies = Math.floor(savedTrophies);
+      tutDone = !!(data.inv && data.inv._tutDone) || placed.some(function (b) { return isFarm(b.id); }) || grains > 0 || xp > 0;
       if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
@@ -2220,6 +2240,20 @@
   /* Hooks used by auth.js (Supabase cloud save). */
   var visit = null; // { name, blds } while looking at a friend's base
 
+  function maybeStartTutorial() {
+    if (!window.Tutorial) return;
+    window.Tutorial.bind({
+      markDone: function () { tutDone = true; save(); drawBuildings(); },
+      farmReadyForHarvest: function () {
+        return placed.some(function (b) { return isFarm(b.id) && isBuilt(b) && Math.floor(farmPending(b)) >= GRAINS_PER_GOLD; });
+      },
+      redraw: drawBuildings
+    });
+    if (!tutDone && !placed.some(function (b) { return isFarm(b.id); })) {
+      window.Tutorial.start();
+    }
+  }
+
   window.Game = {
     visit: startVisit,
     notify: function (text) { toast(text); },
@@ -2229,7 +2263,7 @@
     onSave: null,
     getTrophies: function () { return Math.max(0, Math.floor(trophies)); },
     snapshot: snapshot,
-    load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
+    load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } maybeStartTutorial(); },
     pendHit: function (e) { return !!pend && pendHit(toCanvas(e)); },
     onReady: function () {},
     setName: function (n) { hudNameEl.textContent = n || 'Player'; },
@@ -2238,12 +2272,14 @@
       STORE_KEY = uid ? STORE_BASE + '.' + uid : STORE_BASE;
       if (blank) newGame(); else restore();
       refreshAll();
+      if (!blank) maybeStartTutorial();
     },
     /* Fresh world: starting gold + Town Hall only. */
     reset: function () {
       newGame();
       refreshAll();
       try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ }
+      maybeStartTutorial();
     }
   };
 
@@ -2455,7 +2491,7 @@
     var botGrains = 400 + tier * 350 + Math.floor(Math.random() * 300);
 
     return {
-      name: botName + ' (Bot)',
+      name: botName,
       bot: true,
       trophies: botTrophies,
       stash: { gold: botGold, grains: botGrains },
@@ -2491,7 +2527,9 @@
     showFound('Searching for a base to attack...', false);
     el('battleNext').disabled = true;
     var started = Date.now();
-    var ask = window.Game && window.Game.findOpponent ? window.Game.findOpponent() : Promise.resolve(null);
+    // Roll bot chance before querying Supabase so we save an RPC call when spawning a random bot base.
+    var rollBot = !(window.Game && window.Game.findOpponent) || Math.random() < 0.3;
+    var ask = rollBot ? Promise.resolve(null) : window.Game.findOpponent();
     ask.catch(function () { return null; }).then(function (row) {
       var wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(function () {
@@ -2500,9 +2538,7 @@
         var base = row ? cleanBase(row.placed) : [];
         var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
         var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
-        // Prefer same-rank players, with a 30% chance to roll a random same-rank bot base; if no same-rank player exists, use a random bot base.
-        var useBot = !sameRankPlayer || Math.random() < 0.3;
-        foundOpp = useBot ? makeBot() : { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) };
+        foundOpp = sameRankPlayer ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
         var oppRank = rankFor(foundOpp.trophies);
         var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
         showFound(foundOpp.name + ' (' + oppRank.name + ' \u00b7 ' + foundOpp.trophies.toLocaleString() + ' trophies) \u00b7 ' +

@@ -183,5 +183,6 @@
     if (document.body.classList.contains('editing')) e.preventDefault();
   });
 
+  window.Zoom = { home: home };
   home();
 })();

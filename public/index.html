@@ -367,6 +367,31 @@
     <button type="button" class="announce-x" id="announceClose" aria-label="Dismiss announcement">&#10005;</button>
   </div>
 
+  <!-- Seto tutorial card -->
+  <aside id="tutorialCard" class="tut-card panel" hidden role="region" aria-label="Tutorial">
+    <div class="tut-avatar" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="22" fill="#f7c873" stroke="#1b0f05" stroke-width="2.5"/>
+        <path d="M10 21c1-9 7-13 14-13s13 4 14 13z" fill="#3a7bd5" stroke="#1b0f05" stroke-width="2.2"/>
+        <path d="M8 21h32l4 3-36 1z" fill="#27579d" stroke="#1b0f05" stroke-width="2"/>
+        <circle cx="18.5" cy="26" r="2.2" fill="#1b0f05"/>
+        <circle cx="29.5" cy="26" r="2.2" fill="#1b0f05"/>
+        <path d="M18 33c3 3 9 3 12 0" fill="none" stroke="#1b0f05" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="tut-body">
+      <div class="tut-head">
+        <span class="tut-name">Seto</span>
+        <span class="tut-role">Base Manager</span>
+        <button type="button" class="tut-skip" id="tutSkip">Skip</button>
+      </div>
+      <p class="tut-text" id="tutText"></p>
+      <div class="tut-actions" id="tutActions" hidden>
+        <button type="button" class="btn small primary" id="tutNext">Next</button>
+      </div>
+    </div>
+  </aside>
+
   <div id="toast" role="status"></div>
   <img id="ghost" alt="" draggable="false">
 
@@ -379,6 +404,7 @@
   <script src="wall.js" defer></script>
   <script src="game.js" defer></script>
   <script src="zoom.js" defer></script>
+  <script src="tutorial.js" defer></script>
   <script src="guild.js" defer></script>
   <script src="chat.js" defer></script>
   <script src="announce.js" defer></script>

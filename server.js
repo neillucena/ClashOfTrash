@@ -76,12 +76,19 @@ function assetVersions() {
   return out;
 }
 
+const CONFIG_JS =
+  'window.__CONFIG__=' + JSON.stringify(CONFIG) + ';' +
+  'window.__ASSETS__=' + JSON.stringify(assetVersions()) + ';' +
+  'window.assetUrl=function(p){var v=window.__ASSETS__[p];return v?p+"?v="+v:p};';
+
 app.get('/config.js', (req, res) => {
-  res.set('Cache-Control', 'no-store');
+  res.set('Cache-Control', isProd ? 'public, max-age=300' : 'no-store');
   res.type('application/javascript').send(
-    'window.__CONFIG__=' + JSON.stringify(CONFIG) + ';' +
-    'window.__ASSETS__=' + JSON.stringify(assetVersions()) + ';' +
-    'window.assetUrl=function(p){var v=window.__ASSETS__[p];return v?p+"?v="+v:p};'
+    isProd
+      ? CONFIG_JS
+      : 'window.__CONFIG__=' + JSON.stringify(CONFIG) + ';' +
+        'window.__ASSETS__=' + JSON.stringify(assetVersions()) + ';' +
+        'window.assetUrl=function(p){var v=window.__ASSETS__[p];return v?p+"?v="+v:p};'
   );
 });
 
@@ -231,7 +238,7 @@ const CATALOG_JSON = JSON.stringify(CATALOG);
 
 const shortCache = (res) => res.set('Cache-Control', 'public, max-age=300');
 app.get('/api/currency', (req, res) => { shortCache(res); res.json(CURRENCY); });
-app.get('/api/buildings', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('json').send(CATALOG_JSON); });
+app.get('/api/buildings', (req, res) => { shortCache(res); res.type('json').send(CATALOG_JSON); });
 
 /* ---------- static files ----------
    A URL with ?v=<hash> is immutable: browsers keep it for a year. Without ?v the file is revalidated

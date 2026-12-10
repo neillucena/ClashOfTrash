@@ -6,6 +6,7 @@ create or replace function public.rank_of(t integer)
 returns integer language sql immutable set search_path = '' as $$
   select least(10, greatest(1, floor(greatest(0, coalesce(t, 0)) / 1000.0)::integer))
 $$;
+create index if not exists saves_rank_updated on public.saves (public.rank_of(trophies), updated_at desc);
 
 drop function if exists public.find_opponent();
 drop function if exists public.find_opponent(integer);

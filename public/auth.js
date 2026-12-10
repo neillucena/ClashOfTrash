@@ -30,6 +30,7 @@
   var inFlight = false;
   var epoch = null;        // saves.epoch as loaded (null on a database without that column)
   var hasTrophies = false; // true when saves.trophies column exists in the database
+  var hasRankRpc = true;   // flipped to false once if find_opponent(my_trophies) is not in the DB yet
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -208,8 +209,12 @@
         /* Battles: ask the database for another player's base in the same rank (see find_opponent in supabase/schema.sql). */
         window.Game.findOpponent = function () {
           var myTrophies = window.Game.getTrophies ? window.Game.getTrophies() : 0;
+          if (!hasRankRpc) {
+            return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
+          }
           return sb.rpc('find_opponent', { my_trophies: myTrophies }).then(function (r) {
             if (!r.error) return !r.data || !r.data.length ? null : r.data[0];
+            hasRankRpc = false;
             return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
           });
         };

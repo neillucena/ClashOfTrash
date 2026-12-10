@@ -235,6 +235,7 @@ create or replace function public.rank_of(t integer)
 returns integer language sql immutable set search_path = '' as $$
   select least(10, greatest(1, floor(greatest(0, coalesce(t, 0)) / 1000.0)::integer))
 $$;
+create index if not exists saves_rank_updated on public.saves (public.rank_of(trophies), updated_at desc);
 
 -- Lets a player see ONE random other player's base layout plus how much gold, grains and trophies they hold
 -- (the attacker can loot up to half of it; see BATTLE_LOOT_SHARE in public/game.js). Nothing else is exposed.
@@ -396,6 +397,43 @@ begin
 end $$;
 revoke all on function public.admin_reset_player(uuid) from public, anon;
 grant execute on function public.admin_reset_player(uuid) to authenticated;
+
+-- Permanently delete one player's account (auth.users + cascading saves, profile, messages, friends, guild membership). No undo.
+create or replace function public.admin_delete_account(target uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  gid bigint;
+  was_leader boolean;
+  heir uuid;
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'Admins only' using errcode = 'P0001';
+  end if;
+  if target is null then
+    raise exception 'Pick a player first' using errcode = 'P0001';
+  end if;
+  if target = auth.uid() then
+    raise exception 'You cannot delete your own account' using errcode = 'P0001';
+  end if;
+  -- Cleanly hand off or remove their guild before cascading deletes.
+  delete from public.guild_members m where m.user_id = target
+    returning m.guild_id, m.role = 'leader' into gid, was_leader;
+  if gid is not null then
+    select m.user_id into heir from public.guild_members m where m.guild_id = gid order by m.joined_at limit 1;
+    if heir is null then
+      delete from public.guilds g where g.id = gid;
+    elsif was_leader then
+      update public.guild_members m set role = 'leader' where m.user_id = heir;
+      update public.guilds g set leader = heir where g.id = gid;
+    end if;
+  end if;
+  delete from auth.users where id = target;
+  if not found then
+    raise exception 'No such account' using errcode = 'P0001';
+  end if;
+end $$;
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;
 
 -- Post a message that every online player sees in-game.
 create or replace function public.admin_announce(message text)

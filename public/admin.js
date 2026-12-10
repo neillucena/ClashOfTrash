@@ -220,6 +220,24 @@
     });
   }
 
+  function deleteAccount() {
+    if (!selected) { toast('Pick a player first.', true); return; }
+    var target = selected.user_id, name = selected.username || 'Player';
+    if (!window.confirm('PERMANENTLY DELETE the account "' + name + '"?\n\nTheir login, profile, village, gold, grains, troops and friends will be erased forever. This cannot be undone.')) return;
+    var btn = $('deleteAccountBtn');
+    btn.disabled = true;
+    sb.rpc('admin_delete_account', { target: target }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) {
+        toast(/admin_delete_account/.test(r.error.message) ? 'Run supabase/schema.sql first, then try again.' : r.error.message, true);
+        return;
+      }
+      toast('Deleted account ' + name + '.');
+      pickPlayer(null);
+      loadPlayers();
+    });
+  }
+
   /* ---------- announcements ---------- */
 
   function updateAnnounceCount() {
@@ -289,6 +307,7 @@
     giveGrains.addEventListener('keydown', function (e) { if (e.key === 'Enter') give(); });
     giveBtn.addEventListener('click', give);
     $('resetBtn').addEventListener('click', resetPlayer);
+    $('deleteAccountBtn').addEventListener('click', deleteAccount);
     Array.prototype.forEach.call(document.querySelectorAll('.give-quick [data-gold], .give-quick [data-grains]'), function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.gold) giveGold.value = (Number(giveGold.value) || 0) + Number(b.dataset.gold);
