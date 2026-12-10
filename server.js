@@ -72,7 +72,7 @@ app.get('/api/buildings', (req, res) => {
   const num = (f) => Number((/\((\d+)\)/.exec(f) || [0, 0])[1]);
   const files = fs
     .readdirSync(buildingsDir)
-    .filter((f) => /\.(png|webp|jpe?g|gif)$/i.test(f))
+    .filter((f) => /\.(png|webp|jpe?g|gif)$/i.test(f) && !/^bonfire\.jpe?g$/i.test(f)) // the raw upload is not a building
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   res.json(
     files.map((file, i) => ({
