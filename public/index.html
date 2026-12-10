@@ -533,6 +533,10 @@
       body { padding: 20px 14px; }
       #palette { grid-template-columns: repeat(3, 1fr); }
     }
+    #trainPanel { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
+      width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px;
+      background: rgba(16, 21, 15, 0.94); color: #fff; text-align: center; font-size: 13px; line-height: 2.4; }
+    #trainPanel[hidden], #flagClear[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -590,6 +594,13 @@
           <button type="button" class="btn small" id="zoomReset" title="Reset zoom"><span id="zoomLevel">100%</span></button>
         </div>
       </div>
+    </div>
+    <div id="trainPanel" hidden>
+      <b id="trainTitle"></b> <span id="trainInfo"></span><br>
+      <button type="button" class="btn small primary" id="trainBtn">Train</button>
+      <button type="button" class="btn small" id="flagBtn">Set Flag</button>
+      <button type="button" class="btn small" id="flagClear">Remove Flag</button>
+      <button type="button" class="btn small" id="trainClose">Close</button>
     </div>
     <div class="modal" id="shop" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Shop">
@@ -654,6 +665,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="grassland.js"></script>
   <script src="render.js"></script>
+  <script src="army.js"></script>
   <script src="game.js"></script>
   <script src="zoom.js"></script>
   <script src="auth.js"></script>

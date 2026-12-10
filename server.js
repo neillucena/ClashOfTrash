@@ -33,6 +33,23 @@ const HOUSE_PRICE = 400;
 const HOUSE_MAX = 3;
 const HOUSE_POP = 5;
 
+/* Training buildings, by number in images/buildings. space = population used, time = seconds, speed = tiles/s. */
+const TRAIN = {};
+[[31, 'Peasant Lodge', 'peasant', 'Peasant', 25, 10, 1, 2],
+ [34, 'Gold Guild', 'peasantGold', 'Gold Peasant', 50, 15, 1, 2],
+ [22, 'Barracks', 'swordsMan', 'Swordsman', 60, 20, 1, 2.2],
+ [16, 'Archery Lodge', 'arcer', 'Archer', 75, 20, 1, 2.4],
+ [1, 'Guard Tower', 'pikeman', 'Pikeman', 90, 25, 1, 2],
+ [6, 'Courier Post', 'fastFreddy', 'Fast Freddy', 100, 20, 1, 4.5],
+ [17, 'Mage Sanctum', 'mage', 'Mage', 150, 35, 2, 2],
+ [8, 'Witch Garden', 'witch', 'Witch', 175, 40, 2, 2],
+ [42, 'Frost Baths', 'frozenFranky', 'Frozen Franky', 200, 45, 3, 1.6],
+ [19, 'Stable', 'horseMan', 'Horseman', 220, 45, 3, 3.8],
+ [38, 'Hero Gate', 'invincible', 'Invincible', 500, 90, 5, 2]
+].forEach(([n, building, unit, name, cost, time, space, speed]) => {
+  TRAIN[`isometricroomtileset (${n}).png`] = { building, unit, name, cost, time, space, speed };
+});
+
 /* First image found in images/assets/currency is used as the gold icon. */
 app.get('/api/currency', (req, res) => {
   let icon = null;
@@ -54,13 +71,14 @@ app.get('/api/buildings', (req, res) => {
   res.json(
     files.map((file, i) => ({
       id: file,
-      name: file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+      name: TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
       price: file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
       townHall: file === TOWN_HALL,
       farm: file === FARM,
       house: file === HOUSE,
       pop: file === HOUSE ? HOUSE_POP : 0,
-      maxOwned: file === HOUSE ? HOUSE_MAX : 0,
+      maxOwned: file === HOUSE ? HOUSE_MAX : TRAIN[file] ? 1 : 0,
+      train: TRAIN[file] || null,
       src: '/images/buildings/' + encodeURIComponent(file)
     }))
   );

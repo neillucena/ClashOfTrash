@@ -1,0 +1,117 @@
+/* Troops: training queues, rally flags, walking (BFS around buildings/trees) and sprites. */
+window.createArmy = function (api) {
+  'use strict';
+  var G = window.IsoMap, N = G.SIZE, units = [], defs = {}, imgs = {};
+
+  function key(x, y) { return x + ',' + y; }
+  function free(g, x, y) { return x >= 0 && y >= 0 && x < N && y < N && !g[key(x, y)]; }
+
+  /* Nearest free, untaken tile around (x, y), ring by ring. */
+  function near(g, taken, x, y) {
+    for (var r = 0; r < N; r++)
+      for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          if (free(g, x + dx, y + dy) && !taken[key(x + dx, y + dy)]) return { x: x + dx, y: y + dy };
+        }
+    return { x: x, y: y };
+  }
+
+  function path(g, from, to) {
+    var q = [from], prev = {};
+    prev[key(from.x, from.y)] = from;
+    for (var i = 0; i < q.length; i++) {
+      var c = q[i];
+      if (c.x === to.x && c.y === to.y) {
+        var out = [];
+        while (c !== from) { out.unshift(c); c = prev[key(c.x, c.y)]; }
+        return out;
+      }
+      [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(function (d) {
+        var x = c.x + d[0], y = c.y + d[1];
+        if (!free(g, x, y) || prev[key(x, y)]) return;
+        if (d[0] && d[1] && (!free(g, c.x, y) || !free(g, x, c.y))) return; // no corner cutting
+        prev[key(x, y)] = c;
+        q.push({ x: x, y: y });
+      });
+    }
+    return [to]; // walled in: go straight
+  }
+
+  function home(type) { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.train && d.train.unit === type; })[0]; }
+  function door(g, b) { return near(g, {}, b.x + 3, b.y + 1); }
+
+  /* Give every unit its own tile around its building's flag (or its door). */
+  function refresh(instant) {
+    var g = api.blocked(), taken = {};
+    units.forEach(function (u) {
+      var b = home(u.type);
+      var at = b ? (b.flag || door(g, b)) : { x: Math.round(u.x), y: Math.round(u.y) };
+      var goal = near(g, taken, at.x, at.y);
+      taken[key(goal.x, goal.y)] = true;
+      if (instant) { u.x = goal.x; u.y = goal.y; u.path = []; }
+      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y)
+        u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, goal);
+      u.goal = goal;
+    });
+  }
+
+  function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }
+
+  return {
+    setDefs: function (catalog) {
+      catalog.forEach(function (b) {
+        if (!b.train) return;
+        defs[b.train.unit] = b.train;
+        var img = new Image();
+        img.onload = api.redraw;
+        img.src = '/images/units/' + b.train.unit + '.png';
+        imgs[b.train.unit] = img;
+      });
+    },
+    refresh: refresh,
+    load: function (types) {
+      units = [];
+      (types || []).forEach(function (t) { if (defs[t]) add(t, 14, 18); });
+      refresh(true);
+    },
+    spawn: function (b) {
+      var d = door(api.blocked(), b);
+      add(api.byId(b.id).train.unit, d.x, d.y);
+      refresh();
+    },
+    save: function () { return units.map(function (u) { return u.type; }); },
+    space: function () { return units.reduce(function (n, u) { return n + defs[u.type].space; }, 0); },
+    count: function (type) { return units.filter(function (u) { return u.type === type; }).length; },
+    /* Advance walkers by dt seconds; returns true if anything moved. */
+    step: function (dt) {
+      var moved = false;
+      units.forEach(function (u) {
+        if (!u.path.length) return;
+        moved = true;
+        u.t += dt;
+        var left = defs[u.type].speed * dt;
+        while (left > 0 && u.path.length) {
+          var n = u.path[0], dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy);
+          if (d > 0) u.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+          if (d <= left) { u.x = n.x; u.y = n.y; u.path.shift(); left -= d; }
+          else { u.x += dx / d * left; u.y += dy / d * left; left = 0; }
+        }
+      });
+      return moved;
+    },
+    drawables: function () {
+      return units.map(function (u) {
+        return { x: u.x, y: u.y, draw: function (c) {
+          var img = imgs[u.type];
+          if (!img || !img.naturalWidth) return;
+          var f = img.naturalWidth / 8, rows = img.naturalHeight / f;
+          var row = !u.path.length ? 0 : rows >= 24 ? Math.floor(u.t * 12) % 8 : 1 + Math.floor(u.t * 8) % 4;
+          var p = G.tileCenter(u.x, u.y), s = f * 1.4;
+          c.imageSmoothingEnabled = false;
+          c.drawImage(img, u.dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
+        } };
+      });
+    }
+  };
+};

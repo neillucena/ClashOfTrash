@@ -184,7 +184,7 @@
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
       el.querySelector('img').src = b.src;
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '');
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -339,6 +339,7 @@
     editing = on;
     document.body.classList.toggle('editing', on);
     editBtn.textContent = on ? 'Done' : 'Edit Base';
+    if (on) selectBuilding(null);
     editBtn.classList.toggle('active', on);
     if (on) { renderPalette(); closeMarket(); }
     octx.clearRect(0, 0, W, H);
@@ -362,6 +363,81 @@
   var cutTicker = null;  // redraws/checks while trees are being cut
   var nextUid = 1;
   var drag = null;
+
+  var army = window.createArmy({
+    placed: function () { return placed; },
+    byId: function (id) { return byId[id]; },
+    blocked: function () { return occupied(); },
+    redraw: function () { drawBuildings(); }
+  });
+  var selected = null, flagging = false; // training building whose panel is open
+  var panel = document.getElementById('trainPanel');
+  function el(id) { return document.getElementById(id); }
+  function trainOf(b) { return b && byId[b.id] && byId[b.id].train; }
+
+  function usedSpace() {
+    return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length * trainOf(b).space : 0); }, army.space());
+  }
+
+  function updatePanel() {
+    if (!selected) return;
+    var t = trainOf(selected), q = selected.queue || [];
+    el('trainTitle').textContent = byId[selected.id].name;
+    el('trainInfo').textContent = t.name + ': ' + army.count(t.unit) + ' ready' +
+      (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
+      '. Army space ' + usedSpace() + ' / ' + population();
+    el('trainBtn').textContent = 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's, ' + t.space + ' space)';
+    el('trainBtn').disabled = gold < t.cost || usedSpace() + t.space > population();
+    el('flagBtn').textContent = flagging ? 'Click a tile…' : 'Set Flag';
+    el('flagBtn').classList.toggle('active', flagging);
+    el('flagClear').hidden = !selected.flag;
+  }
+
+  function selectBuilding(b) {
+    selected = b; flagging = false;
+    panel.hidden = !b;
+    updatePanel();
+    drawBuildings();
+  }
+
+  el('trainBtn').addEventListener('click', function () {
+    var t = trainOf(selected);
+    if (!t || gold < t.cost || usedSpace() + t.space > population()) return;
+    gold -= t.cost;
+    var q = selected.queue || (selected.queue = []);
+    q.push(Math.max(Date.now(), q[q.length - 1] || 0) + t.time * 1000);
+    save(); updateShop(); updatePanel();
+  });
+  el('flagBtn').addEventListener('click', function () { flagging = !flagging; updatePanel(); });
+  el('flagClear').addEventListener('click', function () { delete selected.flag; army.refresh(); save(); selectBuilding(selected); });
+  el('trainClose').addEventListener('click', function () { selectBuilding(null); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && selected) selectBuilding(null); });
+
+  /* Finish trained units (also those completed while the game was closed). */
+  setInterval(function () {
+    var now = Date.now(), done = 0;
+    placed.forEach(function (b) {
+      while (b.queue && b.queue.length && b.queue[0] <= now) { b.queue.shift(); army.spawn(b); done++; }
+    });
+    if (done) { save(); drawBuildings(); }
+    updatePanel();
+  }, 500);
+
+  var lastFrame = 0;
+  requestAnimationFrame(function frame(ts) {
+    var dt = Math.min(0.1, (ts - lastFrame) / 1000);
+    lastFrame = ts;
+    if (army.step(dt)) drawBuildings();
+    requestAnimationFrame(frame);
+  });
+
+  function drawFlag(c, f) {
+    var p = G.tileCenter(f.x, f.y);
+    c.fillStyle = '#4a2d14';
+    c.fillRect(p.cx - 2, p.cy - 52, 4, 54);
+    c.fillStyle = '#e8412f';
+    c.beginPath(); c.moveTo(p.cx + 2, p.cy - 52); c.lineTo(p.cx + 32, p.cy - 42); c.lineTo(p.cx + 2, p.cy - 32); c.fill();
+  }
 
   /* ---------- helpers ---------- */
 
@@ -648,8 +724,10 @@
   /* Buildings and trees share one depth-sorted list so nothing overlaps wrongly. */
   function sortedDrawables() {
     var list = [];
-    placed.forEach(function (b) { list.push({ x: b.x, y: b.y, b: b }); });
+    placed.forEach(function (b) { list.push({ x: b.x + 1, y: b.y + 1, b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
+    army.drawables().forEach(function (u) { list.push(u); });
+    if (selected && selected.flag) list.push({ x: selected.flag.x, y: selected.flag.y, draw: function (c) { drawFlag(c, selected.flag); } });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
     return list;
   }
@@ -660,6 +738,8 @@
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
         drawSprite(ctx, d.b.id, d.b.x, d.b.y);
+      } else if (d.draw) {
+        d.draw(ctx);
       } else {
         drawTree(ctx, d.t);
       }
@@ -801,6 +881,7 @@
     if (drag.removing && drag.building) {
       placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
       addInv(drag.id, 1); // back into storage (already paid for)
+      if (drag.building.queue) gold += drag.building.queue.length * trainOf(drag.building).cost;
     } else if (drag.tile && drag.valid) {
       if (drag.building) {
         drag.building.x = drag.tile.x;
@@ -810,6 +891,7 @@
         addInv(drag.id, -1);
       }
     }
+    army.refresh();
     save();
     endDrag();
     renderPalette();
@@ -870,7 +952,16 @@
   overlay.addEventListener('click', function (e) {
     if (drag) return;
     var p = toCanvas(e);
+    if (flagging) {
+      var tile = G.pickTile(p.x, p.y);
+      if (!tile || occupied()[tile.x + ',' + tile.y]) { toast('Pick an empty tile'); return; }
+      selected.flag = { x: tile.x, y: tile.y };
+      army.refresh(); save(); selectBuilding(selected);
+      return;
+    }
     var hb = buildingAt(p);
+    if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
+    if (selected) selectBuilding(null);
     if (!hb) {
       var tree = treeAtPoint(p);
       if (tree) {
@@ -889,13 +980,14 @@
   overlay.addEventListener('pointermove', function (e) {
     if (drag) return;
     var p = toCanvas(e);
+    if (flagging) { overlay.style.cursor = 'crosshair'; drawOverlay(G.pickTile(p.x, p.y)); return; }
     var hb = buildingAt(p);
     var tree = hb ? null : treeAtPoint(p);
 
     if (!editing) {
       if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
-        overlay.style.cursor = isHall ? 'pointer' : 'default';
+        overlay.style.cursor = isHall || trainOf(hb) ? 'pointer' : 'default';
         highlightBuilding(hb);
       } else if (tree) {
         overlay.style.cursor = 'pointer';
@@ -960,6 +1052,8 @@
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
     plantStarterTrees();
+    selected = null; flagging = false; panel.hidden = true;
+    army.load([]);
   }
 
   function snapshot() {
@@ -971,12 +1065,13 @@
       if (t.cutAt) o.cutAt = t.cutAt;
       return o;
     });
+    invOut._army = army.save();
     return {
       gold: gold,
       grains: grains,
       savedAt: Date.now(),
       inv: invOut,
-      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; })
+      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, flag: b.flag, queue: b.queue }; })
     };
   }
 
@@ -993,7 +1088,8 @@
       trees = []; // the save below lists exactly which trees are standing
       placed = [];
       data.placed.forEach(function (b) {
-        if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y });
+        if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
+          flag: b.flag, queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
@@ -1041,6 +1137,7 @@
           if (byId[id] && !byId[id].townHall && n > 0) inv[id] = n;
         });
       }
+      army.load(data.inv && data.inv._army);
     } catch (err) { newGame(); }
   }
 
@@ -1114,6 +1211,7 @@
         images[b.id] = img;
 
       });
+      army.setDefs(list);
       buildShop();
       updateShop();
     })
