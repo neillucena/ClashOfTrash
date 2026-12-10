@@ -31,8 +31,15 @@ app.use((req, res, next) => {
   next();
 });
 
-/* ---------- health check (Render pings this, see render.yaml) ---------- */
-app.get('/healthz', (req, res) => res.type('text').send('ok'));
+/* ---------- health check / UptimeRobot ping (Render also pings /healthz, see render.yaml) ---------- */
+app.get(['/healthz', '/health'], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.method === 'HEAD') return res.status(200).end();
+  res.status(200).type('text').send('ok');
+});
+app.head(['/healthz', '/health'], (req, res) => {
+  res.set('Cache-Control', 'no-store').status(200).end();
+});
 
 /* ---------- Supabase settings for the browser ----------
    The anon key is public by design; Row Level Security protects the data.
