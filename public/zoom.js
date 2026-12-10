@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var MAX = 4;
+  var MAX = 6;
   var viewport = document.getElementById('viewport');
   var wrap = document.getElementById('canvasWrap');
   var overlay = document.getElementById('overlay');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Generates the 32x32 grassland map data file used by the game. */
+/* Generates the 64x64 grassland map data file used by the game. */
 'use strict';
 
 const fs = require('fs');
@@ -7,7 +7,7 @@ const path = require('path');
 const { generateGrassland, TILE_TYPES } = require('./public/grassland.js');
 
 const seed = Number(process.argv[2] || 1337) >>> 0;
-const map = generateGrassland(seed, 32);
+const map = generateGrassland(seed, 64);
 
 const counts = {};
 for (const row of map.tiles) {

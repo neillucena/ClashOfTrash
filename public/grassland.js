@@ -64,7 +64,7 @@
    * patches so two maps do not look identical, nothing else is placed. */
   function generateGrassland(seed, size) {
     seed = (seed === undefined ? 1337 : seed) >>> 0;
-    size = size || 32;
+    size = size || 64;
     var noiseSeed = (seed ^ 0x9e3779b9) >>> 0;
     var tiles = [];
 

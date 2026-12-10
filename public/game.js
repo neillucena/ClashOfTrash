@@ -28,8 +28,8 @@
   var TREE_DESTROY_MS = 10000;          // cutting a tree takes 10 seconds
   var TREE_START = 3;                   // trees a fresh world starts with
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
-  var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
-  var GUILD_HALL_POS = { x: 5, y: 5 };  // where the wrecked Guild Hall sits in a new village
+  var TOWN_HALL_POS = { x: Math.floor((SIZE - FOOT) / 2), y: Math.floor((SIZE - FOOT) / 2) }; // centre of the field
+  var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
   var HP_DEFAULT = 500;                 // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
@@ -49,6 +49,7 @@
   var sidebar = document.getElementById('sidebar');
   var ghost = document.getElementById('ghost');
   var countEl = document.getElementById('count');
+  var builderCountEl = document.getElementById('builderCount');
   var popEl = document.getElementById('pop');
   var treeCountEl = document.getElementById('treeCount');
   var goldEl = document.getElementById('gold');
@@ -253,6 +254,7 @@
     if (hudRankIco) hudRankIco.style.setProperty('--rank-idx', r.index);
     if (hudRankName) hudRankName.textContent = r.name;
     if (hudTrophiesEl) hudTrophiesEl.textContent = trophies.toLocaleString();
+    if (builderCountEl) builderCountEl.textContent = 'Builders ' + buildersFree() + '/' + buildersTotal();
   }
 
   function renderRanksModal() {
@@ -361,6 +363,10 @@
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
     if (!b) return;
+    if (needsBuilder(b.id) && buildersFree() <= 0) {
+      toast('No builder peasant available! Wait for construction or buy a Builder\'s Hut.');
+      return;
+    }
     var cost = costOf(b);
     if (cost.gold * qty > gold) { toast('Not enough gold'); return; }
     if (!canPay(b, qty)) { toast(autoSell ? 'Not enough grains. Turn Auto-sell off at the Town Hall to save them' : 'Not enough grains. Collect them from your Farms'); return; }
@@ -598,22 +604,32 @@
   function el(id) { return document.getElementById(id); }
   function trainOf(b) { return b && byId[b.id] && byId[b.id].train; }
 
-  /* Troops the placed bonfires can hold, and how many are already used (ready + training). */
+  /* Troops the placed bonfires can hold, and how many population spots are already used (ready + training). */
+  function unitSpace(type) { return army.spaceOf ? army.spaceOf(type) : 1; }
   function campRoom() { return placed.reduce(function (n, b) { return n + (byId[b.id] && isBuilt(b) ? byId[b.id].troops || 0 : 0); }, 0); }
-  function campUsed() { return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length : 0); }, army.total()); }
-  function canTrain(t) { return !!t && gold >= t.cost && campUsed() < population() && campUsed() < campRoom(); } // campUsed counts troops in training too
+  function campUsed() {
+    return placed.reduce(function (n, b) {
+      var t = trainOf(b);
+      return n + (b.queue && t ? b.queue.length * unitSpace(t.unit) : 0);
+    }, army.usedSpace ? army.usedSpace() : army.total());
+  }
+  function canTrain(t) {
+    if (!t) return false;
+    var sp = unitSpace(t.unit);
+    return gold >= t.cost && campUsed() + sp <= population() && campUsed() + sp <= campRoom();
+  }
 
   function updatePanel() {
     if (!selected) return;
-    var t = trainOf(selected), q = selected.queue || [];
+    var t = trainOf(selected), q = selected.queue || [], sp = unitSpace(t.unit);
     el('trainTitle').textContent = byId[selected.id].name;
-    el('trainInfo').textContent = t.name + ': ' + army.count(t.unit) + ' ready' +
+    el('trainInfo').textContent = t.name + ' (' + sp + ' pop): ' + army.count(t.unit) + ' ready' +
       (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
       '. Population ' + campUsed() + ' / ' + population() +
       (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
     el('trainBtn').textContent = !campRoom() ? 'Place a Bonfire to train'
-      : campUsed() >= campRoom() ? 'Bonfire full'
-      : campUsed() >= population() ? 'Population full'
+      : campUsed() + sp > campRoom() ? 'Bonfire full'
+      : campUsed() + sp > population() ? 'Population full'
       : 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's)';
     el('trainBtn').disabled = !canTrain(t);
   }
@@ -628,9 +644,11 @@
 
   el('trainBtn').addEventListener('click', function () {
     var t = trainOf(selected);
+    if (!t) return;
+    var sp = unitSpace(t.unit);
     if (!campRoom()) { toast('Place a Bonfire on your land before training troops'); return; }
-    if (campUsed() >= campRoom()) { toast('Your Bonfires are full. Place another Bonfire'); return; }
-    if (campUsed() >= population()) { toast('Population is full. Build a House'); return; }
+    if (campUsed() + sp > campRoom()) { toast('Not enough Bonfire space (' + sp + ' pop needed). Place another Bonfire'); return; }
+    if (campUsed() + sp > population()) { toast('Not enough Population (' + sp + ' pop needed). Build a House'); return; }
     if (!canTrain(t)) return;
     gold -= t.cost;
     var q = selected.queue || (selected.queue = []);
@@ -655,9 +673,10 @@
 
   function trainUnitOn(trainer, t) {
     if (!trainer || !t) return;
+    var sp = unitSpace(t.unit);
     if (!campRoom()) { toast('Place a Bonfire on your land before training troops'); return; }
-    if (campUsed() >= campRoom()) { toast('Your Bonfires are full. Place another Bonfire'); return; }
-    if (campUsed() >= population()) { toast('Population is full. Build a House'); return; }
+    if (campUsed() + sp > campRoom()) { toast('Not enough Bonfire space (' + sp + ' pop needed). Place another Bonfire'); return; }
+    if (campUsed() + sp > population()) { toast('Not enough Population (' + sp + ' pop needed). Build a House'); return; }
     if (!canTrain(t)) { toast('Not enough gold'); return; }
     gold -= t.cost;
     var q = trainer.queue || (trainer.queue = []);
@@ -766,7 +785,8 @@
       tile.type = 'button';
       tile.className = 'coc-tile' + (unlocked ? '' : ' locked');
       tile.disabled = !unlocked || !canTrain(t);
-      tile.title = unlocked ? (t.name + ' \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's') : ('Requires ' + b.name);
+      var sp = unitSpace(t.unit);
+      tile.title = unlocked ? (t.name + ' \u00b7 ' + sp + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's') : ('Requires ' + b.name + ' (' + sp + ' pop)');
 
       var readyN = army.count(t.unit);
       if (readyN > 0) {
@@ -781,6 +801,12 @@
         lk.className = 'coc-tile-lock';
         lk.textContent = '\uD83D\uDD12';
         tile.appendChild(lk);
+      } else if (sp > 1) {
+        var spBadge = document.createElement('span');
+        spBadge.className = 'coc-tile-lock';
+        spBadge.style.cssText = 'font-family:var(--display);font-size:11px;color:#fff;text-shadow:var(--stroke-sm)';
+        spBadge.textContent = sp + '\uD83D\uDC64';
+        tile.appendChild(spBadge);
       }
 
       var cv = document.createElement('canvas');
@@ -838,7 +864,8 @@
       while (b.queue && b.queue.length && b.queue[0] <= now) { b.queue.shift(); army.spawn(b); done++; }
     });
     if (finished.length) {
-      army.refresh(); save(); updateShop(); drawBuildings();
+      syncBuilders();
+      army.refresh(); save(); updateShop(); updateHud(); drawBuildings();
       var solid = finished.filter(function (b) { return !isWall(b.id); });
       if (solid.length === 1) toast(byId[solid[0].id].name + ' is ready!');
       else if (solid.length > 1) toast(solid.length + ' buildings are ready!');
@@ -855,8 +882,9 @@
     if (battle) { battleStep(dt); if (shopEl.hidden) drawBuildings(); requestAnimationFrame(frame); return; }
     if (visit) { if (ts - animTs > 120) { animTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; } // flames keep moving
     var moved = army.step(dt);
+    var bMoved = stepBuilders(dt);
     if (pend) positionPlaceBar();
-    if (shopEl.hidden && (moved || pendDirty || (needsAnim() && ts - animTs > 80))) { animTs = ts; pendDirty = false; drawBuildings(); }
+    if (shopEl.hidden && (moved || bMoved || pendDirty || (needsAnim() && ts - animTs > 80))) { animTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -903,6 +931,107 @@
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
   function isFarm(id) { return !!(byId[id] && byId[id].farm); }
   function isGuildHall(id) { return !!(byId[id] && byId[id].guildHall); }
+  function isBuilderHut(id) { return !!(byId[id] && byId[id].builderHut); }
+
+  function buildersTotal() { return placed.filter(function (b) { return isBuilderHut(b.id); }).length; }
+  function buildersBusy() { return placed.filter(function (b) { return isBuilding(b); }).length; }
+  function buildersFree() { return Math.max(0, buildersTotal() - buildersBusy()); }
+  function needsBuilder(id) { return !!(byId[id] && byId[id].build > 0 && !isBuilderHut(id)); }
+
+  var builders = []; // [{hutUid, x, y, dir, tx, ty, t, jobUid, wait, moving, working}]
+
+  function builderSpotAround(job) {
+    var n = sizeOf(job.id);
+    var side = Math.floor(Math.random() * 4);
+    var u = Math.random() * n;
+    if (side === 0) return { x: job.x + u, y: job.y - 0.55 };
+    if (side === 1) return { x: job.x + n + 0.35, y: job.y + u };
+    if (side === 2) return { x: job.x + u, y: job.y + n + 0.35 };
+    return { x: job.x - 0.55, y: job.y + u };
+  }
+
+  function syncBuilders() {
+    var huts = placed.filter(function (b) { return isBuilderHut(b.id); });
+    var hutMap = {};
+    huts.forEach(function (h) { hutMap[h.uid] = h; });
+    builders = builders.filter(function (p) { return !!hutMap[p.hutUid]; });
+    huts.forEach(function (h) {
+      if (!builders.some(function (p) { return p.hutUid === h.uid; })) {
+        builders.push({ hutUid: h.uid, x: h.x + 1, y: h.y + 2.2, dir: 0, tx: h.x + 1, ty: h.y + 2.2, t: 0, jobUid: null, wait: 0, moving: false, working: false });
+      }
+    });
+    var activeJobs = {};
+    placed.forEach(function (b) { if (isBuilding(b)) activeJobs[b.uid] = b; });
+    builders.forEach(function (p) {
+      if (p.jobUid && !activeJobs[p.jobUid]) { p.jobUid = null; p.working = false; }
+    });
+    Object.keys(activeJobs).forEach(function (uidStr) {
+      var uid = Number(uidStr);
+      if (builders.some(function (p) { return p.jobUid === uid; })) return;
+      for (var i = 0; i < builders.length; i++) {
+        if (!builders[i].jobUid) {
+          builders[i].jobUid = uid;
+          var spot = builderSpotAround(activeJobs[uid]);
+          builders[i].tx = spot.x;
+          builders[i].ty = spot.y;
+          builders[i].wait = 0.7 + Math.random() * 0.8;
+          break;
+        }
+      }
+    });
+  }
+
+  function stepBuilders(dt) {
+    if (!builders.length) return false;
+    var active = false;
+    var byUid = {};
+    placed.forEach(function (b) { byUid[b.uid] = b; });
+    builders.forEach(function (p) {
+      var hut = byUid[p.hutUid];
+      if (!hut) return;
+      p.t += dt;
+      var job = p.jobUid ? byUid[p.jobUid] : null;
+      if (job && !isBuilding(job)) { p.jobUid = null; job = null; p.working = false; }
+
+      var gx = job ? p.tx : (hut.x + 1);
+      var gy = job ? p.ty : (hut.y + 2.2);
+      var dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy);
+      if (d > 0.14) {
+        active = true;
+        p.moving = true;
+        p.working = false;
+        var step = Math.min(d, 2.4 * dt);
+        p.x += dx / d * step;
+        p.y += dy / d * step;
+        p.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+      } else if (job) {
+        active = true;
+        p.moving = false;
+        p.working = true;
+        var cx = job.x + sizeOf(job.id) / 2 - p.x;
+        var cy = job.y + sizeOf(job.id) / 2 - p.y;
+        p.dir = (Math.round(Math.atan2((cx - cy) * 2, cx + cy) / (Math.PI / 4)) + 8) % 8;
+        p.wait -= dt;
+        if (p.wait <= 0) {
+          var spot = builderSpotAround(job);
+          p.tx = spot.x;
+          p.ty = spot.y;
+          p.wait = 0.8 + Math.random() * 0.9;
+        }
+      } else {
+        p.moving = false;
+        p.working = false;
+      }
+    });
+    return active;
+  }
+
+  function ensureBuilderHut() {
+    var bh = catalog.filter(function (b) { return b.builderHut; })[0];
+    if (!bh || placed.some(function (b) { return b.id === bh.id; })) return;
+    var spot = findStartSpot(bh.id);
+    if (spot) placed.push({ uid: nextUid++, id: bh.id, x: spot.x, y: spot.y, hp: maxHp(bh.id) });
+  }
   /* Grains a Farm has stacked up since it was last collected. Nothing is added to the player's grains
      until they tap the pill floating over the farm (see claimFarm). */
   function farmPending(b) {
@@ -1171,15 +1300,18 @@
     var b = repairTarget, cost = repairCost();
     if (!b || placed.indexOf(b) < 0 || !b.wrecked) { closeRepair(); return; }
     if (gold < cost.gold || grains < cost.grains) { updateRepair(); return; }
+    if (buildersFree() <= 0) { toast('No builder peasant available! Wait for construction or buy a Builder\'s Hut.'); return; }
     gold -= cost.gold;
     grains -= cost.grains;
     addXp(Math.floor(cost.gold / 10));
     b.wrecked = false;
     b.hp = maxHp(b.id);
     startBuild(b); // it becomes a building site, then the finished Guild Hall
+    syncBuilders();
     closeRepair();
     save();
     updateShop();
+    updateHud();
     drawBuildings();
     octx.clearRect(0, 0, W, H);
     toast('Repairing the Guild Hall' + (b.buildEnd ? ' (' + fmtLeft(b.buildEnd - b.buildStart) + ')' : ''));
@@ -1367,6 +1499,9 @@
     var list = [];
     placed.forEach(function (b) { list.push({ x: b.x + midOf(b), y: b.y + midOf(b), b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
+    builders.forEach(function (p) {
+      list.push({ x: p.x, y: p.y, draw: function (c) { army.drawUnit(c, 'peasant', p.x, p.y, p.dir, p.moving, p.t, p.working ? 'attack' : null); } });
+    });
     army.drawables().forEach(function (u) { list.push(u); });
     if (pend) list.push({ x: pend.x + (sizeOf(pend.id) - 1) / 2, y: pend.y + (sizeOf(pend.id) - 1) / 2, draw: drawPending });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
@@ -1932,14 +2067,19 @@
   function confirmPlacement() {
     if (!pend) return;
     if (!pend.valid) { toast('Cannot build here. Move it to a free green spot'); return; }
+    if (needsBuilder(pend.id) && buildersFree() <= 0) {
+      toast('No builder peasant available! Wait for construction or buy a Builder\'s Hut.');
+      return;
+    }
     if (!(inv[pend.id] > 0)) { endPlacement(); return; }
     var nb = { uid: nextUid++, id: pend.id, x: pend.x, y: pend.y, hp: maxHp(pend.id) };
     startBuild(nb);
     placed.push(nb);
     addInv(nb.id, -1);
     endPlacement();
+    syncBuilders();
     army.refresh();
-    save(); renderPalette(); updateShop();
+    save(); renderPalette(); updateShop(); updateHud();
     drawBuildings();
     if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
     if (isFarm(nb.id) && window.Tutorial) window.Tutorial.onEvent('farmPlaced');
@@ -2338,8 +2478,11 @@
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL }];
     trees = [];
     ensureGuildHall();
+    ensureBuilderHut();
     plantStarterTrees();
     selected = null; panel.hidden = true;
+    builders = [];
+    syncBuilders();
     army.load([]);
   }
 
@@ -2402,6 +2545,7 @@
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL });
       }
       ensureGuildHall(); // older saves get the wrecked Guild Hall too (before trees, so none grows on it)
+      ensureBuilderHut(); // ensure at least 1 Builder's Hut so older saves can build
       /* Restore trees, or seed them for saves made before trees existed. */
       var savedTrees = data.inv && data.inv._trees;
       var now = Date.now();
@@ -2453,6 +2597,7 @@
   }
 
   function refreshAll() {
+    syncBuilders();
     drawBuildings();
     renderPalette();
     updateShop();
@@ -2665,9 +2810,9 @@
       list.push({ id: b.id, x: x, y: y });
       return true;
     }
+    var cx = Math.floor(SIZE / 2), cy = Math.floor(SIZE / 2);
     function putNear(b, minR, maxR, tries) {
       if (!b) return;
-      var cx = 15, cy = 15;
       for (var i = 0; i < (tries || 60); i++) {
         var ang = Math.random() * Math.PI * 2;
         var rad = minR + Math.random() * (maxR - minR);
@@ -2678,8 +2823,8 @@
     }
 
     // Center Town Hall with slight random offset
-    var thX = 13 + Math.floor(Math.random() * 3);
-    var thY = 13 + Math.floor(Math.random() * 3);
+    var thX = cx - 2 + Math.floor(Math.random() * 3);
+    var thY = cy - 2 + Math.floor(Math.random() * 3);
     put(th, thX, thY);
 
     // Scale defenses & buildings by rank tier (1..10)
@@ -2698,8 +2843,8 @@
 
     // Wall ring around the core (denser at higher ranks)
     if (wall) {
-      var rMin = 8 + Math.floor(Math.random() * 2);
-      var rMax = 21 + Math.floor(Math.random() * 2);
+      var rMin = cx - 7 + Math.floor(Math.random() * 2);
+      var rMax = cx + 6 + Math.floor(Math.random() * 2);
       var gapChance = Math.max(0, 0.45 - tier * 0.05); // Rank 1 has ~40% gaps, Rank 9-10 has solid walls
       for (var i = rMin; i <= rMax; i++) {
         [[i, rMin], [i, rMax], [rMin, i], [rMax, i]].forEach(function (p) {

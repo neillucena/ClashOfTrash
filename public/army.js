@@ -103,7 +103,7 @@ window.createArmy = function (api) {
 
   /* Unit sprites load on demand: only types the player has trained (or sends to battle) are downloaded. */
   function sheet(type) {
-    if (imgs[type] || !defs[type]) return imgs[type];
+    if (imgs[type] || (!defs[type] && type !== 'peasant')) return imgs[type];
     var img = new Image();
     img.onload = function () { api.redraw(); };
     img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + type + '.png');
@@ -133,6 +133,8 @@ window.createArmy = function (api) {
     },
     save: function () { return units.map(function (u) { return u.type; }); },
     total: function () { return units.length; },
+    spaceOf: function (type) { return (defs[type] && defs[type].space) || 1; },
+    usedSpace: function () { return units.reduce(function (n, u) { return n + ((defs[u.type] && defs[u.type].space) || 1); }, 0); },
     count: function (type) { return units.filter(function (u) { return u.type === type; }).length; },
     /* Advance walkers by dt seconds; returns true if anything moved. */
     step: function (dt) {
