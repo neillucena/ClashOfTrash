@@ -100,38 +100,31 @@ const currencyDir = path.join(__dirname, 'images', 'assets', 'currency');
 
 const TOWN_HALL = 'isometricroomtileset (67).png';
 
-/* Price of a building: 100 gold for #1, +25 per number (edit freely). */
+/* Shop prices (gold and grains) are set per building in prices.js. This is only the stand-in value for
+   art-only buildings that cannot be bought yet. */
+const PRICES = require('./prices.js');
 const priceOf = (n) => 100 + (n - 1) * 25;
-
-/* Grains asked for on top of the gold price when buying in the Shop, as a share of that price.
-   The Farm is exempt (it is where grains come from). */
-const GRAIN_SHARE = 0.5;
 
 /* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
 const FARM = 'isometricroomtileset (30).png';
-const FARM_PRICE = 200;
 
 /* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
 const HOUSE = 'house.png';
-const HOUSE_PRICE = 400;
 const HOUSE_MAX = 3;
 const HOUSE_POP = 5;
 
 /* Bonfire: trained troops gather around it. */
 const BONFIRE = 'bonfire.png';
-const BONFIRE_PRICE = 300;
 const BONFIRE_MAX = 3;
 const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
 const CANNON = 'cannon.png';
-const CANNON_PRICE = 500;
 const CANNON_MAX = 2;
 
 /* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
    break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
 const WALL = 'wall.png';
-const WALL_PRICE = 50;
 const WALL_MAX = 100;
 
 /* Training buildings, by number in images/buildings. space = army space (not used: every troop counts as 1 population), time = seconds, speed = tiles/s. */
@@ -188,7 +181,7 @@ function buildCatalog() {
   return files.map((file, i) => ({
     id: file,
     name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
-    price: file === WALL ? WALL_PRICE : file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
+    price: priceOf(num(file) || i + 1), // replaced from prices.js below
     townHall: file === TOWN_HALL,
     farm: file === FARM,
     house: file === HOUSE,
@@ -210,12 +203,26 @@ function buildCatalog() {
 
 const CURRENCY = buildCurrency();
 const CATALOG = buildCatalog();
-CATALOG.forEach((b) => { b.grainPrice = b.farm || b.townHall ? 0 : Math.ceil(b.price * GRAIN_SHARE); });
+/* Apply prices.js. A missing or mistyped entry is reported at startup rather than silently ignored. */
+const amount = (v) => Number.isInteger(v) && v >= 0;
+CATALOG.forEach((b) => {
+  b.grainPrice = 0;
+  if (!b.functional || b.townHall) return;
+  const p = PRICES[b.name];
+  if (!p || !amount(p.gold) || !amount(p.grains)) {
+    console.warn(`prices.js: "${b.name}" needs whole numbers for gold and grains. Using ${b.price} gold, 0 grains.`);
+    return;
+  }
+  b.price = p.gold;
+  b.grainPrice = p.grains;
+});
+Object.keys(PRICES).filter((n) => !CATALOG.some((b) => b.name === n))
+  .forEach((n) => console.warn(`prices.js: there is no building called "${n}".`));
 const CATALOG_JSON = JSON.stringify(CATALOG);
 
 const shortCache = (res) => res.set('Cache-Control', 'public, max-age=300');
 app.get('/api/currency', (req, res) => { shortCache(res); res.json(CURRENCY); });
-app.get('/api/buildings', (req, res) => { shortCache(res); res.type('json').send(CATALOG_JSON); });
+app.get('/api/buildings', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('json').send(CATALOG_JSON); });
 
 /* ---------- static files ----------
    A URL with ?v=<hash> is immutable: browsers keep it for a year. Without ?v the file is revalidated

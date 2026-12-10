@@ -102,14 +102,14 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 
 ## Shop prices
 
-Buying a building costs its gold price **plus grains** equal to half that number (`GRAIN_SHARE` in `server.js`), for example a House is 400 gold + 200 grains. The **Farm** costs gold only. Training troops is unchanged. Auto-sell turns grains into gold as they are collected, so switch it off to save up.
+Every building has its own **gold** and **grains** price in `prices.js`. Edit the numbers and restart the server. Training troops is priced separately (`TRAIN` in `server.js`). Auto-sell turns grains into gold as they are collected, so switch it off to save up.
 
 ## Houses and population
 
 The counter shows **trained troops / maximum**; every troop counts as 1. A new game's maximum is **5**
 (`START_POP`) and it can reach **20** (`MAX_POP`). Each placed **House** adds **+5** population, and you can own at
-most **3** Houses (placed + unplaced). The House price, limit and bonus are set
-at the top of `server.js` (`HOUSE_PRICE`, `HOUSE_MAX`, `HOUSE_POP`); its art is
+most **3** Houses (placed + unplaced). The House limit and bonus are set
+at the top of `server.js` (`HOUSE_MAX`, `HOUSE_POP`; the price is in `prices.js`); its art is
 `images/buildings/house.png`. The population counter sits next to the grains in
 the toolbar.
 
@@ -231,11 +231,11 @@ Each attack earns up to 3 stars, shown live in the battle bar and on the result 
 
 ## Cannons
 
-Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 2** tiles; other buildings cover 3 x 3). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. Price and limit are `CANNON_PRICE` / `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
+Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 2** tiles; other buildings cover 3 x 3). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. The price is in `prices.js` and the limit is `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
 
 ## Walls
 
-Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **100** (`WALL_PRICE` / `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
+Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **100** (price in `prices.js`, `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
 Placing: in Edit, **press on empty ground and drag** to lay a row (one wall per tile you sweep over, as many as you own in storage), or drag one from the storage tray for a single piece. Drag a placed wall to move it, or onto the tray to store it.
 In battle troops choose real buildings and walk around walls. If walls block every way in, they attack the nearest wall on their route. Troops can only be dropped outside the red line drawn around the opponent's base (`DEPLOY_MARGIN` in `public/game.js`), and walls give no loot, XP or destruction %, as in Clash of Clans. A damaged wall shows a small HP bar for a moment after it is hit. The practice base has a ring of 48 walls.
 
