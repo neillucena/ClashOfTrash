@@ -39,6 +39,11 @@ const BONFIRE_PRICE = 300;
 const BONFIRE_MAX = 2;
 const BONFIRE_TROOPS = 5;
 
+/* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
+const CANNON = 'cannon.png';
+const CANNON_PRICE = 500;
+const CANNON_MAX = 2;
+
 /* Training buildings, by number in images/buildings. space = population used, time = seconds, speed = tiles/s. */
 const TRAIN = {};
 [[31, 'Peasant Lodge', 'peasant', 'Peasant', 25, 10, 1, 2],
@@ -77,13 +82,14 @@ app.get('/api/buildings', (req, res) => {
   res.json(
     files.map((file, i) => ({
       id: file,
-      name: file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
-      price: file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
+      name: file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+      price: file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
       townHall: file === TOWN_HALL,
       farm: file === FARM,
       house: file === HOUSE,
+      cannon: file === CANNON,
       pop: file === HOUSE ? HOUSE_POP : 0,
-      maxOwned: file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
+      maxOwned: file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
       troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
       train: TRAIN[file] || null,
       src: '/images/buildings/' + encodeURIComponent(file)

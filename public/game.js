@@ -28,6 +28,7 @@
   var HP_DEFAULT = 500;                 // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
+  var HP_CANNON = 300;                  // hit points of a Cannon
   var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
 
   var canvas = document.getElementById('buildings');
@@ -472,15 +473,24 @@
     if (shopEl.hidden) drawBuildings();
   }, FIRE_MS);
 
-  function drawSprite(c, id, x, y, alpha) {
-    var img = images[id], sx = 0;
+  /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
+  var cannonSheet = new Image();
+  cannonSheet.src = '/images/cannon-anim.png';
+  function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
+
+  /* pose (cannons only): { dir: sheet row, frame: sheet column } */
+  function drawSprite(c, id, x, y, alpha, pose) {
+    var img = images[id], sx = 0, sy = 0;
+    if (pose && isCannon(id) && cannonSheet.complete && cannonSheet.naturalWidth) {
+      img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H;
+    }
     if (isFire(id) && fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
     if (!img || !img.complete || !img.naturalWidth) return;
     var o = spriteOrigin(x, y);
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, sx, 0, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    c.drawImage(img, sx, sy, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
     c.restore();
   }
 
@@ -751,7 +761,7 @@
 
   function maxHp(id) {
     var d = byId[id];
-    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : HP_DEFAULT;
+    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : HP_DEFAULT;
   }
   function hpOf(b) { return b.hp == null ? maxHp(b.id) : Math.max(0, Math.min(maxHp(b.id), b.hp)); }
 
@@ -1319,6 +1329,10 @@
   var BATTLE_XP = 10;         // XP per destroyed building
   var DEFENSE = { 'Town Hall': 8, 'Guard Tower': 14, 'Archery Lodge': 12 }; // enemy buildings that shoot (damage per second)
   var DEFENSE_RANGE = 5.5;    // tiles
+  var CANNON_DAMAGE = 30;     // damage of one cannonball
+  var CANNON_RELOAD_MS = 1600; // time between shots
+  var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
+  var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
   var battle = null;          // active battle, or null
   var foundOpp = null;        // opponent shown in the "found" popup
@@ -1392,7 +1406,8 @@
     var tower = find(function (b) { return b.train && b.train.building === 'Guard Tower'; });
     var lodge = find(function (b) { return b.train && b.train.building === 'Archery Lodge'; });
     var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
-    var spots = [[th, 14, 14], [farm, 4, 4], [house, 10, 4], [farm, 20, 6], [tower, 6, 12], [lodge, 22, 14], [rax, 8, 22], [house, 16, 24], [farm, 25, 24]];
+    var cannon = find(function (b) { return b.cannon; });
+    var spots = [[cannon, 11, 11], [cannon, 18, 18], [th, 14, 14], [farm, 4, 4], [house, 10, 4], [farm, 20, 6], [tower, 6, 12], [lodge, 22, 14], [rax, 8, 22], [house, 16, 24], [farm, 25, 24]];
     var list = [];
     spots.forEach(function (s) { if (s[0]) list.push({ id: s[0].id, x: s[1], y: s[2] }); });
     return { name: 'Rubbish Raiders (practice base)', bot: true, placed: list };
@@ -1443,9 +1458,10 @@
       name: opp.name, bot: opp.bot, endsAt: Date.now() + BATTLE_MS, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
-        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0 };
+        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
+          cannon: isCannon(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
-      units: [], fx: [], used: 0, sel: null
+      units: [], fx: [], shells: [], used: 0, sel: null
     };
     battle.totalHp = battle.blds.reduce(function (n, b) { return n + b.max; }, 0);
     document.body.classList.add('battle');
@@ -1504,6 +1520,75 @@
     return Math.round((1 - left / battle.totalHp) * 100);
   }
 
+  /* Sheet row that faces from the cannon towards a unit, judged by where the unit is on screen. */
+  function cannonDir(c, u) {
+    var dx = u.x - (c.x + 1), dy = u.y - (c.y + 1);
+    var right = dx - dy >= 0, down = dx + dy >= 0;
+    return down ? (right ? 0 : 1) : (right ? 2 : 3);
+  }
+
+  /* Keep one target until it dies or leaves range, turn towards it, light the fuse, then fire. */
+  function cannonStep(d, units, now) {
+    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1)) <= DEFENSE_RANGE; };
+    if (!d.aim || !inRange(d.aim)) {
+      var bd = 1e9;
+      d.aim = null;
+      units.forEach(function (u) {
+        var dist = Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1));
+        if (inRange(u) && dist < bd) { bd = dist; d.aim = u; }
+      });
+    }
+    if (!d.aim) { d.fired = true; return; } // nothing to shoot: cancel a lit fuse
+    d.dir = cannonDir(d, d.aim);
+    if (d.fired && now - d.shotAt >= CANNON_RELOAD_MS) { d.shotAt = now; d.fired = false; }
+    if (!d.fired && now - d.shotAt >= CANNON_FUSE_MS) {
+      d.fired = true;
+      battle.shells.push({ from: d, dir: d.dir, to: d.aim, t: now });
+    }
+  }
+
+  /* Cannonballs follow their target and do their damage when they arrive. */
+  function shellStep(now) {
+    battle.shells = battle.shells.filter(function (s) {
+      if (now - s.t < CANNON_FLIGHT_MS) return true;
+      var u = s.to;
+      if (u.hp > 0) {
+        u.hp -= CANNON_DAMAGE;
+        if (u.hp <= 0) u.diedAt = now;
+        battle.fx.push({ k: 'spark', b: { x: u.x, y: u.y, h: 30 }, t: now });
+      }
+      return false;
+    });
+  }
+
+  function cannonPose(d) {
+    var age = Date.now() - d.shotAt, frame = 0;
+    if (!battle.over && d.shotAt) {
+      if (age < CANNON_FUSE_MS) frame = d.fired ? 0 : 1;
+      else if (d.fired && age < CANNON_FUSE_MS + CANNON_FLASH_MS) frame = 2;
+      else if (d.fired && age < CANNON_FUSE_MS + CANNON_FLASH_MS + CANNON_SMOKE_MS) frame = 3;
+    }
+    return { dir: d.dir, frame: frame };
+  }
+
+  function drawShells(c) {
+    if (battle.over) return;
+    var now = Date.now();
+    battle.shells.forEach(function (s) {
+      var k = Math.min(1, (now - s.t) / CANNON_FLIGHT_MS);
+      var o = spriteOrigin(s.from.x, s.from.y), m = CANNON_MUZZLE[s.dir];
+      var ax = o.x + m[0] * SCALE, ay = o.y + m[1] * SCALE;
+      var p = G.tileCenter(s.to.x, s.to.y);
+      c.fillStyle = '#26262b';
+      c.strokeStyle = 'rgba(255,255,255,0.6)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(ax + (p.cx - ax) * k, ay + (p.cy - 30 - ay) * k, 6, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    });
+  }
+
   function battleStep(dt) {
     var b = battle, now = Date.now();
     if (!b || b.over) return;
@@ -1550,6 +1635,7 @@
 
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
+      if (d.cannon) { cannonStep(d, liveUnits, now); return; }
       if (!d.dps) return;
       var best = null, bd = 1e9;
       liveUnits.forEach(function (u) {
@@ -1562,6 +1648,8 @@
       if (best.hp <= 0 && !best.diedAt) best.diedAt = now; // plays the falling-down frame
       if (now - d.fxT > 500) { d.fxT = now; b.fx.push({ a: { x: d.x + 1, y: d.y + 1, h: 70 }, b: { x: best.x, y: best.y, h: 30 }, t: now, c: '#ff9a5a' }); }
     });
+
+    shellStep(now);
 
     b.fx = b.fx.filter(function (f) { return now - f.t < 180; });
     var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
@@ -1577,7 +1665,7 @@
       if (b.hp > 0) list.push({ x: b.x + 1, y: b.y + 1, draw: function (c) {
         var shake = Date.now() - (b.hitT || 0) < 150;
         if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
-        drawSprite(c, b.id, b.x, b.y);
+        drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : null);
         if (shake) c.restore();
       } });
     });
@@ -1599,6 +1687,7 @@
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
     list.forEach(function (d) { d.draw(ctx); });
     battle.blds.forEach(function (b) { if (b.hp > 0) drawStatus(ctx, b); });
+    drawShells(ctx);
     battle.fx.forEach(function (f) {
       if (f.k === 'spark') { // little impact burst where a melee hit lands
         var sp = G.tileCenter(f.b.x, f.b.y), age = (nowD - f.t) / 180, r = 8 + age * 14;
