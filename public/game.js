@@ -1516,6 +1516,9 @@
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
     el('battleVs').textContent = 'vs ' + opp.name;
+    el('battleTimer').textContent = '1:00';
+    el('battleTimer').classList.remove('low');
+    updateScore(); // clear the previous battle's score
     octx.clearRect(0, 0, W, H);
     renderTray();
     drawBuildings();
@@ -1639,6 +1642,25 @@
     });
   }
 
+  /* Stars, as in Clash of Clans: 1 for 50% destruction, 1 for destroying the Town Hall,
+     and always all 3 when every building is destroyed. */
+  function starCount() {
+    if (battle.blds.every(function (b) { return b.hp <= 0; })) return 3;
+    var hall = battle.blds.some(function (b) { return b.hp <= 0 && byId[b.id].townHall; });
+    return (destroyedPct() >= 50 ? 1 : 0) + (hall ? 1 : 0);
+  }
+
+  function showStars(id, n) {
+    var box = el(id);
+    box.innerHTML = [0, 1, 2].map(function (i) { return '<i' + (i < n ? ' class="on"' : '') + '>\u2605</i>'; }).join('');
+    box.setAttribute('aria-label', n + ' of 3 stars');
+  }
+
+  function updateScore() {
+    el('battleDestroy').textContent = destroyedPct() + '% destroyed';
+    showStars('battleStars', starCount());
+  }
+
   function battleStep(dt) {
     var b = battle, now = Date.now();
     if (!b || b.over) return;
@@ -1707,7 +1729,7 @@
     var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
     el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
     el('battleTimer').classList.toggle('low', secs <= 10);
-    el('battleDestroy').textContent = destroyedPct() + '% destroyed';
+    updateScore();
   }
 
   function drawBattle() {
@@ -1795,6 +1817,8 @@
     save(); updateShop();
     drawBattle();
     el('battleResultTitle').textContent = reason;
+    updateScore();
+    showStars('battleResultStars', starCount());
     el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + b.blds.length + '</b> buildings (' + destroyedPct() + '%).<br>' +
       'Loot: <b>+' + loot.toLocaleString() + ' gold</b>, <b>+' + gainXp + ' XP</b>.<br>' +
       'Units used: <b>' + b.used + '</b> (they were removed from your army).';

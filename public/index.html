@@ -576,6 +576,10 @@
     #battleTimer { font-size: 24px; font-variant-numeric: tabular-nums; color: #ffd95a; }
     #battleTimer.low { color: #ff5a4a; }
     #battleDestroy { color: #9fe07f; }
+    .stars { white-space: nowrap; font-size: 22px; line-height: 1; letter-spacing: 2px; }
+    .stars i { font-style: normal; color: rgba(255, 255, 255, 0.22); }
+    .stars i.on { color: #ffd95a; text-shadow: 0 0 8px rgba(255, 200, 60, 0.6); }
+    .stars.big { font-size: 52px; text-align: center; }
     #battleTray { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px;
       max-width: calc(100vw - 24px); overflow-x: auto; padding: 8px; border-radius: 14px; background: rgba(16, 21, 15, 0.94);
       border: 1px solid var(--line); font-size: 13px; }
@@ -753,6 +757,7 @@
       <span id="battleVs"></span>
       <span id="battleTimer">1:00</span>
       <span id="battleDestroy">0% destroyed</span>
+      <span id="battleStars" class="stars" role="img"></span>
       <button type="button" class="btn small" id="battleEnd">End Battle</button>
     </div>
     <div id="battleTray" hidden></div>
@@ -761,6 +766,7 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Battle result" style="width:min(400px,100%)">
         <div class="modal-head"><h2 id="battleResultTitle">Battle over</h2></div>
         <div class="tree-confirm-body">
+          <div id="battleResultStars" class="stars big" role="img"></div>
           <p id="battleResultText"></p>
           <button type="button" class="btn primary" id="battleResultClose">Return home</button>
         </div>

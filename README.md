@@ -117,6 +117,10 @@ A **Bonfire** shows how many trained troops stand at it (e.g. `4/5`). A training
 Each **Farm** pops up `+10 grains` every time it produces 10 (`FARM_POP_GRAINS`).
 Training is blocked until a Bonfire is placed on the land (and while all Bonfires are full); the train button explains which.
 
+## Battle stars
+
+Each attack earns up to 3 stars, shown live in the battle bar and on the result screen: 1 star for **50% destruction**, 1 star for destroying the **Town Hall**, and all **3 stars** for destroying every building. Stars are a score only; loot and XP are unchanged.
+
 ## Cannons
 
 Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 2** tiles; other buildings cover 3 x 3). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. Price and limit are `CANNON_PRICE` / `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
@@ -135,7 +139,7 @@ The slider beside the title sets the volume of music and sound effects together;
 
 ## Global chat and friends
 
-A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
+A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Your chat clears when you go offline (close or reload the page, log out, or lose the connection) and then shows only new messages; other players' chats are not affected and nothing is deleted from the database. Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
 Run the new section at the bottom of `supabase/schema.sql` (profiles, messages, friend_requests) once in the Supabase SQL Editor. Chat needs an account; when playing locally without Supabase the panel stays disabled.
 
 ## Battles

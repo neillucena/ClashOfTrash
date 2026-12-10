@@ -46,14 +46,21 @@ window.Chat = (function () {
     if (stick || m.user_id === me.id) logEl.scrollTop = logEl.scrollHeight;
   }
 
-  function loadHistory() {
-    sb.from('messages').select('id, user_id, username, body, created_at').order('created_at', { ascending: false }).limit(50)
-      .then(function (r) {
-        if (r.error) { setStatus('Chat is not set up yet. Run supabase/schema.sql.'); return; }
-        setStatus('');
-        r.data.reverse().forEach(addMessage);
-        logEl.scrollTop = logEl.scrollHeight;
-      });
+  /* Going offline (closing or reloading the page, logging out, losing the connection) empties this
+     player's chat. Older messages are not loaded again; other players keep theirs. */
+  function clearChat() {
+    logEl.textContent = '';
+    seen = {};
+  }
+  window.addEventListener('offline', function () { clearChat(); setStatus('You are offline.'); });
+  window.addEventListener('online', function () { if (sb) setStatus(''); });
+  window.addEventListener('pagehide', clearChat); // so the Back button cannot bring old messages back
+
+  /* Show only messages sent from now on. */
+  function listen() {
+    sb.from('messages').select('id').limit(1).then(function (r) {
+      setStatus(r.error ? 'Chat is not set up yet. Run supabase/schema.sql.' : '');
+    });
     sb.channel('global-chat')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, function (p) { addMessage(p.new); })
       .subscribe();
@@ -208,7 +215,7 @@ window.Chat = (function () {
     inputEl.disabled = false; addBtn.disabled = false;
     inputEl.placeholder = 'Say something to everyone...';
     sb.from('profiles').upsert({ user_id: me.id, username: myName }, { onConflict: 'user_id' }).then(function () {});
-    loadHistory();
+    listen();
     refreshFriends();
     pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 20000); // new friend requests
   }
