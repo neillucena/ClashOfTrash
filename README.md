@@ -247,7 +247,7 @@ The slider in the gear menu (top-right) sets the volume of music and sound effec
 
 ## Global chat and friends
 
-Each accepted friend also has a **View** button that shows their base, look only, until you press **Return home**. It needs the `view_friend_base` function: run `supabase/schema.sql` again.
+A cloud transition covers the screen when a raid starts, when you return from it, and when you visit or leave a friend's base. Each accepted friend also has a **View** button that shows their base, look only, until you press **Return home**. It needs the `view_friend_base` function: run `supabase/schema.sql` again.
 
 In the Friends tab, a **green dot** marks friends who have the game open right now (Supabase Realtime Presence; no database changes).
 

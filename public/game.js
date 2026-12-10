@@ -2175,21 +2175,25 @@
   /* Cover the screen with clouds, swap in the enemy base underneath, then let the clouds part. */
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var wipeEl = el('cloudWipe'), battleStarting = false;
-  function startBattleWithClouds(opp) {
+  /* Clouds close over the screen, `swap` changes the scene behind them, then they part again.
+     Asking again while they are moving does nothing. */
+  function throughClouds(swap) {
     if (battleStarting) return;
     battleStarting = true;
-    if (reduceMotion) { startBattle(opp); battleStarting = false; return; }
+    if (reduceMotion) { swap(); battleStarting = false; return; }
     wipeEl.hidden = false;
     void wipeEl.offsetWidth; // settle the off-screen start position before sliding in
     wipeEl.classList.add('in');
     setTimeout(function () {
-      startBattle(opp);
+      swap();
       setTimeout(function () {
         wipeEl.classList.remove('in');
         setTimeout(function () { wipeEl.hidden = true; battleStarting = false; }, 700);
       }, 340);
     }, 680);
   }
+
+  function startBattleWithClouds(opp) { throughClouds(function () { startBattle(opp); }); }
   el('battleAttack').addEventListener('click', function () { window.Sfx.unlock(); if (foundOpp) startBattleWithClouds(foundOpp); });
 
   /* ----- the fight ----- */
@@ -2486,7 +2490,11 @@
   }
 
   function startVisit(name, placedList) {
-    if (battle || battleStarting) return;
+    if (battle) return;
+    throughClouds(function () { showVisit(name, placedList); });
+  }
+
+  function showVisit(name, placedList) {
     closeFound(); closeShop(); closeMarket(); closeTreeConfirm();
     cancelPlacement(true);
     setEditing(false);
@@ -2500,7 +2508,10 @@
   }
 
   function endVisit() {
-    if (!visit) return;
+    if (visit) throughClouds(leaveVisit);
+  }
+
+  function leaveVisit() {
     visit = null;
     document.body.classList.remove('visiting');
     el('visitBar').hidden = true;
@@ -2634,7 +2645,7 @@
   }
 
   el('battleEnd').addEventListener('click', function () { endBattle('You ended the battle.'); });
-  el('battleResultClose').addEventListener('click', exitBattle);
+  el('battleResultClose').addEventListener('click', function () { throughClouds(exitBattle); });
 
   /* ---------- boot ---------- */
 
