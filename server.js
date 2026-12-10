@@ -103,6 +103,10 @@ const TOWN_HALL = 'isometricroomtileset (67).png';
 /* Price of a building: 100 gold for #1, +25 per number (edit freely). */
 const priceOf = (n) => 100 + (n - 1) * 25;
 
+/* Grains asked for on top of the gold price when buying in the Shop, as a share of that price.
+   The Farm is exempt (it is where grains come from). */
+const GRAIN_SHARE = 0.5;
+
 /* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
 const FARM = 'isometricroomtileset (30).png';
 const FARM_PRICE = 200;
@@ -206,6 +210,7 @@ function buildCatalog() {
 
 const CURRENCY = buildCurrency();
 const CATALOG = buildCatalog();
+CATALOG.forEach((b) => { b.grainPrice = b.farm || b.townHall ? 0 : Math.ceil(b.price * GRAIN_SHARE); });
 const CATALOG_JSON = JSON.stringify(CATALOG);
 
 const shortCache = (res) => res.set('Cache-Control', 'public, max-age=300');

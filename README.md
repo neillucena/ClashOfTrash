@@ -100,6 +100,10 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 | Cannon | 1 m | Barracks | 1 m |
 | Town Hall | instant | Any other building | 20 s |
 
+## Shop prices
+
+Buying a building costs its gold price **plus grains** equal to half that number (`GRAIN_SHARE` in `server.js`), for example a House is 400 gold + 200 grains. The **Farm** costs gold only. Training troops is unchanged. Auto-sell turns grains into gold as they are collected, so switch it off to save up.
+
 ## Houses and population
 
 The counter shows **trained troops / maximum**; every troop counts as 1. A new game's maximum is **5**

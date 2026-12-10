@@ -104,6 +104,9 @@
       : '<span class="coin default"></span>';
   }
 
+  /* Can the player pay for `qty` of this building (gold, and grains unless it is a Farm)? */
+  function canPay(b, qty) { return b.price * qty <= gold && (b.grainPrice || 0) * qty <= grains; }
+
   /* Refresh the gold counter, the Shop popup and the sidebar. */
   function updateShop() {
     goldEl.textContent = gold.toLocaleString();
@@ -116,18 +119,18 @@
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var locked = !!b && !isFunctional(b);
-      var poor = !!b && b.price > gold;
+      var poor = !!b && !canPay(b, 1);
       var maxed = !!b && !!b.maxOwned && ownedTotal(b.id) >= b.maxOwned;
       el.classList.toggle('poor', !locked && poor && !maxed);
       var btn = el.querySelector('button.buy');
       btn.disabled = locked || poor || maxed;
-      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : 'Buy';
+      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : !poor ? 'Buy' : b.price > gold ? 'Need gold' : 'Need grains';
       var many = el.querySelector('.buy-many');
       if (many && b) { // wall packs: as many as fit under the limit, up to 10
         var room = Math.min(10, b.maxOwned - ownedTotal(b.id));
         many.dataset.qty = Math.max(0, room);
         many.textContent = room > 1 ? 'Buy x' + room : 'Buy x10';
-        many.disabled = maxed || room < 2 || b.price * room > gold;
+        many.disabled = maxed || room < 2 || !canPay(b, room);
       }
       var n = inv[el.dataset.id] || 0;
       if (b && b.maxOwned) el.querySelector('.owned').textContent = 'Owned: ' + ownedTotal(b.id) + ' / ' + b.maxOwned;
@@ -214,7 +217,7 @@
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
-        : coinHTML() + b.price.toLocaleString();
+        : coinHTML() + b.price.toLocaleString() + (b.grainPrice ? ' ' + grainHTML() + b.grainPrice.toLocaleString() : '');
       shopGrid.appendChild(el);
     });
   }
@@ -244,8 +247,11 @@
     if (b && pend && !b.wall) { toast('Place or cancel your new ' + byId[pend.id].name + ' first'); return; }
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
-    if (!b || b.price * qty > gold) { toast('Not enough gold'); return; }
+    if (!b) return;
+    if (b.price * qty > gold) { toast('Not enough gold'); return; }
+    if (!canPay(b, qty)) { toast(autoSell ? 'Not enough grains. Turn Auto-sell off at the Town Hall to save them' : 'Not enough grains. Collect them from your Farms'); return; }
     gold -= b.price * qty;
+    grains -= (b.grainPrice || 0) * qty;
     addXp(Math.floor(b.price / 10) * qty); // buying earns experience
     addInv(b.id, qty);
     save();
