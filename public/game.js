@@ -107,7 +107,7 @@
   var BG_FOREST = (window.assetUrl || function (p) { return p; })('/images/bg-forest.jpg');
   (function injectRankSheetCss() {
     var st = document.createElement('style');
-    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}.viewport{background-image:url("' + BG_FOREST + '")}';
+    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}.map-bg{background-image:url("' + BG_FOREST + '")}';
     document.head.appendChild(st);
   })();
 

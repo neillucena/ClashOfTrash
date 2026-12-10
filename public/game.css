@@ -13,7 +13,7 @@ body {
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  background: #2c5a1b center center / cover no-repeat;
+  background: #1d3812;
 }
 .viewport::after { /* soft vignette so the HUD reads on any part of the map */
   content: "";
@@ -29,6 +29,16 @@ body {
   top: 0;
   transform-origin: 0 0;
   will-change: transform;
+}
+.map-bg {
+  position: absolute;
+  left: -24%;
+  top: -26%;
+  width: 148%;
+  height: 152%;
+  pointer-events: none;
+  z-index: -1;
+  background: #1d3812 center center / cover no-repeat;
 }
 #map { display: block; width: 100%; height: auto; }
 #buildings, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
