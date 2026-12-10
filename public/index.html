@@ -224,11 +224,29 @@
 
   <!-- battle: search -->
   <div class="modal" id="battleFound" hidden>
-    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="foundTitle" style="width:min(440px,100%)">
+    <div class="modal-card panel search-card" role="dialog" aria-modal="true" aria-labelledby="foundTitle" style="width:min(460px,100%)">
       <div class="panel-head modal-head"><h2 id="foundTitle">Find a match</h2></div>
-      <div class="tree-confirm-body">
-        <p id="battleFoundText">Searching…</p>
-        <p>You have <b>1 minute</b> to raid. Troops you deploy are used up.</p>
+      <div class="search-scene" id="searchScene" aria-hidden="true">
+        <div class="search-sun"></div>
+        <span class="search-cloud sc1"></span>
+        <span class="search-cloud sc2"></span>
+        <span class="search-cloud sc3"></span>
+        <span class="search-cloud sc4"></span>
+        <span class="search-cloud sc5"></span>
+        <span class="search-cloud sc6"></span>
+        <div class="search-lens">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="27" cy="27" r="16" fill="rgba(255,255,255,0.45)" stroke="#1b0f05" stroke-width="4"/>
+            <circle cx="27" cy="27" r="16" fill="none" stroke="#8fd6ff" stroke-width="2"/>
+            <path d="M39 39L54 54" stroke="#1b0f05" stroke-width="10" stroke-linecap="round"/>
+            <path d="M39 39L54 54" stroke="#b07a3e" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="search-label">Searching for a base<span class="search-dots"><i></i><i></i><i></i></span></span>
+      </div>
+      <div class="tree-confirm-body search-body">
+        <p id="battleFoundText" aria-live="polite">Searching…</p>
+        <p class="search-hint">You have <b>1 minute</b> to raid. Troops you deploy are used up.</p>
         <div class="tree-confirm-actions">
           <button type="button" class="btn" id="battleCancel">Cancel</button>
           <button type="button" class="btn blue" id="battleNext">Next base</button>
@@ -236,6 +254,12 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- battle: clouds that sweep over the screen when a raid starts -->
+  <div id="cloudWipe" class="cloud-wipe" hidden aria-hidden="true">
+    <div class="cw-bank cw-left"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="cw-bank cw-right"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
   </div>
 
   <!-- battle: HUD (children are placed around the screen by game.css) -->

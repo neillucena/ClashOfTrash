@@ -2022,6 +2022,8 @@
     el('battleFoundText').textContent = text;
     el('battleAttack').disabled = !canAttack;
     el('battleNext').disabled = false;
+    foundEl.classList.toggle('searching', !canAttack);
+    foundEl.classList.toggle('found', !!canAttack);
   }
 
   function searchOpponent() {
@@ -2052,7 +2054,26 @@
   function closeFound() { foundEl.hidden = true; foundOpp = null; }
   el('battleCancel').addEventListener('click', closeFound);
   foundEl.addEventListener('pointerdown', function (e) { if (e.target === foundEl) closeFound(); });
-  el('battleAttack').addEventListener('click', function () { window.Sfx.unlock(); if (foundOpp) startBattle(foundOpp); });
+
+  /* Cover the screen with clouds, swap in the enemy base underneath, then let the clouds part. */
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var wipeEl = el('cloudWipe'), battleStarting = false;
+  function startBattleWithClouds(opp) {
+    if (battleStarting) return;
+    battleStarting = true;
+    if (reduceMotion) { startBattle(opp); battleStarting = false; return; }
+    wipeEl.hidden = false;
+    void wipeEl.offsetWidth; // settle the off-screen start position before sliding in
+    wipeEl.classList.add('in');
+    setTimeout(function () {
+      startBattle(opp);
+      setTimeout(function () {
+        wipeEl.classList.remove('in');
+        setTimeout(function () { wipeEl.hidden = true; battleStarting = false; }, 700);
+      }, 340);
+    }, 680);
+  }
+  el('battleAttack').addEventListener('click', function () { window.Sfx.unlock(); if (foundOpp) startBattleWithClouds(foundOpp); });
 
   /* ----- the fight ----- */
 
