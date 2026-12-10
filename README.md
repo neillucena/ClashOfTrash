@@ -109,3 +109,10 @@ Outside Edit Base, click a training building to train. Trained troops walk to a 
 Each Bonfire holds 5 troops and you can own 2 (`BONFIRE_*` in `server.js`), so training needs a free bonfire spot.
 Army space is also limited by population (build Houses). Logic is in `public/army.js`,
 sprites in `public/images/units/`. You can own one of each training building.
+
+## Building status overlays
+
+Every placed building shows an **HP bar** (`HP_DEFAULT`, `HP_TOWN_HALL`, `HP_BONFIRE` at the top of `public/game.js`; HP is saved with each building).
+A **Bonfire** shows how many trained troops stand at it (e.g. `4/5`). A training building shows a **training progress bar** with the seconds left (and `x N` when more are queued).
+Each **Farm** pops up `+10 grains` every time it produces 10 (`FARM_POP_GRAINS`).
+Training is blocked until a Bonfire is placed on the land (and while all Bonfires are full); the train button explains which.

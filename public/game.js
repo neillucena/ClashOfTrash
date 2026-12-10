@@ -25,6 +25,10 @@
   var TREE_START = 3;                   // trees a fresh world starts with
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
+  var HP_DEFAULT = 500;                 // hit points of a normal building
+  var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
+  var HP_BONFIRE = 300;                 // hit points of a Bonfire
+  var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
 
   var canvas = document.getElementById('buildings');
   canvas.width = W;
@@ -392,7 +396,9 @@
       (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
       '. Army space ' + usedSpace() + ' / ' + population() +
       (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
-    el('trainBtn').textContent = 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's, ' + t.space + ' space)';
+    el('trainBtn').textContent = !campRoom() ? 'Place a Bonfire to train'
+      : campUsed() >= campRoom() ? 'Bonfire full'
+      : 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's, ' + t.space + ' space)';
     el('trainBtn').disabled = !canTrain(t);
   }
 
@@ -405,6 +411,8 @@
 
   el('trainBtn').addEventListener('click', function () {
     var t = trainOf(selected);
+    if (!campRoom()) { toast('Place a Bonfire on your land before training troops'); return; }
+    if (campUsed() >= campRoom()) { toast('Your Bonfires are full. Place another Bonfire'); return; }
     if (!canTrain(t)) return;
     gold -= t.cost;
     var q = selected.queue || (selected.queue = []);
@@ -424,11 +432,12 @@
     updatePanel();
   }, 500);
 
-  var lastFrame = 0;
+  var lastFrame = 0, animTs = 0;
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
-    if (army.step(dt) && shopEl.hidden) drawBuildings();
+    var moved = army.step(dt);
+    if (shopEl.hidden && (moved || (needsAnim() && ts - animTs > 80))) { animTs = ts; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -737,6 +746,113 @@
     return list;
   }
 
+  /* ---------- status overlays: HP bars, training bars, bonfire counters, farm popups ---------- */
+
+  function maxHp(id) {
+    var d = byId[id];
+    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : HP_DEFAULT;
+  }
+  function hpOf(b) { return b.hp == null ? maxHp(b.id) : Math.max(0, Math.min(maxHp(b.id), b.hp)); }
+
+  var topCache = {};
+  /* First visible row of a sprite (source pixels), so bars sit just above the art. */
+  function artTop(id) {
+    if (topCache[id] != null) return topCache[id];
+    var m = maskFor(id);
+    if (!m) return 0;
+    for (var v = 0; v < m.height; v++)
+      for (var u = 0; u < m.width; u += 2)
+        if (m.data[(v * m.width + u) * 4 + 3] > 20) return (topCache[id] = v);
+    return (topCache[id] = 0);
+  }
+
+  function bar(c, cx, y, w, h, pct, color, text) {
+    c.fillStyle = 'rgba(0,0,0,0.75)';
+    c.fillRect(cx - w / 2 - 2, y - 2, w + 4, h + 4);
+    c.fillStyle = 'rgba(255,255,255,0.2)';
+    c.fillRect(cx - w / 2, y, w, h);
+    c.fillStyle = color;
+    c.fillRect(cx - w / 2, y, w * Math.max(0, Math.min(1, pct)), h);
+    if (text) {
+      c.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(0,0,0,0.8)';
+      c.strokeText(text, cx, y + h / 2 + 0.5);
+      c.fillStyle = '#fff';
+      c.fillText(text, cx, y + h / 2 + 0.5);
+    }
+  }
+
+  function label(c, text, cx, y, color, size) {
+    c.font = 'bold ' + size + 'px ui-sans-serif, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineWidth = 5;
+    c.strokeStyle = 'rgba(0,0,0,0.75)';
+    c.strokeText(text, cx, y);
+    c.fillStyle = color;
+    c.fillText(text, cx, y);
+  }
+
+  /* Troops standing at this Bonfire (fires fill in placed order, like army.js). */
+  function campTroops(b) {
+    var cap = byId[b.id].troops, idx = 0, i = 0;
+    placed.forEach(function (p) { if (isFire(p.id)) { if (p === b) idx = i; i++; } });
+    return { n: Math.max(0, Math.min(cap, army.total() - idx * cap)), cap: cap };
+  }
+
+  function drawStatus(c, b) {
+    var o = spriteOrigin(b.x, b.y);
+    var cx = o.x + (SPRITE_W * SCALE) / 2;
+    var y = o.y + artTop(b.id) * SCALE - 16;
+    var max = maxHp(b.id), hp = hpOf(b), pct = hp / max;
+    c.save();
+    bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
+    y -= 7;
+    var t = trainOf(b);
+    if (t && b.queue && b.queue.length) {
+      var total = t.time * 1000, left = Math.max(0, b.queue[0] - Date.now());
+      y -= 12;
+      bar(c, cx, y, 64, 11, 1 - left / total, '#4fa8ff', Math.ceil(left / 1000) + 's' + (b.queue.length > 1 ? ' \u00b7 x' + b.queue.length : ''));
+      y -= 4;
+    }
+    if (isFire(b.id)) {
+      var k = campTroops(b);
+      label(c, k.n + '/' + k.cap, cx, y - 12, k.n >= k.cap ? '#ff9a5a' : '#ffd95a', 20);
+    }
+    c.restore();
+  }
+
+  var floaters = [];     // [{b, t, text}] short-lived "+10 grains" popups
+  var FLOAT_MS = 1600;
+  var grainImg = new Image();
+  grainImg.src = GRAIN_ICON;
+
+  function drawFloaters(c) {
+    var now = Date.now();
+    floaters = floaters.filter(function (f) { return now - f.t < FLOAT_MS && placed.indexOf(f.b) >= 0; });
+    floaters.forEach(function (f) {
+      var age = (now - f.t) / FLOAT_MS;
+      var o = spriteOrigin(f.b.x, f.b.y);
+      var cx = o.x + (SPRITE_W * SCALE) / 2;
+      var y = o.y + artTop(f.b.id) * SCALE - 40 - age * 46;
+      c.save();
+      c.globalAlpha = Math.max(0, 1 - age * age);
+      label(c, f.text, cx + 10, y, '#b9f26b', 20);
+      if (grainImg.complete && grainImg.naturalWidth) {
+        var tw = c.measureText(f.text).width;
+        c.drawImage(grainImg, cx + 10 - tw / 2 - 24, y - 10, 20, 20);
+      }
+      c.restore();
+    });
+  }
+
+  function needsAnim() {
+    return floaters.length > 0 || placed.some(function (b) { return b.queue && b.queue.length; });
+  }
+
   function drawBuildings() {
     ctx.clearRect(0, 0, W, H);
     sortedDrawables().forEach(function (d) {
@@ -749,6 +865,11 @@
         drawTree(ctx, d.t);
       }
     });
+    placed.forEach(function (b) {
+      if (drag && drag.building && drag.building.uid === b.uid) return;
+      drawStatus(ctx, b);
+    });
+    drawFloaters(ctx);
     countEl.textContent = placed.length + ' placed';
     updatePop();
     if (!shopEl.hidden) updateShop();
@@ -892,7 +1013,7 @@
         drag.building.x = drag.tile.x;
         drag.building.y = drag.tile.y;
       } else {
-        placed.push({ uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y });
+        placed.push({ uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) });
         addInv(drag.id, -1);
       }
     }
@@ -1020,6 +1141,14 @@
     lastTick = now;
     var farms = farmCount();
     if (farms) grains += farms * FARM_RATE * dt;
+    placed.forEach(function (b) {
+      if (!(byId[b.id] && byId[b.id].farm)) return;
+      b._acc = (b._acc || 0) + FARM_RATE * dt;
+      if (b._acc >= FARM_POP_GRAINS) {
+        b._acc %= FARM_POP_GRAINS;
+        if (!document.hidden) floaters.push({ b: b, t: now, text: '+' + FARM_POP_GRAINS + ' grains' });
+      }
+    });
     if (autoSell) autoSellNow();
     if (farms || autoSell) updateShop();
   }, 1000);
@@ -1047,7 +1176,7 @@
     autoSell = false;
     inv = {};
     nextUid = 1;
-    placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
+    placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL }];
     plantStarterTrees();
     selected = null; panel.hidden = true;
     army.load([]);
@@ -1068,7 +1197,7 @@
       grains: grains,
       savedAt: Date.now(),
       inv: invOut,
-      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, queue: b.queue }; })
+      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, queue: b.queue, hp: Math.ceil(hpOf(b)) }; })
     };
   }
 
@@ -1086,10 +1215,11 @@
       placed = [];
       data.placed.forEach(function (b) {
         if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
+          hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
-        placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
+        placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL });
       }
       /* Restore trees, or seed them for saves made before trees existed. */
       var savedTrees = data.inv && data.inv._trees;
