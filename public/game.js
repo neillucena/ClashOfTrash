@@ -957,7 +957,7 @@
     builders = builders.filter(function (p) { return !!hutMap[p.hutUid]; });
     huts.forEach(function (h) {
       if (!builders.some(function (p) { return p.hutUid === h.uid; })) {
-        builders.push({ hutUid: h.uid, x: h.x + 1, y: h.y + 2.2, dir: 0, tx: h.x + 1, ty: h.y + 2.2, t: 0, jobUid: null, wait: 0, moving: false, working: false });
+        builders.push({ hutUid: h.uid, x: h.x + 1.35, y: h.y + 1.55, dir: 0, tx: h.x + 1.35, ty: h.y + 1.55, t: 0, jobUid: null, wait: 0, moving: false, working: false, visible: false });
       }
     });
     var activeJobs = {};
@@ -970,6 +970,12 @@
       if (builders.some(function (p) { return p.jobUid === uid; })) return;
       for (var i = 0; i < builders.length; i++) {
         if (!builders[i].jobUid) {
+          var hut = hutMap[builders[i].hutUid];
+          if (!builders[i].visible && hut) {
+            builders[i].x = hut.x + 1.35;
+            builders[i].y = hut.y + 1.55;
+          }
+          builders[i].visible = true;
           builders[i].jobUid = uid;
           var spot = builderSpotAround(activeJobs[uid]);
           builders[i].tx = spot.x;
@@ -989,12 +995,14 @@
     builders.forEach(function (p) {
       var hut = byUid[p.hutUid];
       if (!hut) return;
-      p.t += dt;
       var job = p.jobUid ? byUid[p.jobUid] : null;
       if (job && !isBuilding(job)) { p.jobUid = null; job = null; p.working = false; }
+      if (!job && !p.visible) return; // inside the Builder's Hut
+      p.visible = true;
+      p.t += dt;
 
-      var gx = job ? p.tx : (hut.x + 1);
-      var gy = job ? p.ty : (hut.y + 2.2);
+      var gx = job ? p.tx : (hut.x + 1.35);
+      var gy = job ? p.ty : (hut.y + 1.55);
       var dx = gx - p.x, dy = gy - p.y, d = Math.hypot(dx, dy);
       if (d > 0.14) {
         active = true;
@@ -1019,8 +1027,11 @@
           p.wait = 0.8 + Math.random() * 0.9;
         }
       } else {
+        // Reached the Builder's Hut entrance: vanish inside
         p.moving = false;
         p.working = false;
+        p.visible = false;
+        active = true; // trigger one final redraw so he disappears cleanly
       }
     });
     return active;
@@ -1500,6 +1511,7 @@
     placed.forEach(function (b) { list.push({ x: b.x + midOf(b), y: b.y + midOf(b), b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
     builders.forEach(function (p) {
+      if (!p.visible) return;
       list.push({ x: p.x, y: p.y, draw: function (c) { army.drawUnit(c, 'peasant', p.x, p.y, p.dir, p.moving, p.t, p.working ? 'attack' : null); } });
     });
     army.drawables().forEach(function (u) { list.push(u); });
@@ -2487,7 +2499,7 @@
   }
 
   function snapshot() {
-    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0 }); // XP, trophies & tutorial ride along in inv
+    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map64: 1 }); // XP, trophies, tutorial & map version ride along in inv
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
@@ -2521,11 +2533,28 @@
     newGame();
     try {
       if (!data || !Array.isArray(data.placed)) return;
+      // One-time migration: center old 32x32 villages (with Town Hall near 14,14) onto the middle of the 64x64 grid.
+      var shiftX = 0, shiftY = 0;
+      if (SIZE >= 64 && !(data.inv && data.inv._map64) && data.placed.length) {
+        var maxExtent = 0, oldTh = null;
+        data.placed.forEach(function (b) {
+          if (!b || !byId[b.id]) return;
+          var n = sizeOf(b.id);
+          maxExtent = Math.max(maxExtent, Number(b.x) + n, Number(b.y) + n);
+          if (b.id === TOWN_HALL_ID) oldTh = b;
+        });
+        if (maxExtent <= 32 && oldTh) {
+          shiftX = TOWN_HALL_POS.x - Math.floor(Number(oldTh.x));
+          shiftY = TOWN_HALL_POS.y - Math.floor(Number(oldTh.y));
+        }
+      }
       trees = []; // the save below lists exactly which trees are standing
       placed = [];
       data.placed.forEach(function (b) {
-        if (!(byId[b.id] && canPlace(b.id, b.x, b.y))) return;
-        var nb = { uid: nextUid++, id: b.id, x: b.x, y: b.y,
+        var bx = Math.floor(Number(b && b.x)) + shiftX;
+        var by = Math.floor(Number(b && b.y)) + shiftY;
+        if (!(byId[b.id] && canPlace(b.id, bx, by))) return;
+        var nb = { uid: nextUid++, id: b.id, x: bx, y: by,
           hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
         if (isGuildHall(b.id) && b.wrecked) nb.wrecked = true;
@@ -2551,8 +2580,8 @@
       var now = Date.now();
       if (Array.isArray(savedTrees)) {
         savedTrees.forEach(function (t) {
-          var x = Math.floor(Number(t && t.x));
-          var y = Math.floor(Number(t && t.y));
+          var x = Math.floor(Number(t && t.x)) + shiftX;
+          var y = Math.floor(Number(t && t.y)) + shiftY;
           if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x >= SIZE || y >= SIZE) return;
           if (trees.length >= TREE_MAX || tileBlockedForTree(x, y)) return;
           var tree = { x: x, y: y, v: t && t.v === 1 ? 1 : 0 };
