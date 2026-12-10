@@ -134,6 +134,7 @@
       e.preventDefault();
       return;
     }
+    if (document.body.classList.contains('placing') && window.Game && window.Game.pendHit && window.Game.pendHit(e)) return; // dragging the new building, not the map
     var editing = document.body.classList.contains('editing');
     var wantPan = editing ? (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) : (e.button === 0 || e.button === 1);
     if (!wantPan || !canPan()) return;

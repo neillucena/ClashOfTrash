@@ -227,6 +227,7 @@
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
     var qty = Math.max(1, Math.floor(Number(btn.dataset.qty)) || 1);
+    if (b && pend && !b.wall) { toast('Place or cancel your new ' + byId[pend.id].name + ' first'); return; }
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
     if (!b || b.price * qty > gold) { toast('Not enough gold'); return; }
@@ -236,6 +237,7 @@
     save();
     renderPalette();
     updateShop();
+    if (!b.wall && qty === 1) { startPlacement(b.id); return; } // everything except walls is placed right away
     toast('Bought ' + (qty > 1 ? qty + ' ' + b.name + 's' : b.name) + '. Tap Edit to place ' + (qty > 1 ? 'them' : 'it') + (b.wall ? ' (drag across empty ground to lay a row)' : '') + '.');
   });
 
@@ -389,6 +391,9 @@
   var cutTicker = null;  // redraws/checks while trees are being cut
   var nextUid = 1;
   var drag = null;
+  var pend = null;       // building being placed right after buying: {id, x, y, valid}
+  var pendDrag = null;   // the finger / mouse currently moving it
+  var pendDirty = false; // needs a redraw
 
   /* ---------- construction: a newly placed building is a building site until its timer ends ---------- */
 
@@ -486,7 +491,8 @@
     lastFrame = ts;
     if (battle) { battleStep(dt); if (shopEl.hidden) drawBuildings(); requestAnimationFrame(frame); return; }
     var moved = army.step(dt);
-    if (shopEl.hidden && (moved || (needsAnim() && ts - animTs > 80))) { animTs = ts; drawBuildings(); }
+    if (pend) positionPlaceBar();
+    if (shopEl.hidden && (moved || pendDirty || (needsAnim() && ts - animTs > 80))) { animTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -826,6 +832,7 @@
     placed.forEach(function (b) { list.push({ x: b.x + midOf(b), y: b.y + midOf(b), b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
     army.drawables().forEach(function (u) { list.push(u); });
+    if (pend) list.push({ x: pend.x + (sizeOf(pend.id) - 1) / 2, y: pend.y + (sizeOf(pend.id) - 1) / 2, draw: drawPending });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
     return list;
   }
@@ -1124,7 +1131,7 @@
     if (battle) { drawBattle(); return; }
     ctx.clearRect(0, 0, W, H);
     refreshWalls();
-    if (editing) {
+    if (editing || pend) {
       drawGridLines(ctx);
       placed.forEach(function (b) {
         if (isCannon(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y);
@@ -1221,6 +1228,137 @@
     }
     return null;
   }
+
+  /* ---------- placing a freshly bought building: move it, then tap the check to start construction ---------- */
+
+  var placeBarEl = document.getElementById('placeBar');
+  var placeOkBtn = document.getElementById('placeOk');
+  var placeNoBtn = document.getElementById('placeNo');
+  var placeInfoEl = document.getElementById('placeInfo');
+
+  function drawPending(c) {
+    var ok = pend.valid;
+    footprint(c, pend.id, pend.x, pend.y, ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)', ok ? 'rgba(200,255,200,0.95)' : 'rgba(255,170,160,0.95)');
+    if (isCannon(pend.id)) drawRange(c, pend.id, pend.x, pend.y);
+    drawSprite(c, pend.id, pend.x, pend.y, ok ? 0.95 : 0.6);
+  }
+
+  /* Nearest free spot to the middle of the screen. */
+  function findStartSpot(id) {
+    var n = sizeOf(id), c = toCanvas({ clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 });
+    var t = G.pickTile(c.x, c.y) || { x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y };
+    var cx = clamp(t.x - 1, 0, SIZE - n), cy = clamp(t.y - 1, 0, SIZE - n);
+    for (var r = 0; r < SIZE; r++)
+      for (var dx = -r; dx <= r; dx++)
+        for (var dy = -r; dy <= r; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          var x = cx + dx, y = cy + dy;
+          if (x >= 0 && y >= 0 && canPlace(id, x, y)) return { x: x, y: y };
+        }
+    return { x: cx, y: cy };
+  }
+
+  function startPlacement(id) {
+    closeShop(); closeMarket(); closeTreeConfirm();
+    if (editing) setEditing(false);
+    selectBuilding(null);
+    var spot = findStartSpot(id);
+    pend = { id: id, x: spot.x, y: spot.y, valid: canPlace(id, spot.x, spot.y) };
+    var secs = byId[id].build;
+    placeInfoEl.textContent = byId[id].name + (secs > 0 ? ' \u00b7 builds in ' + fmtLeft(secs * 1000) : '');
+    placeBarEl.hidden = false;
+    document.body.classList.add('placing');
+    octx.clearRect(0, 0, W, H);
+    save(); renderPalette(); updateShop();
+    drawBuildings();
+    positionPlaceBar();
+    toast('Drag ' + byId[id].name + ' to a free spot, then tap the green check');
+  }
+
+  function endPlacement() {
+    window.removeEventListener('pointermove', onPendMove);
+    window.removeEventListener('pointerup', onPendUp);
+    window.removeEventListener('pointercancel', onPendUp);
+    pend = null; pendDrag = null;
+    placeBarEl.hidden = true;
+    document.body.classList.remove('placing');
+    document.body.classList.remove('dragging');
+    octx.clearRect(0, 0, W, H);
+    drawBuildings();
+  }
+
+  /* The X: nothing is lost, the paid-for building waits in the Edit tray. */
+  function cancelPlacement(silent) {
+    if (!pend) return;
+    var name = byId[pend.id].name;
+    endPlacement();
+    if (!silent) toast(name + ' is waiting in your Edit tray');
+  }
+
+  /* The check: pay nothing more, put it on the ground and start the construction timer. */
+  function confirmPlacement() {
+    if (!pend) return;
+    if (!pend.valid) { toast('Cannot build here. Move it to a free green spot'); return; }
+    if (!(inv[pend.id] > 0)) { endPlacement(); return; }
+    var nb = { uid: nextUid++, id: pend.id, x: pend.x, y: pend.y, hp: maxHp(pend.id) };
+    startBuild(nb);
+    placed.push(nb);
+    addInv(nb.id, -1);
+    endPlacement();
+    army.refresh();
+    save(); renderPalette(); updateShop();
+    drawBuildings();
+    if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
+  }
+
+  function positionPlaceBar() {
+    var n = sizeOf(pend.id), r = overlay.getBoundingClientRect(), c = G.tileCenter(pend.x + n - 0.5, pend.y + n - 0.5); // front corner
+    placeBarEl.style.left = clamp(r.left + c.cx * (r.width / W), 90, window.innerWidth - 90) + 'px';
+    placeBarEl.style.top = clamp(r.top + c.cy * (r.height / H), 70, window.innerHeight - 120) + 'px';
+    placeOkBtn.classList.toggle('off', !pend.valid);
+  }
+
+  /* Is this canvas point on the pending building (its tiles or its art)? */
+  function pendHit(p) {
+    var n = sizeOf(pend.id), t = G.pickTile(p.x, p.y);
+    if (t && t.x >= pend.x && t.x < pend.x + n && t.y >= pend.y && t.y < pend.y + n) return true;
+    var o = spriteOrigin(pend.x, pend.y, pend.id), k = scaleOf(pend.id);
+    var u = Math.floor((p.x - o.x) / k), v = Math.floor((p.y - o.y) / k);
+    if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) return false;
+    var m = maskFor(pend.id);
+    return !!m && m.data[(v * m.width + u) * 4 + 3] > 20;
+  }
+
+  function movePending(e) {
+    var t = G.pickTile(toCanvas(e).x, toCanvas(e).y);
+    if (!t) return;
+    var n = sizeOf(pend.id);
+    pend.x = clamp(t.x - pendDrag.offX, 0, SIZE - n);
+    pend.y = clamp(t.y - pendDrag.offY, 0, SIZE - n);
+    pend.valid = canPlace(pend.id, pend.x, pend.y);
+    pendDirty = true;
+  }
+
+  function onPendMove(e) { if (pendDrag && e.pointerId === pendDrag.pointerId) movePending(e); }
+  function onPendUp(e) {
+    if (!pendDrag || e.pointerId !== pendDrag.pointerId) return;
+    window.removeEventListener('pointermove', onPendMove);
+    window.removeEventListener('pointerup', onPendUp);
+    window.removeEventListener('pointercancel', onPendUp);
+    document.body.classList.remove('dragging');
+    pendDrag = null;
+    pendJustDragged = true;
+    setTimeout(function () { pendJustDragged = false; }, 0); // the click that follows a drag must not recentre it
+  }
+  var pendJustDragged = false;
+
+  placeOkBtn.addEventListener('click', confirmPlacement);
+  placeNoBtn.addEventListener('click', function () { cancelPlacement(false); });
+  window.addEventListener('keydown', function (e) {
+    if (!pend) return;
+    if (e.key === 'Escape') cancelPlacement(false);
+    else if (e.key === 'Enter') confirmPlacement();
+  });
 
   /* ---------- drag & drop ---------- */
 
@@ -1366,6 +1504,19 @@
 
   /* From the field: pick up a placed building (keeps the grab offset). */
   overlay.addEventListener('pointerdown', function (e) {
+    if (pend) { // placing a new building: grab it (zoom.js lets the map pan when you press elsewhere)
+      if (e.button !== 0 || pendDrag) return;
+      var pp = toCanvas(e);
+      if (!pendHit(pp)) return;
+      e.preventDefault();
+      var pt = G.pickTile(pp.x, pp.y), pn = sizeOf(pend.id);
+      pendDrag = { pointerId: e.pointerId, offX: pt ? clamp(pt.x - pend.x, 0, pn - 1) : 1, offY: pt ? clamp(pt.y - pend.y, 0, pn - 1) : 1 };
+      document.body.classList.add('dragging');
+      window.addEventListener('pointermove', onPendMove);
+      window.addEventListener('pointerup', onPendUp);
+      window.addEventListener('pointercancel', onPendUp);
+      return;
+    }
     if (e.button !== 0 || drag || !editing) return;
     var p = toCanvas(e);
     var b = buildingAt(p);
@@ -1416,6 +1567,18 @@
   overlay.addEventListener('click', function (e) {
     if (battle) { battleClick(e); return; }
     if (drag) return;
+    if (pend) { // tap on the ground: jump the new building there
+      if (pendJustDragged || pendDrag) return;
+      var tp = toCanvas(e), tt = G.pickTile(tp.x, tp.y);
+      if (tt) {
+        var tn = sizeOf(pend.id);
+        pend.x = clamp(tt.x - Math.floor((tn - 1) / 2), 0, SIZE - tn);
+        pend.y = clamp(tt.y - Math.floor((tn - 1) / 2), 0, SIZE - tn);
+        pend.valid = canPlace(pend.id, pend.x, pend.y);
+        pendDirty = true;
+      }
+      return;
+    }
     var p = toCanvas(e);
     var hb = buildingAt(p);
     if (!editing && hb && isBuilding(hb)) {
@@ -1442,7 +1605,7 @@
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
     if (battle) { battleHover(e); return; }
-    if (drag) return;
+    if (drag || pend) return;
     var p = toCanvas(e);
     var hb = buildingAt(p);
     var tree = hb ? null : treeAtPoint(p);
@@ -1515,6 +1678,7 @@
   /* ---------- persistence ---------- */
 
   function newGame() {
+    if (pend) endPlacement();
     gold = STARTING_GOLD;
     grains = STARTING_GRAINS;
     xp = 0;
@@ -1650,6 +1814,7 @@
     onSave: null,
     snapshot: snapshot,
     load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
+    pendHit: function (e) { return !!pend && pendHit(toCanvas(e)); },
     onReady: function () {},
     setName: function (n) { hudNameEl.textContent = n || 'Player'; },
     /* Each account gets its own local save slot so accounts never share a world. */
@@ -1833,6 +1998,7 @@
   function startBattle(opp) {
     closeFound();
     closeShop(); closeMarket(); closeTreeConfirm();
+    cancelPlacement(true);
     setEditing(false);
     selectBuilding(null);
     battle = {

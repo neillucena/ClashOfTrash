@@ -260,6 +260,19 @@
     </div>
   </div>
 
+  <!-- shown next to a freshly bought building: move it, then confirm or cancel -->
+  <div id="placeBar" class="place-bar" hidden>
+    <div class="place-info" id="placeInfo"></div>
+    <div class="place-btns">
+      <button type="button" class="place-btn no" id="placeNo" aria-label="Cancel" title="Cancel">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 8l16 16M24 8L8 24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="place-btn ok" id="placeOk" aria-label="Build here" title="Build here">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 17l7 7 12-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
   <div id="toast" role="status"></div>
   <img id="ghost" alt="" draggable="false">
 

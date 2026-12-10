@@ -66,7 +66,13 @@ Farms produced while the game was closed.
 
 ## Construction
 
-When you place a **new** building from the sidebar it becomes a building site and only starts working
+**Buy, place, confirm.** Buying a building in the Shop closes the Shop and puts the new building on the map
+(on the free spot nearest the middle of the screen) with the grid showing: green means you can build there,
+red means the spot is taken. Drag it (or tap the ground) to move it, then tap the green **check** to start
+construction, or the red **X** to cancel. The X costs nothing: the paid-for building waits in the Edit tray.
+Enter and Escape work as check and X. Walls and multi-buys still go to the Edit tray.
+
+When you place a **new** building (this way or from the Edit tray) it becomes a building site and only starts working
 when its timer ends (moving a building you already own does not restart anything). An orange bar above the
 site shows the time left, and tapping it shows the countdown. While a site is open:
 
