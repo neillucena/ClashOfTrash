@@ -35,7 +35,8 @@
   var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
-  var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
+  var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm
+  var HIT_BAR_MS = 1800;                // HP bars stay hidden until the building is hit, then linger this long
 
   var canvas = document.getElementById('buildings');
   canvas.width = W;
@@ -209,7 +210,7 @@
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
@@ -420,6 +421,7 @@
   function startBuild(b) {                                                            // seconds come from the catalog (server.js)
     var secs = byId[b.id] && byId[b.id].build;
     if (secs > 0) { b.buildStart = Date.now(); b.buildEnd = b.buildStart + secs * 1000; }
+    if (isFarm(b.id)) b.grainAt = b.buildEnd || Date.now(); // grains start stacking once the Farm is ready
   }
   function fmtLeft(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
@@ -514,7 +516,12 @@
   setInterval(function () {
     var now = Date.now(), done = 0, finished = [];
     placed.forEach(function (b) {
-      if (b.buildEnd && b.buildEnd <= now) { delete b.buildStart; delete b.buildEnd; finished.push(b); } // construction is over
+      if (b.buildEnd && b.buildEnd <= now) { // construction is over
+        var endedAt = b.buildEnd;
+        delete b.buildStart; delete b.buildEnd;
+        if (isFarm(b.id)) b.grainAt = Math.max(Number(b.grainAt) || 0, endedAt); // stack from the moment it was ready
+        finished.push(b);
+      }
       while (b.queue && b.queue.length && b.queue[0] <= now) { b.queue.shift(); army.spawn(b); done++; }
     });
     if (finished.length) {
@@ -579,6 +586,15 @@
   var cannonSheet = null;
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
+  function isFarm(id) { return !!(byId[id] && byId[id].farm); }
+  /* Grains a Farm has stacked up since it was last collected. Nothing is added to the player's grains
+     until they tap the pill floating over the farm (see claimFarm). */
+  function farmPending(b) {
+    if (!b || !isFarm(b.id) || isBuilding(b)) return 0;
+    var since = Number(b.grainAt);
+    if (!(since > 0)) return 0;
+    return Math.max(0, (Date.now() - since) / 1000) * FARM_RATE;
+  }
   /* Buildings that do something for the village. Everything else in the catalog is art only:
      the Shop shows it as "Coming soon" and it cannot be bought. */
   function isFunctional(b) {
@@ -1096,10 +1112,11 @@
 
   function drawStatus(c, b) {
     if (!battle && isBuilding(b)) { drawBuildBar(c, b); return; }
-    if (isWall(b.id)) { // walls stay clean: a small bar appears only on a damaged wall during an attack
-      var wmax = maxHp(b.id), whp = hpOf(b);
-      if (!battle || whp >= wmax) return;
-      var wp = G.tileCenter(b.x, b.y), wpct = whp / wmax;
+    var now = Date.now();
+    var hit = b.hitT > 0 && now - b.hitT < HIT_BAR_MS; // HP only shows while the building is taking damage
+    if (isWall(b.id)) { // walls stay clean: a small bar appears only while a wall is being attacked
+      if (!hit) return;
+      var wmax = maxHp(b.id), whp = hpOf(b), wp = G.tileCenter(b.x, b.y), wpct = whp / wmax;
       c.save();
       bar(c, wp.cx, wp.cy - window.Wall.HEIGHT - 14, 34, 7, wpct, wpct > 0.5 ? '#5fd35a' : wpct > 0.25 ? '#f0c13a' : '#e5483c', '');
       c.restore();
@@ -1110,8 +1127,10 @@
     var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
     var max = maxHp(b.id), hp = hpOf(b), pct = hp / max;
     c.save();
-    bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
-    y -= 7;
+    if (hit) {
+      bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
+      y -= 7;
+    }
     var t = trainOf(b);
     if (t && b.queue && b.queue.length) {
       var total = t.time * 1000, left = Math.max(0, b.queue[0] - Date.now());
@@ -1123,7 +1142,81 @@
       var k = campTroops(b);
       label(c, k.n + '/' + k.cap, cx, y - 12, k.n >= k.cap ? '#ff9a5a' : '#ffd95a', 20);
     }
+    if (isFarm(b.id) && !battle && isBuilt(b)) drawFarmBadge(c, b);
     c.restore();
+  }
+
+  /* ---------- Farm grain pill: shows what is stacked up, tap it to collect ---------- */
+
+  /* Rounded pill geometry above a Farm (same numbers are used for drawing and for the tap test). */
+  function farmBadgeRect(b) {
+    var n = farmPending(b);
+    if (n < 1) return null;
+    var o = spriteOrigin(b.x, b.y, b.id);
+    var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
+    var top = o.y + artTop(b.id) * scaleOf(b.id);
+    var text = Math.floor(n).toLocaleString();
+    ctx.save();
+    ctx.font = '17px ' + FONT;
+    var tw = ctx.measureText(text).width;
+    ctx.restore();
+    var w = Math.max(80, tw + 56);
+    return { x: Math.round(cx - w / 2), y: Math.round(top - FARM_BADGE_H - 22), w: Math.round(w), h: FARM_BADGE_H, text: text };
+  }
+
+  function drawFarmBadge(c, b) {
+    var g = farmBadgeRect(b);
+    if (!g) return;
+    c.save();
+    c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    roundRect(c, g.x - 1, g.y + 3, g.w + 2, g.h, 15); c.fill();
+    var grad = c.createLinearGradient(0, g.y, 0, g.y + g.h);
+    grad.addColorStop(0, '#3c7a26');
+    grad.addColorStop(0.55, '#24581a');
+    grad.addColorStop(1, '#173c0f');
+    c.fillStyle = grad;
+    roundRect(c, g.x, g.y, g.w, g.h, 15); c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = '#0e2608';
+    c.stroke();
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    roundRect(c, g.x + 2.5, g.y + 2.5, g.w - 5, g.h - 5, 12); c.stroke();
+    c.font = '17px ' + FONT;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.lineWidth = 4;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#0e2608';
+    c.strokeText(g.text, g.x + 14, g.y + g.h / 2 + 1);
+    c.fillStyle = '#fff';
+    c.fillText(g.text, g.x + 14, g.y + g.h / 2 + 1);
+    if (grainImg.complete && grainImg.naturalWidth) c.drawImage(grainImg, g.x + g.w - 29, g.y + (g.h - 22) / 2, 22, 22);
+    c.restore();
+  }
+
+  function farmBadgeAt(p) {
+    var hit = null;
+    placed.forEach(function (b) {
+      if (!isFarm(b.id) || !isBuilt(b)) return;
+      var g = farmBadgeRect(b);
+      if (g && p.x >= g.x - 4 && p.x <= g.x + g.w + 4 && p.y >= g.y - 4 && p.y <= g.y + g.h + 4) hit = b;
+    });
+    return hit;
+  }
+
+  /* Move everything the Farm stacked into the player's grains (keeping the fraction for the next tick). */
+  function claimFarm(b) {
+    var have = farmPending(b);
+    var got = Math.floor(have);
+    if (got < 1) return;
+    b.grainAt = Date.now() - ((have - got) / FARM_RATE) * 1000;
+    grains += got;
+    floaters.push({ b: b, t: Date.now(), text: '+' + got.toLocaleString() + ' grains' });
+    if (autoSell) autoSellNow();
+    updateShop();
+    save();
+    drawBuildings();
   }
 
   var floaters = [];     // [{b, t, text}] short-lived "+10 grains" popups
@@ -1151,7 +1244,9 @@
   }
 
   function needsAnim() {
-    return floaters.length > 0 || placed.some(function (b) { return (b.queue && b.queue.length) || isBuilding(b); });
+    return floaters.length > 0 || placed.some(function (b) {
+      return (b.queue && b.queue.length) || isBuilding(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
+    });
   }
 
   /* Tile gridlines over the grassland, shown in Edit Base. */
@@ -1639,7 +1734,12 @@
       return;
     }
     var p = toCanvas(e);
+    if (!editing) {
+      var bf = farmBadgeAt(p);
+      if (bf) { claimFarm(bf); return; } // tapped the floating grain pill
+    }
     var hb = buildingAt(p);
+    if (!editing && hb && isFarm(hb.id) && farmPending(hb) >= 1) { claimFarm(hb); return; }
     if (!editing && hb && isBuilding(hb)) {
       if (selected) selectBuilding(null);
       toast(byId[hb.id].name + ' is under construction: ' + fmtLeft(buildLeft(hb)) + ' left');
@@ -1666,13 +1766,18 @@
     if (battle) { battleHover(e); return; }
     if (drag || pend) return;
     var p = toCanvas(e);
+    var badgeFarm = !editing ? farmBadgeAt(p) : null;
     var hb = buildingAt(p);
-    var tree = hb ? null : treeAtPoint(p);
+    var tree = hb || badgeFarm ? null : treeAtPoint(p);
 
     if (!editing) {
-      if (hb) {
+      if (badgeFarm) {
+        overlay.style.cursor = 'pointer';
+        highlightBuilding(badgeFarm);
+      } else if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
-        overlay.style.cursor = isHall || trainOf(hb) ? 'pointer' : 'default';
+        var claimable = isFarm(hb.id) && farmPending(hb) >= 1;
+        overlay.style.cursor = isHall || trainOf(hb) || claimable ? 'pointer' : 'default';
         highlightBuilding(hb);
       } else if (tree) {
         overlay.style.cursor = 'pointer';
@@ -1699,25 +1804,10 @@
   overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
-  /* Gold no longer grows by itself. Grains come only from Farms: every placed Farm adds FARM_RATE grains per second.
-     Uses the real clock (not the tick count) so throttled background tabs still produce the right amount. */
-  var lastTick = Date.now();
+  /* Gold no longer grows by itself. Each placed Farm stacks FARM_RATE grains per second in its own store
+     (farmPending) and nothing reaches the player until they tap the pill over the farm (claimFarm). */
   setInterval(function () {
-    var now = Date.now();
-    var dt = Math.max(0, (now - lastTick) / 1000);
-    lastTick = now;
-    var farms = farmCount();
-    if (farms) grains += farms * FARM_RATE * dt;
-    placed.forEach(function (b) {
-      if (!(byId[b.id] && byId[b.id].farm)) return;
-      b._acc = (b._acc || 0) + FARM_RATE * dt;
-      if (b._acc >= FARM_POP_GRAINS) {
-        b._acc %= FARM_POP_GRAINS;
-        if (!document.hidden) floaters.push({ b: b, t: now, text: '+' + FARM_POP_GRAINS + ' grains' });
-      }
-    });
     if (autoSell) autoSellNow();
-    if (farms || autoSell) updateShop();
   }, 1000);
   setInterval(save, 5000);
   /* Trees grow 3 per day (one every 8 hours), capped at TREE_MAX.
@@ -1768,6 +1858,7 @@
       placed: placed.map(function (b) {
         var o = { id: b.id, x: b.x, y: b.y, queue: b.queue, hp: Math.ceil(hpOf(b)) };
         if (isBuilding(b)) { o.buildStart = b.buildStart; o.buildEnd = b.buildEnd; } // construction timer survives reloads and the cloud
+        if (isFarm(b.id) && b.grainAt > 0) o.grainAt = b.grainAt; // when the Farm last handed its grains over
         return o;
       })
     };
@@ -1794,6 +1885,11 @@
         if (be > 0 && byId[b.id].build > 0) {
           if (be > Date.now()) { nb.buildEnd = be; nb.buildStart = bs > 0 && bs < be ? bs : be - byId[b.id].build * 1000; } // still being built
           else nb._builtAt = be; // finished while the game was closed
+        }
+        if (isFarm(b.id)) { // stacked grains continue from the saved moment (or from when the Farm was finished)
+          var ga = Number(b.grainAt);
+          nb.grainAt = Math.max(ga > 0 ? ga : 0, nb.buildEnd || 0, nb._builtAt || 0) ||
+            (typeof data.savedAt === 'number' && data.savedAt > 0 ? data.savedAt : Date.now());
         }
         placed.push(nb);
       });
@@ -1828,15 +1924,6 @@
       catchUpTreeSpawns();
       if (typeof data.gold === 'number' && data.gold >= 0) gold = data.gold;
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
-      /* Catch up on the time that passed since this save (refresh, closed tab, offline). */
-      if (typeof data.savedAt === 'number' && data.savedAt > 0) {
-        placed.forEach(function (b) { // a Farm only produces from the moment it was finished
-          if (!(byId[b.id] && byId[b.id].farm) || isBuilding(b)) return;
-          var from = Math.max(data.savedAt, b._builtAt || 0);
-          grains += FARM_RATE * Math.max(0, (Date.now() - from) / 1000);
-        });
-      }
-      lastTick = Date.now();
       autoSell = !!(data.inv && data.inv._autoSell);
       if (data.inv && typeof data.inv._xp === 'number' && data.inv._xp > 0) xp = data.inv._xp;
       if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)

@@ -2,8 +2,8 @@
 
    Cloud-save traffic is kept small:
    - the game saves locally every 5 s, but the cloud only gets a write when something that matters changed
-     (gold, buildings, army, trees...). Grains alone don't count: the game recomputes Farm output from
-     updated_at when it loads, so the number in the cloud is still right.
+     (gold, grains, buildings, army, trees...). Grains only move when the player collects a Farm, sells or
+     loots (a Farm's uncollected pile is rebuilt from its saved grainAt), so this does not churn.
    - at most one write every MIN_PUSH_MS.
    - when the tab is hidden or closed, the latest save is sent at once with fetch({ keepalive }) so it
      still arrives while the page is going away. */
@@ -73,9 +73,9 @@
     };
   }
 
-  /* Everything except the clock and the slowly growing grains. */
+  /* Everything except the clock. */
   function fingerprint(data) {
-    return JSON.stringify([Math.floor(data.gold), data.inv, data.placed]);
+    return JSON.stringify([Math.floor(data.gold), Math.floor(data.grains || 0), data.inv, data.placed]);
   }
 
   function upload(data) {
