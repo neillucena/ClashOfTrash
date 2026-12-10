@@ -50,10 +50,34 @@ window.createArmy = function (api) {
       var goal = near(g, taken, at.x, at.y);
       taken[key(goal.x, goal.y)] = true;
       if (instant) { u.x = goal.x; u.y = goal.y; u.path = []; }
-      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y)
-        u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, goal);
+      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y || (u.roamed && !(b && b.flag)))
+        u.roamed = u.stroll = false, u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, goal);
       u.goal = goal;
     });
+  }
+
+  /* Idle troops with a flag stroll to random free tiles in the 3x3 area around it. */
+  function roam(u, dt) {
+    var b = home(u.type);
+    if (!b || !b.flag) return;
+    u.wait = (u.wait === undefined ? Math.random() * 3 : u.wait) - dt;
+    if (u.wait > 0) return;
+    u.wait = 1 + Math.random() * 3; // pause before the next stroll
+    var g = api.blocked(), taken = {}, spots = [];
+    units.forEach(function (o) {
+      if (o === u) return;
+      var end = o.path[o.path.length - 1] || o;
+      taken[key(Math.round(end.x), Math.round(end.y))] = true;
+    });
+    for (var dx = -1; dx <= 1; dx++)
+      for (var dy = -1; dy <= 1; dy++) {
+        var x = b.flag.x + dx, y = b.flag.y + dy;
+        if (free(g, x, y) && !taken[key(x, y)]) spots.push({ x: x, y: y });
+      }
+    if (!spots.length) return;
+    var to = spots[Math.floor(Math.random() * spots.length)];
+    u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, to);
+    u.roamed = u.stroll = true;
   }
 
   function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }
@@ -87,10 +111,10 @@ window.createArmy = function (api) {
     step: function (dt) {
       var moved = false;
       units.forEach(function (u) {
-        if (!u.path.length) return;
+        if (!u.path.length) { u.stroll = false; roam(u, dt); return; }
         moved = true;
         u.t += dt;
-        var left = defs[u.type].speed * dt;
+        var left = defs[u.type].speed * (u.stroll ? 0.5 : 1) * dt; // strolling is slower
         while (left > 0 && u.path.length) {
           var n = u.path[0], dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy);
           if (d > 0) u.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;

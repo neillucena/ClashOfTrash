@@ -427,7 +427,7 @@
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
-    if (army.step(dt)) drawBuildings();
+    if (army.step(dt) && shopEl.hidden) drawBuildings();
     requestAnimationFrame(frame);
   });
 
