@@ -86,6 +86,12 @@
   var hudXpText = document.getElementById('hudXpText');
   var hudXpBar = document.getElementById('hudXpBar');
   var hudLevelEl = document.getElementById('hudLevel');
+  var hudRankBtn = document.getElementById('hudRank');
+  var hudRankIco = document.getElementById('hudRankIco');
+  var hudRankName = document.getElementById('hudRankName');
+  var hudTrophiesEl = document.getElementById('hudTrophies');
+  var ranksModalEl = document.getElementById('ranksModal');
+  var ranksListEl = document.getElementById('ranksList');
   var editing = false;
   var toastTimer = null;
 
@@ -97,6 +103,46 @@
   }
 
   var GRAIN_ICON = (window.assetUrl || function (p) { return p; })('/images/grains.png'); // rice icon (public/images/grains.png)
+  var RANK_SHEET = (window.assetUrl || function (p) { return p; })('/images/ranks.png'); // compressed 10-rank shield sprite sheet
+  (function injectRankSheetCss() {
+    var st = document.createElement('style');
+    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}';
+    document.head.appendChild(st);
+  })();
+
+  /* Ranks 1-10: each tier is 1,000 trophies apart (Thatch starts at 0-1,999, Root at 2,000, ..., Crown at 10,000+). */
+  var RANKS = [
+    { level: 1, name: 'Thatch', min: 0, tierLabel: '1,000' },
+    { level: 2, name: 'Root',   min: 2000, tierLabel: '2,000' },
+    { level: 3, name: 'Scrap',  min: 3000, tierLabel: '3,000' },
+    { level: 4, name: 'Stone',  min: 4000, tierLabel: '4,000' },
+    { level: 5, name: 'Iron',   min: 5000, tierLabel: '5,000' },
+    { level: 6, name: 'Fort',   min: 6000, tierLabel: '6,000' },
+    { level: 7, name: 'Grain',  min: 7000, tierLabel: '7,000' },
+    { level: 8, name: 'Gear',   min: 8000, tierLabel: '8,000' },
+    { level: 9, name: 'Royal',  min: 9000, tierLabel: '9,000' },
+    { level: 10, name: 'Crown', min: 10000, tierLabel: '10,000+' }
+  ];
+
+  function rankFor(t) {
+    var val = Math.max(0, Math.floor(Number(t) || 0));
+    for (var i = RANKS.length - 1; i >= 0; i--) {
+      if (val >= RANKS[i].min) return { index: i, level: RANKS[i].level, name: RANKS[i].name, min: RANKS[i].min, tierLabel: RANKS[i].tierLabel };
+    }
+    return { index: 0, level: 1, name: RANKS[0].name, min: 0, tierLabel: RANKS[0].tierLabel };
+  }
+
+  function rankIconHTML(rankIdx) {
+    return '<span class="rank-ico" style="--rank-idx:' + rankIdx + '" aria-hidden="true"></span>';
+  }
+
+  /* Trophies gained from a battle: 0 stars = 0 trophies; attacking same rank gives 10 per star (1★=+10, 2★=+20, 3★=+30). */
+  function trophyGain(stars, oppRankIdx, myRankIdx) {
+    if (stars <= 0) return 0;
+    if (oppRankIdx === myRankIdx) return stars * 10;
+    if (oppRankIdx > myRankIdx) return stars * 15;
+    return stars * 5;
+  }
 
   function grainHTML() {
     return '<img class="coin" alt="" draggable="false" src="' + GRAIN_ICON + '">';
@@ -205,6 +251,34 @@
     if (hudLevelEl) hudLevelEl.textContent = i.level;
     hudXpBar.setAttribute('aria-valuenow', i.into);
     hudXpBar.setAttribute('aria-valuemax', i.need);
+    var r = rankFor(trophies);
+    if (hudRankIco) hudRankIco.style.setProperty('--rank-idx', r.index);
+    if (hudRankName) hudRankName.textContent = r.name;
+    if (hudTrophiesEl) hudTrophiesEl.textContent = trophies.toLocaleString();
+  }
+
+  function renderRanksModal() {
+    if (!ranksListEl) return;
+    var cur = rankFor(trophies);
+    ranksListEl.innerHTML = RANKS.map(function (r, idx) {
+      return '<div class="rank-row' + (idx === cur.index ? ' current' : '') + '">' +
+        '<span class="rank-row-num">' + r.level + '</span>' +
+        rankIconHTML(idx) +
+        '<span class="rank-row-name">' + r.name + (idx === cur.index ? ' (You)' : '') + '</span>' +
+        '<span class="rank-row-req">' + r.tierLabel + ' &#127942;</span>' +
+      '</div>';
+    }).join('');
+  }
+  if (hudRankBtn) {
+    hudRankBtn.addEventListener('click', function () {
+      if (!ranksModalEl) return;
+      renderRanksModal();
+      ranksModalEl.hidden = false;
+    });
+  }
+  if (ranksModalEl) {
+    document.getElementById('ranksClose').addEventListener('click', function () { ranksModalEl.hidden = true; });
+    ranksModalEl.addEventListener('pointerdown', function (e) { if (e.target === ranksModalEl) ranksModalEl.hidden = true; });
   }
 
   function addXp(n) {
@@ -419,6 +493,7 @@
   var gold = STARTING_GOLD;
   var grains = STARTING_GRAINS;
   var xp = 0;            // experience points (level is derived from this)
+  var trophies = 0;      // ranking trophies (earned from battle stars)
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
   var masks = {};        // id -> ImageData (for click hit-testing)
@@ -2013,6 +2088,7 @@
     gold = STARTING_GOLD;
     grains = STARTING_GRAINS;
     xp = 0;
+    trophies = 0;
     autoSell = false;
     inv = {};
     nextUid = 1;
@@ -2025,7 +2101,7 @@
   }
 
   function snapshot() {
-    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp) }); // XP rides along in inv so no database change is needed
+    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)) }); // XP & trophies ride along in inv so no database change is needed
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
@@ -2113,6 +2189,8 @@
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
       autoSell = !!(data.inv && data.inv._autoSell);
       if (data.inv && typeof data.inv._xp === 'number' && data.inv._xp > 0) xp = data.inv._xp;
+      var savedTrophies = typeof data.trophies === 'number' ? data.trophies : (data.inv && typeof data.inv._trophies === 'number' ? data.inv._trophies : 0);
+      if (savedTrophies > 0) trophies = Math.floor(savedTrophies);
       if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
@@ -2151,6 +2229,7 @@
     guildHallReady: function () { return placed.some(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); }); },
     ready: false,
     onSave: null,
+    getTrophies: function () { return Math.max(0, Math.floor(trophies)); },
     snapshot: snapshot,
     load: function (data) { applyData(data); refreshAll(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ } },
     pendHit: function (e) { return !!pend && pendHit(toCanvas(e)); },
@@ -2307,7 +2386,7 @@
         if (!list.some(function (o) { return o.id === wall.id && o.x === p[0] && o.y === p[1]; })) list.push({ id: wall.id, x: p[0], y: p[1] });
       });
     }
-    return { name: 'Rubbish Raiders (practice base)', bot: true, placed: list };
+    return { name: 'Rubbish Raiders (practice base)', bot: true, trophies: trophies, placed: list };
   }
 
   /* The defender's gold and grains as sent by find_opponent (null when unknown, e.g. practice bases). */
@@ -2344,10 +2423,15 @@
       setTimeout(function () {
         if (foundEl.hidden) return; // cancelled meanwhile
         var base = row ? cleanBase(row.placed) : [];
-        foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base, stash: stashOf(row) } : makeBot();
+        var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : trophies;
+        foundOpp = base.length ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
+        var oppRank = rankFor(foundOpp.trophies), myRank = rankFor(trophies);
         var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
-        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
+        var perStar = trophyGain(1, oppRank.index, myRank.index);
+        showFound(foundOpp.name + ' (' + oppRank.name + ' \u00b7 ' + foundOpp.trophies.toLocaleString() + ' trophies) \u00b7 ' +
+          foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
           (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
+          ' Win up to +' + (perStar * 3) + ' trophies (+' + perStar + ' per star).' +
           (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
       }, wait);
     });
@@ -2391,8 +2475,10 @@
     cancelPlacement(true);
     setEditing(false);
     selectBuilding(null);
+    var oppTrophies = typeof opp.trophies === 'number' ? opp.trophies : trophies;
+    var oppRank = rankFor(oppTrophies);
     battle = {
-      name: opp.name, bot: opp.bot, stash: opp.stash || null, endsAt: Date.now() + BATTLE_MS, over: false,
+      name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, endsAt: Date.now() + BATTLE_MS, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
@@ -2407,7 +2493,9 @@
     document.body.classList.add('battle');
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
-    el('battleVs').textContent = 'vs ' + opp.name;
+    var vsEl = el('battleVs');
+    vsEl.textContent = 'vs ' + opp.name + ' ';
+    vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
     el('battleTimer').textContent = '3:00';
     el('battleTimer').classList.remove('low');
     updateScore(); // clear the previous battle's score
@@ -2800,18 +2888,29 @@
     } else { // practice base: no stash, so gold comes from the price of what was destroyed
       loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
     }
+    var stars = starCount();
+    var oldRank = rankFor(trophies);
+    var gainTrophies = trophyGain(stars, b.oppRank, oldRank.index);
     var gainXp = dead.length * BATTLE_XP;
     gold += loot;
     grains += lootGrains;
+    trophies += gainTrophies;
+    var newRank = rankFor(trophies);
     addXp(gainXp);
+    updateHud();
     save(); updateShop();
     drawBattle();
     el('battleResultTitle').textContent = reason;
     updateScore();
-    showStars('battleResultStars', starCount());
+    showStars('battleResultStars', stars);
+    var trophyLine = stars > 0
+      ? 'Trophies: <b>+' + gainTrophies + '</b> <span class="rank-inline">' + rankIconHTML(newRank.index) + ' ' + newRank.name + ' (' + trophies.toLocaleString() + ')</span>' +
+        (newRank.index > oldRank.index ? '<br><b>Rank Up!</b> You reached <b>' + newRank.name + '</b>!' : '')
+      : 'Trophies: <b>+0</b> (no star, no trophy).';
     el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + mainAll + '</b> buildings (' + destroyedPct() + '%).<br>' +
       (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b> (not counted in the score).<br>' : '') +
-      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.' +
+      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.<br>' +
+      trophyLine +
       (b.stash ? '<br>(Up to ' + Math.round(BATTLE_LOOT_SHARE * 100) + '% of ' + b.name + '\'s gold and grains, scaled by how much you destroyed.)' : '') + '<br>' +
       'Units used: <b>' + b.used + '</b> (they were removed from your army).';
     resultEl.hidden = false;

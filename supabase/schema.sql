@@ -22,6 +22,10 @@ create table if not exists public.saves (
 -- Second currency (produced by Farms).
 alter table public.saves add column if not exists grains integer not null default 0 check (grains >= 0);
 
+-- Ranking trophies (earned from battle stars).
+alter table public.saves add column if not exists trophies integer not null default 0 check (trophies >= 0);
+create index if not exists saves_trophies on public.saves (trophies);
+
 -- Counts how often an admin has deleted this player's game data (admin_reset_player below). A game that was
 -- already open still carries the old number, so its saves are refused and cannot bring the old village back.
 alter table public.saves add column if not exists epoch integer not null default 0;
@@ -226,16 +230,43 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 -- ===================== Battles =====================
--- Lets a player see ONE random other player's base layout plus how much gold and grains they hold
+-- Maps trophies to rank 1-10 (Thatch <2000, Root 2000, Scrap 3000, ..., Crown 10000+).
+create or replace function public.rank_of(t integer)
+returns integer language sql immutable set search_path = '' as $$
+  select least(10, greatest(1, floor(greatest(0, coalesce(t, 0)) / 1000.0)::integer))
+$$;
+
+-- Lets a player see ONE random other player's base layout plus how much gold, grains and trophies they hold
 -- (the attacker can loot up to half of it; see BATTLE_LOOT_SHARE in public/game.js). Nothing else is exposed.
--- Looks at bases active in the last 30 days first (uses the updated_at index), then anyone.
--- The return type changed (gold, grains added), so the old function is dropped first; re-running is safe.
+-- Prefers opponents in the same rank first (active in the last 30 days, then any), then falls back to any rank.
 drop function if exists public.find_opponent();
-create or replace function public.find_opponent()
-returns table (user_id uuid, username text, placed jsonb, gold integer, grains integer)
+drop function if exists public.find_opponent(integer);
+create or replace function public.find_opponent(my_trophies integer default 0)
+returns table (user_id uuid, username text, placed jsonb, gold integer, grains integer, trophies integer)
 language sql stable security definer set search_path = '' as $$
   (
-    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains, s.trophies
+    from public.saves s
+    where s.updated_at > now() - interval '30 days'
+      and s.user_id <> auth.uid()
+      and jsonb_array_length(s.placed) > 1
+      and public.rank_of(s.trophies) = public.rank_of(my_trophies)
+    order by random()
+    limit 1
+  )
+  union all
+  (
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains, s.trophies
+    from public.saves s
+    where s.user_id <> auth.uid()
+      and jsonb_array_length(s.placed) > 1
+      and public.rank_of(s.trophies) = public.rank_of(my_trophies)
+    order by random()
+    limit 1
+  )
+  union all
+  (
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains, s.trophies
     from public.saves s
     where s.updated_at > now() - interval '30 days'
       and s.user_id <> auth.uid()
@@ -245,7 +276,7 @@ language sql stable security definer set search_path = '' as $$
   )
   union all
   (
-    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains, s.trophies
     from public.saves s
     where s.user_id <> auth.uid()
       and jsonb_array_length(s.placed) > 1
@@ -254,8 +285,8 @@ language sql stable security definer set search_path = '' as $$
   )
   limit 1;
 $$;
-revoke all on function public.find_opponent() from public, anon;
-grant execute on function public.find_opponent() to authenticated;
+revoke all on function public.find_opponent(integer) from public, anon;
+grant execute on function public.find_opponent(integer) to authenticated;
 
 -- ===================== Admin panel =====================
 -- The admin page (/admin) does not use a service key. Instead it calls the SECURITY DEFINER
@@ -357,7 +388,7 @@ begin
     raise exception 'Admins only' using errcode = 'P0001';
   end if;
   update public.saves s
-     set gold = default, grains = default, inv = default, placed = default, epoch = s.epoch + 1
+     set gold = default, grains = default, trophies = default, inv = default, placed = default, epoch = s.epoch + 1
    where s.user_id = target;
   if not found then
     raise exception 'No such player' using errcode = 'P0001';

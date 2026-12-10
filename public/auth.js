@@ -29,6 +29,7 @@
   var pushTimer = null;
   var inFlight = false;
   var epoch = null;        // saves.epoch as loaded (null on a database without that column)
+  var hasTrophies = false; // true when saves.trophies column exists in the database
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -75,6 +76,7 @@
       placed: data.placed
     };
     if (epoch !== null) out.epoch = epoch;
+    if (hasTrophies) out.trophies = Math.max(0, Math.floor((data.inv && data.inv._trophies) || 0));
     return out;
   }
 
@@ -142,12 +144,13 @@
         var data = r.data;
         synced = true;
         epoch = data && typeof data.epoch === 'number' ? data.epoch : null;
+        hasTrophies = !!(data && typeof data.trophies === 'number');
         if (!data || !data.placed || !data.placed.length) {
           window.Game.reset(); // brand-new account: start a fresh world
           pending = window.Game.snapshot();
           upload(pending);
         } else {
-          window.Game.load({ gold: data.gold, grains: data.grains, inv: data.inv, placed: data.placed, savedAt: Date.parse(data.updated_at) || 0 });
+          window.Game.load({ gold: data.gold, grains: data.grains, trophies: hasTrophies ? data.trophies : undefined, inv: data.inv, placed: data.placed, savedAt: Date.parse(data.updated_at) || 0 });
           lastKey = fingerprint(window.Game.snapshot()); // what we just loaded is already in the cloud
         }
         show();
@@ -202,9 +205,13 @@
         sb.rpc('is_admin', { uid: user.id }).then(function (r) {
           if (adminLink && !r.error && r.data) adminLink.hidden = false;
         }, function () { /* older database without the admin functions: no link */ });
-        /* Battles: ask the database for another player's base (see find_opponent in supabase/schema.sql). */
+        /* Battles: ask the database for another player's base in the same rank (see find_opponent in supabase/schema.sql). */
         window.Game.findOpponent = function () {
-          return sb.rpc('find_opponent').then(function (r) { return r.error || !r.data || !r.data.length ? null : r.data[0]; });
+          var myTrophies = window.Game.getTrophies ? window.Game.getTrophies() : 0;
+          return sb.rpc('find_opponent', { my_trophies: myTrophies }).then(function (r) {
+            if (!r.error) return !r.data || !r.data.length ? null : r.data[0];
+            return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
+          });
         };
         if (window.Game.ready) hookGame();
         else window.Game.onReady = hookGame;

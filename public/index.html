@@ -40,6 +40,11 @@
       </div>
     </div>
     <div class="chips">
+      <button type="button" class="rank-pill" id="hudRank" title="View trophy ranks">
+        <span class="rank-ico" id="hudRankIco" aria-hidden="true"></span>
+        <span class="rank-name" id="hudRankName">Thatch</span>
+        <span class="rank-trophies" id="hudTrophies">0</span>
+      </button>
       <span class="chip" id="count">0 placed</span>
       <span class="chip" id="treeCount" title="Trees grow 3 per day. Tap one to cut it for 100 gold.">Trees 0/8</span>
     </div>
@@ -254,6 +259,20 @@
         <button type="button" class="btn close" id="guildClose" aria-label="Close">&#10005;</button>
       </div>
       <div class="tree-confirm-body guild-body" id="guildBody"></div>
+    </div>
+  </div>
+
+  <!-- trophy ranks -->
+  <div class="modal" id="ranksModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="ranksTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="ranksTitle">Trophy Ranks</h2>
+        <button type="button" class="btn close" id="ranksClose" aria-label="Close ranks">&#10005;</button>
+      </div>
+      <div class="ranks-body">
+        <p class="ranks-hint">Attack bases in your rank to earn trophies based on stars (0&#9733; = 0, 1&#9733; = +10, 2&#9733; = +20, 3&#9733; = +30).</p>
+        <div class="ranks-list" id="ranksList"></div>
+      </div>
     </div>
   </div>
 
