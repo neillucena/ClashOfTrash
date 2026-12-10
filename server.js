@@ -117,7 +117,7 @@ const GUILD_HALL_REPAIR = { gold: 8000, grains: 2000 };
 
 /* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
 const HOUSE = 'house.png';
-const HOUSE_MAX = 3;
+const HOUSE_MAX = 4;
 const HOUSE_POP = 5;
 
 /* Bonfire: trained troops gather around it. */
@@ -127,7 +127,7 @@ const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
 const CANNON = 'cannon.png';
-const CANNON_MAX = 2;
+const CANNON_MAX = 3;
 
 /* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
    break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
