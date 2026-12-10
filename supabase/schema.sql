@@ -190,13 +190,16 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 -- ===================== Battles =====================
--- Lets a player see ONE random other player's base layout (buildings only, nothing else).
+-- Lets a player see ONE random other player's base layout plus how much gold and grains they hold
+-- (the attacker can loot up to half of it; see BATTLE_LOOT_SHARE in public/game.js). Nothing else is exposed.
 -- Looks at bases active in the last 30 days first (uses the updated_at index), then anyone.
+-- The return type changed (gold, grains added), so the old function is dropped first; re-running is safe.
+drop function if exists public.find_opponent();
 create or replace function public.find_opponent()
-returns table (user_id uuid, username text, placed jsonb)
+returns table (user_id uuid, username text, placed jsonb, gold integer, grains integer)
 language sql stable security definer set search_path = '' as $$
   (
-    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains
     from public.saves s
     where s.updated_at > now() - interval '30 days'
       and s.user_id <> auth.uid()
@@ -206,7 +209,7 @@ language sql stable security definer set search_path = '' as $$
   )
   union all
   (
-    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed, s.gold, s.grains
     from public.saves s
     where s.user_id <> auth.uid()
       and jsonb_array_length(s.placed) > 1

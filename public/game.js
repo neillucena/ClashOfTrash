@@ -1881,7 +1881,8 @@
   /* ---------- battles: search an opponent, deploy trained units, 1 minute to attack ---------- */
 
   var BATTLE_MS = 60000;      // attack time limit: 1 minute
-  var BATTLE_LOOT = 0.25;     // gold looted = this share of each destroyed building's price
+  var BATTLE_LOOT_SHARE = 0.5; // an attacker can take up to this share of the defender's gold and grains (reached at 100% destroyed)
+  var BATTLE_LOOT = 0.25;     // practice bases (and servers without the new find_opponent) have no stash: gold = this share of each destroyed building's price
   var BATTLE_XP = 10;         // XP per destroyed building
   var DEFENSE = { 'Town Hall': 8, 'Guard Tower': 14, 'Archery Lodge': 12 }; // enemy buildings that shoot (damage per second)
   var DEFENSE_RANGE = 5.5;    // tiles
@@ -2005,6 +2006,18 @@
     return { name: 'Rubbish Raiders (practice base)', bot: true, placed: list };
   }
 
+  /* The defender's gold and grains as sent by find_opponent (null when unknown, e.g. practice bases). */
+  function stashOf(row) {
+    var g = Number(row && row.gold), r = Number(row && row.grains);
+    if (!isFinite(g) || !isFinite(r) || row.gold == null || row.grains == null) return null;
+    return { gold: Math.max(0, Math.floor(g)), grains: Math.max(0, Math.floor(r)) };
+  }
+  /* What an attacker takes at a given destruction percentage: BATTLE_LOOT_SHARE of the stash, scaled by it. */
+  function lootFor(stash, pct) {
+    var k = BATTLE_LOOT_SHARE * clamp(pct, 0, 100) / 100;
+    return { gold: Math.floor(stash.gold * k), grains: Math.floor(stash.grains * k) };
+  }
+
   function showFound(text, canAttack) {
     el('battleFoundText').textContent = text;
     el('battleAttack').disabled = !canAttack;
@@ -2025,8 +2038,10 @@
       setTimeout(function () {
         if (foundEl.hidden) return; // cancelled meanwhile
         var base = row ? cleanBase(row.placed) : [];
-        foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base } : makeBot();
+        foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base, stash: stashOf(row) } : makeBot();
+        var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
         showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 1 minute.' +
+          (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
           (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
       }, wait);
     });
@@ -2048,7 +2063,7 @@
     setEditing(false);
     selectBuilding(null);
     battle = {
-      name: opp.name, bot: opp.bot, endsAt: Date.now() + BATTLE_MS, over: false,
+      name: opp.name, bot: opp.bot, stash: opp.stash || null, endsAt: Date.now() + BATTLE_MS, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
@@ -2375,9 +2390,16 @@
     var dead = b.blds.filter(function (x) { return x.hp <= 0 && !x.wall; }); // walls give no loot or XP
     var wallsAll = b.blds.filter(function (x) { return x.wall; }), wallsDown = wallsAll.filter(function (x) { return x.hp <= 0; });
     var mainAll = b.blds.length - wallsAll.length;
-    var loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
+    var pct = destroyedPct(), loot, lootGrains = 0;
+    if (b.stash) { // a real player's base: take a share of what they hold
+      var took = lootFor(b.stash, pct);
+      loot = took.gold; lootGrains = took.grains;
+    } else { // practice base: no stash, so gold comes from the price of what was destroyed
+      loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
+    }
     var gainXp = dead.length * BATTLE_XP;
     gold += loot;
+    grains += lootGrains;
     addXp(gainXp);
     save(); updateShop();
     drawBattle();
@@ -2386,7 +2408,8 @@
     showStars('battleResultStars', starCount());
     el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + mainAll + '</b> buildings (' + destroyedPct() + '%).<br>' +
       (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b> (not counted in the score).<br>' : '') +
-      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>, <b>+' + gainXp + ' XP</b>.<br>' +
+      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.' +
+      (b.stash ? '<br>(Up to ' + Math.round(BATTLE_LOOT_SHARE * 100) + '% of ' + b.name + '\'s gold and grains, scaled by how much you destroyed.)' : '') + '<br>' +
       'Units used: <b>' + b.used + '</b> (they were removed from your army).';
     resultEl.hidden = false;
   }
