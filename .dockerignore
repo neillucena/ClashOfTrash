@@ -3,3 +3,9 @@ npm-debug.log
 .env
 .git
 *.zip
+README.md
+supabase
+# raw art uploads that the game never serves
+images/buildings/bonfire.jpeg
+public/images/townhall_level_1.jpeg
+public/images/townhall_level_1.png

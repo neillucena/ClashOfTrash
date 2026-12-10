@@ -5,14 +5,45 @@ style game. All 1024 tiles are buildable grass; up to 8 small trees grow on
 their own and block building placement until the player cuts them for 100 gold
 each.
 
-## Run the preview
+## Run locally
 
 ```bash
-npm start          # http://localhost:3000
+npm install
+npm start          # http://localhost:3000  (npm run dev restarts on file changes)
 ```
 
-The page shows the isometric land. Hovering a tile highlights it, and the
-browser tab keeps a shareable seed via `?seed=1337`.
+Without Supabase settings the game runs offline and saves in the browser.
+
+## Deploy (Supabase + Render)
+
+1. **Supabase:** open SQL Editor, paste all of `supabase/schema.sql` and run it. It is safe to run
+   again after updates. In Authentication > Providers keep Email on.
+2. **Render:** push this folder to GitHub, then Render Dashboard > New > Blueprint and pick the repo.
+   `render.yaml` sets up the web service, the `/healthz` health check and the Singapore region.
+3. In the service's Environment tab fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+   (Supabase > Project Settings > API), then redeploy.
+4. Optional: enable the `pg_cron` extension and schedule `public.prune_messages()` (see the end of
+   `schema.sql`) so old chat is cleaned up daily.
+
+Render's free plan sleeps after 15 minutes without visitors, so the first visit after that takes
+about 30 to 60 seconds. The Starter plan stays awake.
+
+### What keeps it light
+- Cloud saves are written only when gold, buildings, army or trees change, at most once every 10 s,
+  plus once when the tab is hidden or closed. Grains are recomputed from `updated_at` on load.
+- Friend requests arrive through Supabase Realtime instead of polling.
+- Security policies use `(select auth.uid())`, filtered columns are indexed, and chat usernames and
+  the 1 message per second limit are enforced by the database.
+- The server gzips text, caches art, sounds and fonts in the browser, serves the Supabase library
+  and fonts itself, and puts the Supabase settings in `/config.js` so pages skip a request.
+
+## Interface
+
+The village fills the screen in a Clash of Clans layout: level and XP top-left, resources top-right
+(gear menu for volume and log out), **Attack!** bottom-left, **Edit** and **Shop** bottom-right, zoom
+on the right edge and chat in a drawer on the left. Styles are in `public/theme.css` (colours,
+buttons, panels, shared with the login page) and `public/game.css` (game layout). Fonts are
+Lilita One and Nunito (SIL Open Font License), subset and stored in `public/fonts`.
 
 ## Trees
 
@@ -48,10 +79,17 @@ the toolbar.
 | ----------------------- | ----------------------------------------------------------- |
 | `public/grassland.js`   | Deterministic 32x32 grass map generator (browser + Node)     |
 | `public/render.js`      | 2:1 isometric renderer (slab, tiles, grid, tile picking)     |
-| `public/index.html`     | Preview page                                                 |
+| `public/index.html`     | Game page (HUD markup)                                       |
+| `public/theme.css`      | Shared Clash-style theme: colours, buttons, panels, fonts    |
+| `public/game.css`       | Game layout: HUD, chat drawer, edit tray, modals, battle     |
+| `public/ui.js`          | Chat drawer, settings menu, notification dots                |
+| `public/zoom.js`        | Full-screen zoom and pan                                     |
+| `public/auth.js`        | Login check and throttled cloud save                         |
+| `render.yaml`           | Render Blueprint                                             |
+| `supabase/schema.sql`   | Database tables, policies, functions (re-runnable)           |
 | `public/grassland.json` | Exported map data for the game                               |
 | `generate-map.js`       | Regenerates `public/grassland.json`                          |
-| `server.js`             | Tiny Express static server                                   |
+| `server.js`             | Express server: API, caching, gzip, health check             |
 
 The Town Hall art is kept in `public/images/` but is not drawn on the map.
 
@@ -98,7 +136,7 @@ be layered correctly as they are added.
 SUPABASE_URL=https://YOUR-PROJECT.supabase.co SUPABASE_ANON_KEY=your-anon-key npm start
 ```
 
-The game opens on `/login.html` (create account or log in) and redirects there when you are signed out; use **Log out** in the top bar to switch accounts. Progress is saved to
+The game opens on `/login.html` (create account or log in) and redirects there when you are signed out; use **Log out** in the gear menu to switch accounts. Progress is saved to
 your account automatically (and still to localStorage). Without the env vars the
 game works exactly as before, locally.
 
@@ -135,15 +173,15 @@ During battles the Swordsman and Pikeman play a sound on each swing, and a Canno
 
 ## Volume
 
-The slider beside the title sets the volume of music and sound effects together; 0 mutes. The setting is remembered in the browser.
+The slider in the gear menu (top-right) sets the volume of music and sound effects together; 0 mutes. The setting is remembered in the browser.
 
 ## Global chat and friends
 
-A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Your chat clears when you go offline (close or reload the page, log out, or lose the connection) and then shows only new messages; other players' chats are not affected and nothing is deleted from the database. Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
+A **Chat** drawer opens from the left edge of the screen (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second, enforced by the database). Your chat clears when you go offline (close or reload the page, log out, or lose the connection) and then shows only new messages; other players' chats are not affected and nothing is deleted from the database. Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
 Run the new section at the bottom of `supabase/schema.sql` (profiles, messages, friend_requests) once in the Supabase SQL Editor. Chat needs an account; when playing locally without Supabase the panel stays disabled.
 
 ## Battles
 
-Press **Search Battle** (right side of the page; you need at least one trained unit). The game looks for another player's base through the `find_opponent()` database function (run the Battles section of `supabase/schema.sql`); if none exists, or you play locally, you get a practice base. Press **Attack!** to start the **1 minute** timer (`BATTLE_MS` in `public/game.js`), pick a unit in the tray and tap open ground to deploy it. Units walk to the nearest building and attack it; Town Halls, Guard Towers and Archery Lodges shoot back (`DEFENSE`). Every unit you deploy is **deleted from your army** right away. The battle ends when time runs out, the base is destroyed, all your troops die, or you press End Battle. Loot is 25% of each destroyed building's price in gold plus 10 XP per building. Attacks never change the other player's real base.
+Press **Attack!** (bottom-left; you need at least one trained unit). The game looks for another player's base through the `find_opponent()` database function (run the Battles section of `supabase/schema.sql`); if none exists, or you play locally, you get a practice base. Press **Attack!** to start the **1 minute** timer (`BATTLE_MS` in `public/game.js`), pick a unit in the tray and tap open ground to deploy it. Units walk to the nearest building and attack it; Town Halls, Guard Towers and Archery Lodges shoot back (`DEFENSE`). Every unit you deploy is **deleted from your army** right away. The battle ends when time runs out, the base is destroyed, all your troops die, or you press End Battle. Loot is 25% of each destroyed building's price in gold plus 10 XP per building. Attacks never change the other player's real base.
 
 Battle animations use the extra rows of each sprite sheet in `public/images/units/`: 12-row sheets have idle (0), walk (1-4), attack (5-8) and death (11); 24-row sheets have walk (0-7), attack (9-18) and death (23). Units play their attack frames while hitting a building, melee hits throw a spark and shake the building, and fallen units lie down and fade out.

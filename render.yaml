@@ -1,0 +1,21 @@
+# Render Blueprint: Dashboard > New > Blueprint, pick this repo.
+# After the first deploy, fill in SUPABASE_URL and SUPABASE_ANON_KEY under Environment.
+services:
+  - type: web
+    name: clash-of-trash
+    runtime: node
+    plan: free            # free instances sleep after 15 min idle; "starter" stays awake
+    region: singapore     # closest Render region to the Philippines; change if your players are elsewhere
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false

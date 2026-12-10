@@ -1,19 +1,30 @@
--- Clash of Trash: Supabase schema. Run this in Supabase > SQL Editor.
+-- Clash of Trash: Supabase schema. Paste the whole file into Supabase > SQL Editor and run it.
+-- Safe to run again on an existing project: every statement is idempotent.
 -- Accounts themselves (email + password) are handled by Supabase Auth (auth.users).
+--
+-- Performance notes
+--   * Policies use (select auth.uid()) so Postgres evaluates it once per query, not once per row
+--     (Supabase's "auth_rls_initplan" advisor).
+--   * Foreign keys used in filters have indexes.
+--   * Chat usernames are set by the database, so players cannot post under someone else's name.
+
+-- ===================== Saves =====================
 
 create table if not exists public.saves (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   username   text,
   gold       integer     not null default 2000 check (gold >= 0),
-  inv        jsonb       not null default '{}'::jsonb,  -- { "<building id>": count } bought, not placed
+  inv        jsonb       not null default '{}'::jsonb,  -- { "<building id>": count } bought, not placed (+ _xp, _army, _trees...)
   placed     jsonb       not null default '[]'::jsonb,  -- [ { "id": "...", "x": 0, "y": 0 } ]
   updated_at timestamptz not null default now()
 );
 
--- Second currency (produced by Farms). Safe to run on an existing table.
+-- Second currency (produced by Farms).
 alter table public.saves add column if not exists grains integer not null default 0 check (grains >= 0);
 
--- Row Level Security: each player can only touch their own save.
+-- Battle matchmaking looks at recently active bases.
+create index if not exists saves_updated_at on public.saves (updated_at desc);
+
 alter table public.saves enable row level security;
 
 drop policy if exists "saves_select_own" on public.saves;
@@ -22,17 +33,17 @@ drop policy if exists "saves_update_own" on public.saves;
 drop policy if exists "saves_delete_own" on public.saves;
 
 create policy "saves_select_own" on public.saves
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 create policy "saves_insert_own" on public.saves
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "saves_update_own" on public.saves
-  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "saves_delete_own" on public.saves
-  for delete to authenticated using (auth.uid() = user_id);
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
--- Keep updated_at fresh on every write.
+-- Keep updated_at fresh on every write (the game uses it to catch up offline Farm production).
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
@@ -42,23 +53,8 @@ drop trigger if exists saves_touch on public.saves;
 create trigger saves_touch before update on public.saves
   for each row execute function public.touch_updated_at();
 
--- Optional: create an empty save row automatically when someone signs up.
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.saves (user_id, username)
-  values (new.id, new.raw_user_meta_data ->> 'username')
-  on conflict (user_id) do nothing;
-  return new;
-end $$;
+-- ===================== Profiles (public usernames) =====================
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users
-  for each row execute function public.handle_new_user();
-
--- ===================== Global chat + friends (run this too) =====================
-
--- Public profiles so players can find each other by username.
 create table if not exists public.profiles (
   user_id  uuid primary key references auth.users (id) on delete cascade,
   username text not null check (char_length(username) between 1 and 32)
@@ -67,7 +63,7 @@ create unique index if not exists profiles_username_lower on public.profiles (lo
 
 -- Backfill from existing saves (duplicates are skipped).
 insert into public.profiles (user_id, username)
-  select user_id, username from public.saves where username is not null and username <> ''
+  select user_id, left(username, 32) from public.saves where username is not null and username <> ''
   on conflict do nothing;
 
 alter table public.profiles enable row level security;
@@ -75,10 +71,12 @@ drop policy if exists "profiles_read" on public.profiles;
 drop policy if exists "profiles_insert_own" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_read" on public.profiles for select to authenticated using (true);
-create policy "profiles_insert_own" on public.profiles for insert to authenticated with check (auth.uid() = user_id);
-create policy "profiles_update_own" on public.profiles for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "profiles_insert_own" on public.profiles for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "profiles_update_own" on public.profiles for update to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
--- Global chat messages: everyone logged in can read, you can only post as yourself.
+-- ===================== Global chat =====================
+
 create table if not exists public.messages (
   id         bigint generated always as identity primary key,
   user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -87,14 +85,53 @@ create table if not exists public.messages (
   created_at timestamptz not null default now()
 );
 create index if not exists messages_created_at on public.messages (created_at desc);
+create index if not exists messages_user_created on public.messages (user_id, created_at desc);
 
 alter table public.messages enable row level security;
 drop policy if exists "messages_read" on public.messages;
 drop policy if exists "messages_insert_own" on public.messages;
 create policy "messages_read" on public.messages for select to authenticated using (true);
-create policy "messages_insert_own" on public.messages for insert to authenticated with check (auth.uid() = user_id);
+create policy "messages_insert_own" on public.messages for insert to authenticated
+  with check ((select auth.uid()) = user_id);
 
--- Friend requests (status 'accepted' = they are friends).
+-- The database decides who wrote a message and enforces 1 message per second per player.
+create or replace function public.messages_before_insert()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  last_at timestamptz;
+  official text;
+begin
+  new.user_id := auth.uid();
+  new.created_at := now();
+  new.body := btrim(new.body);
+  select p.username into official from public.profiles p where p.user_id = new.user_id;
+  new.username := left(coalesce(nullif(official, ''), nullif(btrim(new.username), ''), 'Player'), 32);
+  select m.created_at into last_at from public.messages m
+    where m.user_id = new.user_id order by m.created_at desc limit 1;
+  if last_at is not null and now() - last_at < interval '1 second' then
+    raise exception 'Slow down: one message per second' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists messages_before_insert on public.messages;
+create trigger messages_before_insert before insert on public.messages
+  for each row execute function public.messages_before_insert();
+
+-- Old chat is never shown again (players only see messages sent while they are online),
+-- so it can be deleted. Call this from pg_cron (see the bottom of the file) or by hand.
+create or replace function public.prune_messages(keep interval default interval '3 days')
+returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  delete from public.messages where created_at < now() - keep;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.prune_messages(interval) from public, anon, authenticated;
+
+-- ===================== Friends =====================
+
 create table if not exists public.friend_requests (
   id         bigint generated always as identity primary key,
   from_user  uuid not null references auth.users (id) on delete cascade,
@@ -104,6 +141,8 @@ create table if not exists public.friend_requests (
   check (from_user <> to_user),
   unique (from_user, to_user)
 );
+create index if not exists friend_requests_to_user on public.friend_requests (to_user);
+-- (from_user, to_user) is already indexed by the unique constraint.
 
 alter table public.friend_requests enable row level security;
 drop policy if exists "fr_read" on public.friend_requests;
@@ -111,22 +150,29 @@ drop policy if exists "fr_insert" on public.friend_requests;
 drop policy if exists "fr_accept" on public.friend_requests;
 drop policy if exists "fr_delete" on public.friend_requests;
 create policy "fr_read" on public.friend_requests for select to authenticated
-  using (auth.uid() in (from_user, to_user));
+  using ((select auth.uid()) in (from_user, to_user));
 create policy "fr_insert" on public.friend_requests for insert to authenticated
-  with check (auth.uid() = from_user and status = 'pending');
+  with check ((select auth.uid()) = from_user and status = 'pending');
 create policy "fr_accept" on public.friend_requests for update to authenticated
-  using (auth.uid() = to_user) with check (auth.uid() = to_user and status = 'accepted');
+  using ((select auth.uid()) = to_user) with check ((select auth.uid()) = to_user and status = 'accepted');
 create policy "fr_delete" on public.friend_requests for delete to authenticated
-  using (auth.uid() in (from_user, to_user));
+  using ((select auth.uid()) in (from_user, to_user));
 
--- Live updates for the chat (ignore the error if it is already added).
+-- ===================== Realtime =====================
+-- Chat messages and friend requests arrive live (friend requests used to be polled every 20 s).
+
 do $$ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null; end $$;
 
--- New accounts also get a profile.
+do $$ begin
+  alter publication supabase_realtime add table public.friend_requests;
+exception when duplicate_object then null; end $$;
+
+-- ===================== New accounts =====================
+
 create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.saves (user_id, username)
   values (new.id, new.raw_user_meta_data ->> 'username')
@@ -139,16 +185,39 @@ begin
   return new;
 end $$;
 
--- ===================== Battles (run this too) =====================
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ===================== Battles =====================
 -- Lets a player see ONE random other player's base layout (buildings only, nothing else).
+-- Looks at bases active in the last 30 days first (uses the updated_at index), then anyone.
 create or replace function public.find_opponent()
 returns table (user_id uuid, username text, placed jsonb)
-language sql security definer set search_path = public as $$
-  select s.user_id, coalesce(nullif(s.username, ''), 'Player') as username, s.placed
-  from public.saves s
-  where s.user_id <> auth.uid() and jsonb_array_length(s.placed) > 1
-  order by random()
+language sql stable security definer set search_path = '' as $$
+  (
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed
+    from public.saves s
+    where s.updated_at > now() - interval '30 days'
+      and s.user_id <> auth.uid()
+      and jsonb_array_length(s.placed) > 1
+    order by random()
+    limit 1
+  )
+  union all
+  (
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.placed
+    from public.saves s
+    where s.user_id <> auth.uid()
+      and jsonb_array_length(s.placed) > 1
+    order by random()
+    limit 1
+  )
   limit 1;
 $$;
-revoke all on function public.find_opponent() from public;
+revoke all on function public.find_opponent() from public, anon;
 grant execute on function public.find_opponent() to authenticated;
+
+-- ===================== Optional: daily chat cleanup =====================
+-- Enable the pg_cron extension (Database > Extensions), then run once:
+--   select cron.schedule('prune-chat', '17 3 * * *', $$select public.prune_messages()$$);

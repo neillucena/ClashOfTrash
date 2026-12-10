@@ -75,7 +75,10 @@ window.Chat = (function () {
     inputEl.value = '';
     sb.from('messages').insert({ user_id: me.id, username: myName, body: text }).select().single()
       .then(function (r) {
-        if (r.error) { setStatus('Could not send: ' + r.error.message); inputEl.value = text; return; }
+        if (r.error) {
+          setStatus(/slow down/i.test(r.error.message) ? 'Easy, chief! One message per second.' : 'Could not send: ' + r.error.message);
+          inputEl.value = text; return;
+        }
         setStatus('');
         addMessage(r.data);
       });
@@ -213,13 +216,21 @@ window.Chat = (function () {
     myName = (user.user_metadata && user.user_metadata.username) || (user.email || 'player').split('@')[0];
     myName = myName.slice(0, 32);
     inputEl.disabled = false; addBtn.disabled = false;
-    inputEl.placeholder = 'Say something to everyone...';
+    inputEl.placeholder = 'Message all chiefs…';
     sb.from('profiles').upsert({ user_id: me.id, username: myName }, { onConflict: 'user_id' }).then(function () {});
     listen();
     refreshFriends();
-    pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 20000); // new friend requests
+    /* Friend requests arrive live through Realtime; a slow poll is only a safety net. */
+    var frTimer = null;
+    function soonRefresh() { clearTimeout(frTimer); frTimer = setTimeout(refreshFriends, 400); }
+    sb.channel('friend-requests-' + me.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: 'to_user=eq.' + me.id }, soonRefresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: 'from_user=eq.' + me.id }, soonRefresh)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'friend_requests' }, soonRefresh)
+      .subscribe();
+    pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 120000);
   }
 
-  setStatus('Log in to chat. Global chat needs an account.');
+  setStatus('Log in to chat with other chiefs.');
   return { start: start };
 })();

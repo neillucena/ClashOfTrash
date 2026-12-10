@@ -1,24 +1,67 @@
+'use strict';
+
 const express = require('express');
+const compression = require('compression');
 const path = require('path');
-
-const app = express();
-const port = process.env.PORT || 3000;
-
 const fs = require('fs');
 
-/* Supabase settings for the browser (the anon key is public by design; RLS protects data). */
-app.get('/api/config', (req, res) => {
-  res.json({
-    supabaseUrl: process.env.SUPABASE_URL || null,
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null
+const app = express();
+const port = Number(process.env.PORT) || 3000;
+const isProd = process.env.NODE_ENV === 'production';
+
+/* Render (and most hosts) sit behind a proxy: trust it so req.secure / req.ip are right. */
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(compression()); // gzip JS, CSS, HTML and JSON (images and mp3 are already compressed)
+
+/* Send plain HTTP visitors to HTTPS when running on Render. */
+if (isProd) {
+  app.use((req, res, next) => {
+    if (req.headers['x-forwarded-proto'] === 'http') return res.redirect(301, 'https://' + req.headers.host + req.originalUrl);
+    next();
   });
+}
+
+/* A few cheap security headers. */
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
 });
 
-const buildingsDir = path.join(__dirname, 'images', 'buildings');
+/* ---------- health check (Render pings this, see render.yaml) ---------- */
+app.get('/healthz', (req, res) => res.type('text').send('ok'));
 
-/* Lists every image in images/buildings, sorted by the number in its name. */
-const TOWN_HALL = 'isometricroomtileset (67).png';
+/* ---------- Supabase settings for the browser ----------
+   The anon key is public by design; Row Level Security protects the data.
+   /config.js sets window.__CONFIG__ so pages skip one network round trip at startup. */
+const CONFIG = {
+  supabaseUrl: process.env.SUPABASE_URL || null,
+  supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null
+};
+app.get('/api/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(CONFIG);
+});
+app.get('/config.js', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('application/javascript').send('window.__CONFIG__=' + JSON.stringify(CONFIG) + ';');
+});
+
+/* Self-hosted Supabase client (same origin, gzipped, cached) instead of a third-party CDN. */
+const SUPABASE_UMD = path.join(path.dirname(require.resolve('@supabase/supabase-js/package.json')), 'dist', 'umd', 'supabase.js');
+app.get('/vendor/supabase.js', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=604800');
+  res.sendFile(SUPABASE_UMD);
+});
+
+/* ---------- game catalog ---------- */
+
+const buildingsDir = path.join(__dirname, 'images', 'buildings');
 const currencyDir = path.join(__dirname, 'images', 'assets', 'currency');
+
+const TOWN_HALL = 'isometricroomtileset (67).png';
 
 /* Price of a building: 100 gold for #1, +25 per number (edit freely). */
 const priceOf = (n) => 100 + (n - 1) * 25;
@@ -61,46 +104,74 @@ const TRAIN = {};
   TRAIN[`isometricroomtileset (${n}).png`] = { building, unit, name, cost, time, space, speed };
 });
 
-/* First image found in images/assets/currency is used as the gold icon. */
-app.get('/api/currency', (req, res) => {
+/* The image folders never change while the server runs, so both API answers are built once at startup
+   instead of reading the disk on every request. */
+function buildCurrency() {
   let icon = null;
   try {
     const f = fs.readdirSync(currencyDir).filter((x) => /\.(png|webp|jpe?g|gif|svg)$/i.test(x)).sort()[0];
     if (f) icon = '/images/assets/currency/' + encodeURIComponent(f);
   } catch (e) { /* folder missing: client draws a default coin */ }
-  res.json({ icon });
-});
+  return { icon };
+}
 
-app.use('/images/assets', express.static(path.join(__dirname, 'images', 'assets')));
-
-app.get('/api/buildings', (req, res) => {
+function buildCatalog() {
   const num = (f) => Number((/\((\d+)\)/.exec(f) || [0, 0])[1]);
   const files = fs
     .readdirSync(buildingsDir)
     .filter((f) => /\.(png|webp|jpe?g|gif)$/i.test(f) && !/^bonfire\.jpe?g$/i.test(f)) // the raw upload is not a building
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
-  res.json(
-    files.map((file, i) => ({
-      id: file,
-      name: file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
-      price: file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
-      townHall: file === TOWN_HALL,
-      farm: file === FARM,
-      house: file === HOUSE,
-      cannon: file === CANNON,
-      size: file === CANNON ? 2 : 3, // footprint in tiles per side
-      pop: file === HOUSE ? HOUSE_POP : 0,
-      maxOwned: file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
-      troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
-      train: TRAIN[file] || null,
-      src: '/images/buildings/' + encodeURIComponent(file)
-    }))
-  );
+  return files.map((file, i) => ({
+    id: file,
+    name: file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+    price: file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
+    townHall: file === TOWN_HALL,
+    farm: file === FARM,
+    house: file === HOUSE,
+    cannon: file === CANNON,
+    size: file === CANNON ? 2 : 3, // footprint in tiles per side
+    pop: file === HOUSE ? HOUSE_POP : 0,
+    maxOwned: file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
+    troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
+    train: TRAIN[file] || null,
+    src: '/images/buildings/' + encodeURIComponent(file)
+  }));
+}
+
+const CURRENCY = buildCurrency();
+const CATALOG = buildCatalog();
+const CATALOG_JSON = JSON.stringify(CATALOG);
+
+const shortCache = (res) => res.set('Cache-Control', 'public, max-age=300');
+app.get('/api/currency', (req, res) => { shortCache(res); res.json(CURRENCY); });
+app.get('/api/buildings', (req, res) => { shortCache(res); res.type('json').send(CATALOG_JSON); });
+
+/* ---------- static files ----------
+   Art and sounds rarely change: browsers keep them for a week.
+   HTML/JS/CSS are revalidated (ETag) so a new deploy shows up right away. */
+const assetOpts = { maxAge: '7d', etag: true };
+app.use('/images/assets', express.static(path.join(__dirname, 'images', 'assets'), assetOpts));
+app.use('/images/buildings', express.static(buildingsDir, assetOpts));
+app.use('/images', express.static(path.join(__dirname, 'public', 'images'), assetOpts));
+app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d', immutable: true }));
+app.use('/sounds', express.static(path.join(__dirname, 'public', 'sounds'), assetOpts));
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  setHeaders(res, file) {
+    if (/\.(html|js|css|json)$/i.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  }
+}));
+
+app.use((req, res) => res.status(404).type('text').send('Not found'));
+
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`Clash of Trash running at http://localhost:${port}` + (CONFIG.supabaseUrl ? ' (Supabase on)' : ' (local mode, no Supabase)'));
 });
 
-app.use('/images/buildings', express.static(buildingsDir));
-app.use(express.static(path.join(__dirname, 'public')));
-
-app.listen(port, () => {
-  console.log(`Grassland preview running at http://localhost:${port}`);
-});
+/* Render sends SIGTERM on deploys and restarts: finish open requests, then exit. */
+function shutdown() {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 8000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

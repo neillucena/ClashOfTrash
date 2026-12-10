@@ -3,790 +3,276 @@
 <head>
   <style id="auth-gate">html { visibility: hidden; }</style>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clash of Trash &middot; Isometric Grassland 32&times;32</title>
-  <style>
-    :root {
-      --bg: #10150f;
-      --text: #e9efe2;
-      --muted: #96a48c;
-      --line: rgba(255, 255, 255, 0.09);
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 32px 20px;
-      color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(1100px 650px at 80% -10%, rgba(74, 128, 60, 0.26), transparent 60%),
-        radial-gradient(900px 600px at 10% 110%, rgba(40, 74, 36, 0.35), transparent 60%),
-        var(--bg);
-    }
-
-    .app { width: min(1500px, 100%); }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 280px minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
-
-    body.editing .layout { grid-template-columns: 280px 320px minmax(0, 1fr); }
-
-    /* Sidebar is hidden until "Edit Base" is pressed. */
-    .sidebar { display: none !important; }
-    body.editing .sidebar { display: flex !important; }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .toolbar .gold { margin-top: 0; font-size: 16px; padding: 6px 12px; }
-    .toolbar .spacer { flex: 1; }
-    .toolbar .who { font-size: 13px; color: #cfe6bf; }
-    .toolbar .count { font-size: 12px; color: var(--muted); }
-
-    .btn {
-      font: inherit;
-      font-weight: 600;
-      font-size: 14px;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 8px 16px;
-      cursor: pointer;
-    }
-
-    .btn:hover { background: rgba(255, 255, 255, 0.14); }
-    .btn.primary { background: #3f8a2c; border-color: #6fc255; }
-    .btn.primary:hover { background: #4aa034; }
-    .btn.active { background: #c98a14; border-color: #ffd95a; color: #fff; }
-    .btn.small { font-size: 12px; padding: 5px 12px; }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-    .item .qty {
-      margin-top: 3px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #cfe6bf;
-    }
-
-    .empty {
-      grid-column: 1 / -1;
-      padding: 18px 8px;
-      text-align: center;
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--muted);
-    }
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      z-index: 1200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: rgba(0, 0, 0, 0.6);
-    }
-
-    .modal[hidden] { display: none; }
-
-    .modal-card {
-      display: flex;
-      flex-direction: column;
-      width: min(760px, 100%);
-      max-height: min(640px, 100%);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: #172214;
-      overflow: hidden;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .modal-head h2 { margin: 0; font-size: 18px; flex: 1; }
-    .modal-head .gold { margin-top: 0; font-size: 15px; padding: 4px 10px; }
-
-    #shopGrid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-      gap: 10px;
-      padding: 14px;
-      overflow-y: auto;
-    }
-
-    .shop-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      padding: 8px 6px 10px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: rgba(94, 172, 65, 0.16);
-    }
-
-    .shop-item img { width: 100%; height: auto; }
-    .shop-item .name { font-size: 12px; color: var(--muted); }
-    .shop-item .owned { font-size: 11px; color: #cfe6bf; min-height: 14px; }
-    .shop-item .price { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #ffd95a; }
-    .shop-item .price .coin { width: 14px; height: 14px; }
-    .shop-item.poor .price { color: #ff8a80; }
-
-    .market-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
-    .market-body .rate { font-size: 13px; color: var(--muted); }
-    .market-body .rate b { color: #ffd95a; }
-    .auto-row { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-    .auto-hint { flex: 1; min-width: 160px; font-size: 12px; color: var(--muted); line-height: 1.4; }
-    .market-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .market-row input {
-      flex: 1;
-      min-width: 120px;
-      font: inherit;
-      font-size: 15px;
-      color: var(--text);
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 8px 12px;
-    }
-    .market-get { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; color: #ffd95a; }
-    .market-get .label { font-weight: 500; font-size: 13px; color: var(--muted); }
-
-    .tree-confirm-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
-    .tree-confirm-body p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
-    .tree-confirm-body p b { color: #ffd95a; }
-    .tree-confirm-actions { display: flex; gap: 10px; }
-    .tree-confirm-actions .btn { flex: 1; }
-
-    .sidebar {
-      position: sticky;
-      top: 16px;
-      display: flex;
-      flex-direction: column;
-      max-height: calc(100vh - 32px);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: rgba(20, 28, 18, 0.85);
-      overflow: hidden;
-      transition: border-color 0.15s, background 0.15s;
-    }
-
-    .sidebar.danger {
-      border-color: #e5534b;
-      background: rgba(80, 22, 20, 0.85);
-    }
-
-    .sidebar-head {
-      padding: 14px 16px 12px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .sidebar-head h2 {
-      margin: 0 0 4px;
-      font-size: 15px;
-      letter-spacing: 0.02em;
-    }
-
-    .sidebar-head p {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--muted);
-    }
-
-    .sidebar-head .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .sidebar-head button {
-      font: inherit;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 4px 10px;
-      cursor: pointer;
-    }
-
-    .sidebar-head button:hover { background: rgba(255, 255, 255, 0.12); }
-
-    #palette {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      padding: 10px;
-      overflow-y: auto;
-    }
-
-    .item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 6px 4px 8px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: rgba(94, 172, 65, 0.18);
-      cursor: grab;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: pan-y;
-    }
-
-    .item:hover {
-      background: rgba(94, 172, 65, 0.32);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    .item img {
-      width: 100%;
-      height: auto;
-      pointer-events: none;
-      -webkit-user-drag: none;
-    }
-
-    .item span {
-      margin-top: 2px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .gold {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      padding: 8px 12px;
-      border: 1px solid rgba(255, 207, 74, 0.35);
-      border-radius: 10px;
-      background: rgba(255, 207, 74, 0.1);
-      font-size: 18px;
-      font-weight: 700;
-      color: #ffd95a;
-    }
-
-    .gold.grains {
-      margin-left: 8px;
-      border-color: rgba(230, 180, 60, 0.35);
-      background: rgba(230, 180, 60, 0.1);
-      color: #f3d27a;
-    }
-
-    .gold.pop {
-      margin-left: 8px;
-      border-color: rgba(120, 200, 255, 0.35);
-      background: rgba(120, 200, 255, 0.1);
-      color: #9fd8ff;
-    }
-    .pop-ico { flex: none; }
-
-    .coin {
-      display: inline-block;
-      width: 20px;
-      height: 20px;
-      flex: none;
-      object-fit: contain;
-      vertical-align: middle;
-    }
-
-    .coin.default {
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fff2a8, #f3b81f 60%, #b97d0c);
-      border: 2px solid #8a5a06;
-      box-sizing: border-box;
-    }
-
-    .item .price {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-top: 3px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #ffd95a;
-    }
-
-    .item .price .coin { width: 14px; height: 14px; }
-
-    .item.locked {
-      opacity: 0.45;
-      cursor: not-allowed;
-      filter: grayscale(0.6);
-    }
-
-    .item.locked .price { color: #ff8a80; }
-
-    #toast {
-      position: fixed;
-      left: 50%;
-      bottom: 24px;
-      transform: translateX(-50%);
-      padding: 8px 14px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.8);
-      color: #fff;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      z-index: 1100;
-    }
-
-    #toast.show { opacity: 1; }
-
-    #ghost {
-      position: fixed;
-      left: 0;
-      top: 0;
-      z-index: 1000;
-      pointer-events: none;
-      opacity: 0.85;
-      display: none;
-    }
-
-    body.dragging, body.dragging * { cursor: grabbing !important; }
-
-    header { margin-bottom: 20px; }
-
-    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
-    .title-row .eyebrow { margin-bottom: 0; }
-    .volume { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-    .volume input { width: 90px; margin: 0; accent-color: #6fc255; cursor: pointer; }
-
-    .eyebrow {
-      font-size: 11px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      font-size: clamp(26px, 4vw, 40px);
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-    }
-
-    h1 .badge {
-      display: inline-block;
-      vertical-align: middle;
-      margin-left: 8px;
-      padding: 4px 9px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: #cfe6bf;
-      background: rgba(98, 177, 72, 0.12);
-    }
-
-    .lede {
-      margin: 0;
-      max-width: 690px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .viewport {
-      position: relative;
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      overflow: hidden;
-      border-radius: 18px;
-    }
-
-    .viewport .canvas-wrap { transform-origin: 0 0; will-change: transform; max-width: none; margin: 0; }
-    .viewport.zoomed #overlay { cursor: grab; }
-
-    .hud {
-      position: relative;
-      width: min(360px, 100%);
-      padding: 8px 10px 9px;
-      border: 2px solid #6d4b8f;
-      border-radius: 6px;
-      background: linear-gradient(#2d1b3d, #1f1230);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-      pointer-events: none;
-      user-select: none;
-    }
-
-    .hud-name {
-      margin-bottom: 6px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      color: #f3e8ff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
-    }
-
-    .hud-xp {
-      position: relative;
-      height: 16px;
-      border: 1px solid #0d0715;
-      border-radius: 3px;
-      background: #120a1c;
-      overflow: hidden;
-    }
-
-    .hud-xp-fill {
-      height: 100%;
-      width: 0;
-      background: linear-gradient(#5fd0e8, #2a86b4);
-      transition: width 0.3s ease;
-    }
-
-    .hud-xp-text {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: #fff;
-      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
-    }
-
-    .zoom-ctl {
-      position: absolute;
-      right: 10px;
-      bottom: 10px;
-      z-index: 5;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .zoom-ctl .btn { background: rgba(16, 21, 15, 0.8); min-width: 44px; }
-
-    .canvas-wrap {
-      position: relative;
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-    }
-
-    #map {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 18px;
-    }
-
-    #buildings {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
-    #overlay {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    footer {
-      margin-top: 16px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    @media (max-width: 900px) {
-      .layout, body.editing .layout { grid-template-columns: 1fr; }
-      .chat { position: static; height: 360px; }
-      .sidebar { position: static; max-height: 360px; }
-      #palette { grid-template-columns: repeat(4, 1fr); }
-    }
-
-    @media (max-width: 640px) {
-      body { padding: 20px 14px; }
-      #palette { grid-template-columns: repeat(3, 1fr); }
-    }
-    .chat { position: sticky; top: 16px; display: flex; flex-direction: column; height: calc(100vh - 32px); max-height: 720px;
-      border: 1px solid var(--line); border-radius: 16px; background: rgba(20, 28, 18, 0.85); overflow: hidden; }
-    .chat-tabs { display: flex; border-bottom: 1px solid var(--line); }
-    .chat-tabs button { flex: 1; position: relative; font: inherit; font-weight: 700; font-size: 13px; color: var(--muted);
-      background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 8px; cursor: pointer; }
-    .chat-tabs button.on { color: var(--text); border-bottom-color: #6fc255; }
-    #friendBadge { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 5px; border-radius: 9px;
-      background: #e5483c; color: #fff; font-size: 11px; line-height: 16px; }
-    #chatLog, #friendsPane { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
-    #chatLog[hidden], #friendsPane[hidden], #chatForm[hidden], #addFriendRow[hidden], #chatStatus[hidden], #friendBadge[hidden] { display: none; }
-    .chat-msg { font-size: 13px; line-height: 1.45; margin-bottom: 6px; overflow-wrap: anywhere; }
-    .chat-who { font: inherit; font-weight: 700; color: #ffd95a; background: none; border: 0; padding: 0; cursor: pointer; }
-    .chat-msg.mine .chat-who { color: #9fe07f; cursor: default; }
-    .chat-who:hover { text-decoration: underline; }
-    .chat-body { color: var(--text); }
-    #chatStatus { padding: 6px 12px; font-size: 12px; color: #f0b24a; }
-    #chatForm { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
-    .chat input[type=text] { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text);
-      background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
-    .chat-foot { padding: 8px 10px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-    #addFriendRow { display: flex; gap: 6px; }
-    .chat-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
-    .chat-note.err { color: #ff8a80; }
-    .chat-h { margin: 8px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-    .friend-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; font-size: 13px; }
-    .friend-row .btn { margin-left: 4px; }
-    .battle-btn { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30; padding: 14px 12px;
-      font: inherit; font-weight: 800; font-size: 14px; color: #fff; cursor: pointer; border-radius: 14px;
-      background: linear-gradient(#d9532f, #a8321a); border: 1px solid #ff9a7a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
-    .battle-btn:hover { filter: brightness(1.12); }
-    body.battle .battle-btn, body.battle #editBtn, body.battle #shopBtn, body.battle #trainPanel { display: none !important; }
-    #battleHud { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 14px;
-      padding: 8px 16px; border-radius: 12px; background: rgba(16, 21, 15, 0.94); border: 1px solid #ff9a7a; font-weight: 700; font-size: 14px; }
-    #battleHud[hidden], #battleTray[hidden] { display: none; }
-    #battleTimer { font-size: 24px; font-variant-numeric: tabular-nums; color: #ffd95a; }
-    #battleTimer.low { color: #ff5a4a; }
-    #battleDestroy { color: #9fe07f; }
-    .stars { white-space: nowrap; font-size: 22px; line-height: 1; letter-spacing: 2px; }
-    .stars i { font-style: normal; color: rgba(255, 255, 255, 0.22); }
-    .stars i.on { color: #ffd95a; text-shadow: 0 0 8px rgba(255, 200, 60, 0.6); }
-    .stars.big { font-size: 52px; text-align: center; }
-    #battleTray { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px;
-      max-width: calc(100vw - 24px); overflow-x: auto; padding: 8px; border-radius: 14px; background: rgba(16, 21, 15, 0.94);
-      border: 1px solid var(--line); font-size: 13px; }
-    .unit-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; font: inherit; font-size: 12px;
-      font-weight: 700; color: var(--text); cursor: pointer; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 2px solid transparent; }
-    .unit-card.on { border-color: #ffd95a; background: rgba(255, 217, 90, 0.16); }
-    @media (max-width: 640px) { .battle-btn { top: auto; bottom: 90px; transform: none; padding: 10px; } }
-    #trainPanel { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
-      width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px;
-      background: rgba(16, 21, 15, 0.94); color: #fff; text-align: center; font-size: 13px; line-height: 2.4; }
-    #trainPanel[hidden] { display: none; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#3f7a27">
+  <title>Clash of Trash</title>
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="preload" href="/api/buildings" as="fetch" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-  <main class="app">
-    <header>
-      <div class="title-row">
-        <div class="eyebrow">Clash of Trash &middot; level draft</div>
-        <label class="volume" title="Volume">
-          <span id="volumeIcon" aria-hidden="true">&#128266;</span>
-          <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
-        </label>
-      </div>
-      <div class="hud" aria-label="Player">
-        <div class="hud-name" id="hudName">Player</div>
+  <div id="loading" aria-hidden="true">
+    <div class="logo">Clash<small>of</small>Trash</div>
+    <div class="bar"><i></i></div>
+  </div>
+
+  <!-- the village -->
+  <div class="viewport" id="viewport">
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="map" aria-label="Your village, a 32 by 32 tile grassland"></canvas>
+      <canvas id="buildings"></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+  </div>
+
+  <!-- top-left: player -->
+  <div class="hud-layer hud-tl">
+    <div class="player" aria-label="Player">
+      <div class="lvl" title="Experience level"><span id="hudLevel">1</span></div>
+      <div class="player-info">
+        <div class="hud-name" id="hudName">Chief</div>
         <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">
           <div class="hud-xp-fill" id="hudXpFill"></div>
-          <div class="hud-xp-text" id="hudXpText">Lv 1</div>
+          <div class="hud-xp-text" id="hudXpText">0 / 100 XP</div>
         </div>
       </div>
-    </header>
+    </div>
+    <div class="chips">
+      <span class="chip" id="count">0 placed</span>
+      <span class="chip" id="treeCount" title="Trees grow 3 per day. Tap one to cut it for 100 gold.">Trees 0/8</span>
+    </div>
+  </div>
 
-    <div class="toolbar">
-      <div class="gold" title="Your gold"><span id="coin"></span><span id="gold">0</span></div>
-      <div class="gold grains" title="Your grains (produced by Farms)"><span id="grainCoin"></span><span id="grains">0</span></div>
-      <div class="gold pop" id="popBox" title="Population (each placed House adds +5)">
-        <svg class="pop-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <circle cx="8" cy="8" r="3.2" fill="currentColor"/>
-          <path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor"/>
-          <circle cx="17" cy="9" r="2.6" fill="currentColor" opacity=".75"/>
-          <path d="M14.8 14.3c.7-.2 1.4-.3 2.2-.3 2.8 0 5 2 5 5.2V20h-6.2c0-2.3-.4-4-1-5.7z" fill="currentColor" opacity=".75"/>
-        </svg>
+  <!-- top-right: resources + settings -->
+  <div class="hud-layer hud-tr">
+    <div class="resources">
+      <div class="res gold-res" title="Gold"><span id="gold">0</span><span id="coin"></span></div>
+      <div class="res grains" title="Grains (made by Farms)"><span id="grains">0</span><span id="grainCoin"></span></div>
+      <div class="res pop" id="popBox" title="Population (each placed House adds +5)">
         <span id="pop">5 / 20</span>
+        <svg class="pop-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="8" cy="8" r="3.4" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <circle cx="17" cy="9" r="2.8" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <path d="M14.8 14.3c.7-.2 1.4-.3 2.2-.3 2.8 0 5 2 5 5.2V20h-6.2c0-2.3-.4-4-1-5.7z" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+        </svg>
       </div>
-      <span class="count" id="count">0 placed</span>
-      <span class="count" id="treeCount" title="Auto-grown trees (3 per day). Cut one for 100 gold.">Trees 0/8</span>
-      <span class="spacer"></span>
-      <button type="button" class="btn primary" id="shopBtn">Shop</button>
-      <button type="button" class="btn" id="editBtn">Edit Base</button>
-      <span class="who" id="who" hidden></span>
-      <button type="button" class="btn small" id="logoutBtn" hidden>Log out</button>
     </div>
-
-    <div class="layout">
-      <aside class="chat" id="chat" aria-label="Global chat">
-        <div class="chat-tabs">
-          <button type="button" id="chatTabGlobal" class="on">Global Chat</button>
-          <button type="button" id="chatTabFriends">Friends<span id="friendBadge" hidden>0</span></button>
-        </div>
-        <div id="chatStatus"></div>
-        <div id="chatLog" aria-live="polite"></div>
-        <div id="friendsPane" hidden></div>
-        <form id="chatForm" autocomplete="off">
-          <input type="text" id="chatInput" maxlength="300" placeholder="Log in to chat" disabled>
-          <button type="submit" class="btn small primary">Send</button>
-        </form>
-        <div class="chat-foot">
-          <div id="addFriendRow" hidden>
-            <input type="text" id="addFriendInput" maxlength="32" placeholder="Player username">
-            <button type="button" class="btn small primary" id="addFriendSend">Send</button>
-          </div>
-          <div id="addFriendMsg" class="chat-note"></div>
-          <button type="button" class="btn" id="addFriendBtn" disabled>+ Add Friend</button>
-        </div>
-      </aside>
-
-      <aside class="sidebar" id="sidebar">
-        <div class="sidebar-head">
-          <h2>My Buildings</h2>
-          <p>Buildings you own and haven&rsquo;t placed yet. Drag one onto the field. Drag a placed building back here to store it. Need more? Open the Shop.</p>
-        </div>
-        <div id="palette" aria-label="Available buildings"></div>
-      </aside>
-
-      <div class="viewport" id="viewport">
-        <div class="canvas-wrap" id="canvasWrap">
-          <canvas id="map" aria-label="Isometric 32 by 32 plain grassland"></canvas>
-          <canvas id="buildings"></canvas>
-          <canvas id="overlay"></canvas>
-        </div>
-        <div class="zoom-ctl" aria-label="Zoom">
-          <button type="button" class="btn small" id="zoomIn" title="Zoom in">+</button>
-          <button type="button" class="btn small" id="zoomOut" title="Zoom out">&minus;</button>
-          <button type="button" class="btn small" id="zoomReset" title="Reset zoom"><span id="zoomLevel">100%</span></button>
+    <div style="position:relative">
+      <button type="button" class="btn gear" id="gearBtn" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" stroke="#1b0f05" stroke-width="1.4" d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>
+      </button>
+      <div class="panel settings" id="settings" hidden>
+        <div class="panel-head"><h2>Settings</h2></div>
+        <div class="settings-body">
+          <label class="volume" title="Music and sound volume">
+            <span id="volumeIcon" aria-hidden="true">&#128266;</span>
+            <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
+          </label>
+          <span class="who" id="who" hidden></span>
+          <button type="button" class="btn danger small" id="logoutBtn" hidden>Log out</button>
         </div>
       </div>
     </div>
-    <div id="trainPanel" hidden>
-      <b id="trainTitle"></b> <span id="trainInfo"></span><br>
-      <button type="button" class="btn small primary" id="trainBtn">Train</button>
-      <button type="button" class="btn small" id="trainClose">Close</button>
-    </div>
-    <div class="modal" id="shop" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Shop">
-        <div class="modal-head">
-          <h2>Shop</h2>
-          <div class="gold" title="Your gold"><span id="shopCoin"></span><span id="shopGold">0</span></div>
-          <div class="gold grains" title="Your grains"><span id="shopGrainCoin"></span><span id="shopGrains">0</span></div>
-          <button type="button" class="btn small" id="shopClose">Close</button>
+  </div>
+
+  <!-- right edge: zoom -->
+  <div class="hud-layer zoom-ctl" aria-label="Zoom">
+    <button type="button" class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+    <button type="button" class="btn" id="zoomOut" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn" id="zoomReset" title="Back to the whole village"><span id="zoomLevel">100%</span></button>
+  </div>
+
+  <!-- bottom-left: attack -->
+  <div class="hud-layer hud-bl">
+    <button type="button" class="btn attack-btn" id="battleBtn" title="Find a base to raid with your trained troops">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2.2" stroke-linejoin="round">
+          <path fill="#e8eef5" d="M8 5l4-1 22 22-3 3L9 9z"/>
+          <path fill="#e8eef5" d="M40 5l-4-1-22 22 3 3L39 9z"/>
+          <path fill="#ffc21a" d="M29 27l6-6 3 3-6 6zM19 27l-6-6-3 3 6 6z"/>
+          <path fill="#9c5b20" d="M33 31l3-3 6 6-3 3zM15 31l-3-3-6 6 3 3z"/>
+        </g>
+      </svg>
+      Attack!
+    </button>
+  </div>
+
+  <!-- bottom-right: edit + shop -->
+  <div class="hud-layer hud-br">
+    <button type="button" class="btn blue edit-btn" id="editBtn" title="Move, place and store buildings">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round"><path fill="#c98a4a" d="M6 24l12-12 3 3L9 27z"/><path fill="#dfe6ee" d="M15 5l9 1 3 6-4 2-3-4-4 4-3-3z"/></g></svg>
+      <span class="lbl">Edit</span>
+    </button>
+    <button type="button" class="btn gold shop-btn" id="shopBtn" title="Buy buildings">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#1b0f05" stroke-width="2.4" stroke-linejoin="round"><path fill="#fff" d="M4 8h7l5 22h22l5-16H13"/><circle cx="19" cy="38" r="4" fill="#fff"/><circle cx="35" cy="38" r="4" fill="#fff"/><path fill="#5fb51b" d="M18 16h22l-3 10H20z"/></g></svg>
+      Shop
+    </button>
+  </div>
+
+  <!-- chat drawer (left edge) -->
+  <aside class="chat panel" id="chat" aria-label="Chat">
+    <button type="button" class="btn blue chat-toggle" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="Open chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" stroke="#1b0f05" stroke-width="1.6" stroke-linejoin="round" d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+      Chat
+      <span class="dot" id="chatDot" hidden>0</span>
+    </button>
+    <div class="chat-inner">
+      <div class="chat-tabs">
+        <button type="button" id="chatTabGlobal" class="on">Global</button>
+        <button type="button" id="chatTabFriends">Friends<span id="friendBadge" hidden>0</span></button>
+      </div>
+      <div id="chatStatus"></div>
+      <div id="chatLog" aria-live="polite"></div>
+      <div id="friendsPane" hidden></div>
+      <form id="chatForm" autocomplete="off">
+        <input type="text" class="field" id="chatInput" maxlength="300" placeholder="Log in to chat" disabled>
+        <button type="submit" class="btn small primary">Send</button>
+      </form>
+      <div class="chat-foot">
+        <div id="addFriendRow" hidden>
+          <input type="text" class="field" id="addFriendInput" maxlength="32" placeholder="Chief's username">
+          <button type="button" class="btn small primary" id="addFriendSend">Send</button>
         </div>
-        <div id="shopGrid"></div>
+        <div id="addFriendMsg" class="chat-note"></div>
+        <button type="button" class="btn small blue" id="addFriendBtn" disabled>+ Add friend</button>
       </div>
     </div>
-    <div class="modal" id="market" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Town Hall market" style="width:min(460px,100%)">
-        <div class="modal-head">
-          <h2>Town Hall &middot; Sell Grains</h2>
-          <button type="button" class="btn small" id="marketClose">Close</button>
+  </aside>
+
+  <!-- Edit mode -->
+  <div class="edit-banner" aria-live="polite">Edit mode<small>Drag buildings to move them. Drop one on the tray to store it.</small></div>
+  <aside class="sidebar panel" id="sidebar">
+    <div class="sidebar-head">
+      <h2>Storage</h2>
+      <p>Bought but not placed. Drag one onto your village.</p>
+    </div>
+    <div id="palette" aria-label="Buildings in storage"></div>
+  </aside>
+
+  <!-- training panel -->
+  <div id="trainPanel" class="panel" hidden>
+    <b id="trainTitle"></b>
+    <span id="trainInfo"></span>
+    <div class="train-actions">
+      <button type="button" class="btn primary" id="trainBtn">Train</button>
+      <button type="button" class="btn" id="trainClose">Close</button>
+    </div>
+  </div>
+
+  <!-- shop -->
+  <div class="modal" id="shop" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+      <div class="panel-head modal-head">
+        <h2 id="shopTitle">Shop</h2>
+        <div class="res gold-res" title="Gold"><span id="shopGold">0</span><span id="shopCoin"></span></div>
+        <div class="res grains" title="Grains"><span id="shopGrains">0</span><span id="shopGrainCoin"></span></div>
+        <button type="button" class="btn close" id="shopClose" aria-label="Close shop">&#10005;</button>
+      </div>
+      <div id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- Town Hall market -->
+  <div class="modal" id="market" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="marketTitle" style="width:min(480px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="marketTitle">Town Hall market</h2>
+        <button type="button" class="btn close" id="marketClose" aria-label="Close market">&#10005;</button>
+      </div>
+      <div class="market-body">
+        <div class="market-row">
+          <div class="res gold-res" title="Gold"><span id="marketGold">0</span><span id="marketGoldCoin"></span></div>
+          <div class="res grains" title="Grains"><span id="marketGrains">0</span><span id="marketGrainCoin"></span></div>
         </div>
-        <div class="market-body">
-          <div class="market-row">
-            <div class="gold" style="margin-top:0" title="Your gold"><span id="marketGoldCoin"></span><span id="marketGold">0</span></div>
-            <div class="gold grains" style="margin-top:0;margin-left:0" title="Your grains"><span id="marketGrainCoin"></span><span id="marketGrains">0</span></div>
-          </div>
-          <div class="rate">Rate: <b id="marketRate"></b></div>
-          <div class="market-row auto-row">
-            <button type="button" class="btn small" id="autoSellBtn" aria-pressed="false">Auto-sell: OFF</button>
-            <span class="auto-hint" id="autoSellHint">Turn on to sell grains for gold automatically.</span>
-          </div>
-          <div class="market-row">
-            <input type="number" id="marketAmount" min="0" step="1" placeholder="Grains to sell" inputmode="numeric">
-            <button type="button" class="btn small" data-sell="100">100</button>
-            <button type="button" class="btn small" data-sell="1000">1,000</button>
-            <button type="button" class="btn small" data-sell="max">Max</button>
-          </div>
-          <div class="market-get"><span class="label">You get</span><span id="marketGet">0</span><span class="label">gold</span></div>
-          <button type="button" class="btn primary" id="marketSell" disabled>Sell</button>
+        <div class="rate">Rate: <b id="marketRate"></b></div>
+        <div class="market-row auto-row">
+          <button type="button" class="btn small" id="autoSellBtn" aria-pressed="false">Auto-sell: OFF</button>
+          <span class="auto-hint" id="autoSellHint">Turn on to sell grains for gold automatically.</span>
+        </div>
+        <div class="market-row">
+          <input type="number" class="field" id="marketAmount" min="0" step="1" placeholder="Grains to sell" inputmode="numeric">
+          <button type="button" class="btn small" data-sell="100">100</button>
+          <button type="button" class="btn small" data-sell="1000">1,000</button>
+          <button type="button" class="btn small" data-sell="max">Max</button>
+        </div>
+        <div class="market-get"><span class="label">You get</span><span id="marketGet">0</span><span class="label">gold</span></div>
+        <button type="button" class="btn primary" id="marketSell" disabled>Sell grains</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- cut tree -->
+  <div class="modal" id="treeConfirm" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="treeTitle" style="width:min(400px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="treeTitle">Cut tree</h2>
+        <button type="button" class="btn close" id="treeConfirmClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body">
+        <p>Cutting this tree costs <b>100 gold</b> and takes <b>10 seconds</b>.</p>
+        <div><div class="res gold-res" title="Your gold"><span id="treeConfirmGold">0</span><span id="treeConfirmCoin"></span></div></div>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="treeCancel">Keep it</button>
+          <button type="button" class="btn primary" id="treeCut">Cut for 100 gold</button>
         </div>
       </div>
     </div>
-    <div class="modal" id="treeConfirm" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Cut tree" style="width:min(400px,100%)">
-        <div class="modal-head">
-          <h2>Cut Tree</h2>
-          <button type="button" class="btn small" id="treeConfirmClose">Close</button>
-        </div>
-        <div class="tree-confirm-body">
-          <p>Cutting this tree costs <b>100 gold</b> and takes <b>10 seconds</b>.</p>
-          <div class="gold" style="margin-top:0" title="Your gold"><span id="treeConfirmCoin"></span><span id="treeConfirmGold">0</span></div>
-          <div class="tree-confirm-actions">
-            <button type="button" class="btn" id="treeCancel">Cancel</button>
-            <button type="button" class="btn primary" id="treeCut">Cut Tree (-100 gold)</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <button type="button" class="battle-btn" id="battleBtn" title="Find a base to attack with your trained units">&#9876;&#65039; Search Battle</button>
+  </div>
 
-    <div class="modal" id="battleFound" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Search battle" style="width:min(420px,100%)">
-        <div class="modal-head"><h2>Search Battle</h2></div>
-        <div class="tree-confirm-body">
-          <p id="battleFoundText">Searching...</p>
-          <p>You have <b>1 minute</b> to attack. Units you deploy are removed from your army afterwards.</p>
-          <div class="tree-confirm-actions">
-            <button type="button" class="btn" id="battleCancel">Cancel</button>
-            <button type="button" class="btn" id="battleNext">Next</button>
-            <button type="button" class="btn primary" id="battleAttack" disabled>Attack!</button>
-          </div>
+  <!-- battle: search -->
+  <div class="modal" id="battleFound" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="foundTitle" style="width:min(440px,100%)">
+      <div class="panel-head modal-head"><h2 id="foundTitle">Find a match</h2></div>
+      <div class="tree-confirm-body">
+        <p id="battleFoundText">Searching…</p>
+        <p>You have <b>1 minute</b> to raid. Troops you deploy are used up.</p>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="battleCancel">Cancel</button>
+          <button type="button" class="btn blue" id="battleNext">Next base</button>
+          <button type="button" class="btn danger" id="battleAttack" disabled>Attack!</button>
         </div>
       </div>
     </div>
+  </div>
 
-    <div id="battleHud" hidden>
-      <span id="battleVs"></span>
-      <span id="battleTimer">1:00</span>
-      <span id="battleDestroy">0% destroyed</span>
-      <span id="battleStars" class="stars" role="img"></span>
-      <button type="button" class="btn small" id="battleEnd">End Battle</button>
-    </div>
-    <div id="battleTray" hidden></div>
+  <!-- battle: HUD (children are placed around the screen by game.css) -->
+  <div id="battleHud" hidden>
+    <span id="battleVs"></span>
+    <span id="battleTimer">1:00</span>
+    <span id="battleDestroy">0% destroyed</span>
+    <span id="battleStars" class="stars" role="img"></span>
+    <button type="button" class="btn danger" id="battleEnd">End battle</button>
+  </div>
+  <div id="battleTray" hidden></div>
 
-    <div class="modal" id="battleResult" hidden>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Battle result" style="width:min(400px,100%)">
-        <div class="modal-head"><h2 id="battleResultTitle">Battle over</h2></div>
-        <div class="tree-confirm-body">
-          <div id="battleResultStars" class="stars big" role="img"></div>
-          <p id="battleResultText"></p>
-          <button type="button" class="btn primary" id="battleResultClose">Return home</button>
-        </div>
+  <!-- battle: result -->
+  <div class="modal" id="battleResult" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="battleResultTitle" style="width:min(420px,100%)">
+      <div class="panel-head modal-head"><h2 id="battleResultTitle">Battle over</h2></div>
+      <div class="tree-confirm-body">
+        <div id="battleResultStars" class="stars big" role="img"></div>
+        <p id="battleResultText"></p>
+        <button type="button" class="btn primary" id="battleResultClose">Return home</button>
       </div>
     </div>
+  </div>
 
-    <div id="toast"></div>
-    <img id="ghost" alt="" draggable="false">
+  <div id="toast" role="status"></div>
+  <img id="ghost" alt="" draggable="false">
 
-    <footer>32 &times; 32 tiles &middot; 1024 buildable tiles &middot; plain grass &middot; trees grow 3 per day (max 8) &mdash; click one to cut it for 100 gold in 10 seconds</footer>
-  </main>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="grassland.js"></script>
-  <script src="render.js"></script>
-  <script src="sfx.js"></script>
-  <script src="army.js"></script>
-  <script src="game.js"></script>
-  <script src="zoom.js"></script>
-  <script src="chat.js"></script>
-  <script src="auth.js"></script>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js" defer></script>
+  <script src="grassland.js" defer></script>
+  <script src="render.js" defer></script>
+  <script src="sfx.js" defer></script>
+  <script src="army.js" defer></script>
+  <script src="game.js" defer></script>
+  <script src="zoom.js" defer></script>
+  <script src="chat.js" defer></script>
+  <script src="ui.js" defer></script>
+  <script src="auth.js" defer></script>
 </body>
 </html>

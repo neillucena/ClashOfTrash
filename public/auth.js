@@ -1,16 +1,32 @@
-/* Game page: requires a Supabase login (redirects to /login.html) and syncs the cloud save. */
+/* Game page: requires a Supabase login (redirects to /login.html) and syncs the cloud save.
+
+   Cloud-save traffic is kept small:
+   - the game saves locally every 5 s, but the cloud only gets a write when something that matters changed
+     (gold, buildings, army, trees...). Grains alone don't count: the game recomputes Farm output from
+     updated_at when it loads, so the number in the cloud is still right.
+   - at most one write every MIN_PUSH_MS.
+   - when the tab is hidden or closed, the latest save is sent at once with fetch({ keepalive }) so it
+     still arrives while the page is going away. */
 (function () {
   'use strict';
+
+  var MIN_PUSH_MS = 10000;
 
   var gate = document.getElementById('auth-gate');
   var whoEl = document.getElementById('who');
   var logoutBtn = document.getElementById('logoutBtn');
   var toastEl = document.getElementById('toast');
 
+  var cfg = null;
   var sb = null;
   var user = null;
+  var token = null;        // current access token, for keepalive writes
+  var synced = false;      // only upload after this account's cloud save has been loaded
+  var pending = null;      // newest snapshot not yet uploaded
+  var lastKey = '';        // fingerprint of the last uploaded snapshot
+  var lastPushAt = 0;
   var pushTimer = null;
-  var synced = false; // only upload after this account's cloud save has been loaded
+  var inFlight = false;
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -18,7 +34,10 @@
     if (window.Game.ready) go(); else window.Game.onReady = go;
   }
 
-  function show() { if (gate) { gate.remove(); gate = null; } }
+  function show() {
+    if (gate) { gate.remove(); gate = null; }
+    document.body.classList.add('ready');
+  }
   setTimeout(show, 6000); // never leave the page blank
 
   function toast(t) {
@@ -29,42 +48,96 @@
 
   function toLogin() { location.replace('/login.html'); }
 
+  function displayName() {
+    return (user.user_metadata && user.user_metadata.username) || (user.email || '').split('@')[0];
+  }
+
   function render() {
     var on = !!user;
     whoEl.hidden = !on;
     logoutBtn.hidden = !on;
-    if (on) whoEl.textContent = (user.user_metadata && user.user_metadata.username) || user.email;
-    if (on && window.Game && window.Game.setName) {
-      window.Game.setName((user.user_metadata && user.user_metadata.username) || (user.email || '').split('@')[0]);
-    }
+    if (on) whoEl.textContent = displayName();
+    if (on && window.Game && window.Game.setName) window.Game.setName(displayName());
   }
 
   /* ---------- cloud save ---------- */
 
-  function push(data) {
-    if (!sb || !user || !synced) return;
-    sb.from('saves').upsert({
+  function row(data) {
+    return {
       user_id: user.id,
       username: (user.user_metadata && user.user_metadata.username) || null,
-      gold: Math.floor(data.gold),
-      grains: Math.floor(data.grains || 0),
+      gold: Math.max(0, Math.floor(data.gold)),
+      grains: Math.max(0, Math.floor(data.grains || 0)),
       inv: data.inv,
       placed: data.placed
-    }).then(function (r) { if (r.error) console.warn('Cloud save failed', r.error.message); });
+    };
   }
+
+  /* Everything except the clock and the slowly growing grains. */
+  function fingerprint(data) {
+    return JSON.stringify([Math.floor(data.gold), data.inv, data.placed]);
+  }
+
+  function upload(data) {
+    if (!sb || !user || !synced || inFlight) return;
+    inFlight = true;
+    lastPushAt = Date.now();
+    var key = fingerprint(data);
+    sb.from('saves').upsert(row(data)).then(function (r) {
+      inFlight = false;
+      if (r.error) { console.warn('Cloud save failed', r.error.message); return; }
+      lastKey = key;
+      if (pending && fingerprint(pending) !== lastKey) schedule();
+    }, function () { inFlight = false; });
+  }
+
+  function schedule() {
+    if (pushTimer) return;
+    var wait = Math.max(1500, MIN_PUSH_MS - (Date.now() - lastPushAt));
+    pushTimer = setTimeout(function () {
+      pushTimer = null;
+      if (pending && fingerprint(pending) !== lastKey) upload(pending);
+    }, wait);
+  }
+
+  /* Page is being hidden or closed: send the newest save right now, even if the page unloads. */
+  function flush() {
+    if (!synced || !pending || !token || !cfg) return;
+    if (fingerprint(pending) === lastKey) return;
+    clearTimeout(pushTimer); pushTimer = null;
+    try {
+      fetch(cfg.supabaseUrl + '/rest/v1/saves?on_conflict=user_id', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.supabaseAnonKey,
+          Authorization: 'Bearer ' + token,
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify(row(pending))
+      });
+      lastKey = fingerprint(pending);
+      lastPushAt = Date.now();
+    } catch (e) { /* the regular push will retry next time */ }
+  }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
 
   function pull() {
     if (!sb || !user) return;
     sb.from('saves').select('gold, grains, inv, placed, updated_at').eq('user_id', user.id).maybeSingle()
       .then(function (r) {
-        if (r.error) { toast('Could not load cloud save'); show(); return; } // stay un-synced so we never overwrite it
-        var row = r.data;
+        if (r.error) { toast('Could not load your village from the cloud'); show(); return; } // stay un-synced so we never overwrite it
+        var data = r.data;
         synced = true;
-        if (!row || !row.placed || !row.placed.length) {
+        if (!data || !data.placed || !data.placed.length) {
           window.Game.reset(); // brand-new account: start a fresh world
-          push(window.Game.snapshot());
+          pending = window.Game.snapshot();
+          upload(pending);
         } else {
-          window.Game.load({ gold: row.gold, grains: row.grains, inv: row.inv, placed: row.placed, savedAt: Date.parse(row.updated_at) || 0 });
+          window.Game.load({ gold: data.gold, grains: data.grains, inv: data.inv, placed: data.placed, savedAt: Date.parse(data.updated_at) || 0 });
+          lastKey = fingerprint(window.Game.snapshot()); // what we just loaded is already in the cloud
         }
         show();
       });
@@ -74,29 +147,43 @@
     synced = false;
     window.Game.setUser(user.id, true); // separate local slot per account (starts empty until the cloud save loads)
     window.Game.onSave = function (data) {
-      clearTimeout(pushTimer);
-      pushTimer = setTimeout(function () { push(data); }, 1500);
+      pending = data;
+      if (synced && fingerprint(data) !== lastKey) schedule();
     };
     pull();
   }
 
   logoutBtn.addEventListener('click', function () {
     if (!sb) return;
+    flush();
     sb.auth.signOut().then(toLogin);
   });
 
   /* ---------- boot ---------- */
 
-  fetch('/api/config')
-    .then(function (r) { return r.json(); })
+  function getConfig() {
+    if (window.__CONFIG__) return Promise.resolve(window.__CONFIG__); // set by /config.js, no extra request
+    return fetch('/api/config').then(function (r) { return r.json(); });
+  }
+
+  getConfig()
     .then(function (c) {
+      cfg = c;
       if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) { playLocal(); return; } // not configured: play locally
-      sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
+      sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
+        auth: { persistSession: true, autoRefreshToken: true },
+        realtime: { params: { eventsPerSecond: 5 } }
+      });
+      window.SB = sb; // shared client (chat uses the same connection)
       return sb.auth.getSession().then(function (r) {
         if (!r.data.session) { toLogin(); return; }
         user = r.data.session.user;
+        token = r.data.session.access_token;
         render(); // the game stays hidden behind the gate until this account's save is loaded
-        sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') toLogin(); });
+        sb.auth.onAuthStateChange(function (event, session) {
+          if (session) token = session.access_token;
+          if (event === 'SIGNED_OUT') toLogin();
+        });
         if (window.Chat) window.Chat.start(sb, user);
         /* Battles: ask the database for another player's base (see find_opponent in supabase/schema.sql). */
         window.Game.findOpponent = function () {

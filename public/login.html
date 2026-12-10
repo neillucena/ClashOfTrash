@@ -2,134 +2,104 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log in &middot; Clash of Trash</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#69c3ff">
+  <title>Clash of Trash: log in</title>
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <style>
-    :root {
-      --bg: #10150f;
-      --text: #e9efe2;
-      --muted: #96a48c;
-      --line: rgba(255, 255, 255, 0.09);
-    }
-
-    * { box-sizing: border-box; }
-
     body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 32px 20px;
-      color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(1100px 650px at 80% -10%, rgba(74, 128, 60, 0.26), transparent 60%),
-        radial-gradient(900px 600px at 10% 110%, rgba(40, 74, 36, 0.35), transparent 60%),
-        var(--bg);
-    }
-
-    .wrap { width: min(420px, 100%); }
-
-    .eyebrow {
-      font-size: 11px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      font-size: clamp(28px, 5vw, 38px);
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-    }
-
-    .lede { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
-
-    .card {
+      min-height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 18px;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: rgba(20, 28, 18, 0.85);
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: calc(24px + var(--safe-t)) 18px calc(24px + var(--safe-b));
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse 60% 22% at 18% 100%, #4c9a2c 98%, transparent 100%),
+        radial-gradient(ellipse 70% 26% at 85% 102%, #3f8a25 98%, transparent 100%),
+        radial-gradient(ellipse 120% 30% at 50% 112%, #5fb33a 98%, transparent 100%),
+        radial-gradient(ellipse 14% 6% at 22% 22%, rgba(255, 255, 255, 0.9) 96%, transparent 100%),
+        radial-gradient(ellipse 10% 4.5% at 28% 20%, rgba(255, 255, 255, 0.9) 96%, transparent 100%),
+        radial-gradient(ellipse 16% 6% at 80% 14%, rgba(255, 255, 255, 0.85) 96%, transparent 100%),
+        linear-gradient(#5bb8f5, #a9e0ff 70%, #d6f2ff);
+      background-attachment: fixed;
     }
 
-    .tabs { display: flex; gap: 6px; }
+    .logo {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: clamp(56px, 13vw, 112px);
+      line-height: 0.86;
+      text-align: center;
+      color: var(--gold);
+      transform: rotate(-3deg);
+      text-shadow:
+        0 4px 0 #7a3d00, 4px 4px 0 #7a3d00, -4px 4px 0 #7a3d00, 4px -4px 0 #7a3d00, -4px -4px 0 #7a3d00,
+        0 8px 0 var(--outline), 5px 8px 0 var(--outline), -5px 8px 0 var(--outline), 0 14px 22px rgba(0, 0, 0, 0.35);
+    }
+    .logo small { display: block; font-size: 0.4em; color: #fff; }
 
-    .btn {
-      font: inherit;
-      font-weight: 600;
-      font-size: 14px;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 9px 16px;
+    .card { width: min(420px, 100%); overflow: hidden; }
+
+    .tabs { display: flex; gap: 6px; padding: 12px 12px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
+    .tabs button {
+      flex: 1;
+      padding: 10px 6px 9px;
+      font-family: var(--display);
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.8);
+      text-shadow: var(--stroke-sm);
+      background: var(--wood-700);
+      border: 2px solid var(--outline);
+      border-bottom: 0;
+      border-radius: 11px 11px 0 0;
       cursor: pointer;
     }
+    .tabs button.active { color: var(--ink); text-shadow: none; background: var(--parch); }
 
-    .btn:hover { background: rgba(255, 255, 255, 0.14); }
-    .tabs .btn { flex: 1; }
-    .btn.active { background: rgba(94, 172, 65, 0.32); border-color: rgba(255, 255, 255, 0.25); }
-    .btn.primary { background: #3f8a2c; border-color: #6fc255; }
-    .btn.primary:hover { background: #4aa034; }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 22px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-family: var(--display); font-size: 16px; color: var(--ink); }
+    .msg { min-height: 20px; font-size: 14px; line-height: 1.45; color: var(--green-lo); }
+    .msg:empty { display: none; }
+    .msg.err { color: var(--red-lo); }
+    .msg a { color: var(--blue-lo); }
+    #submit { min-height: 56px; font-size: 24px; border-width: 3px; border-radius: 14px; }
 
-    label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
-
-    input {
-      font: inherit;
-      font-size: 14px;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 10px 11px;
-    }
-
-    input:focus { outline: none; border-color: #6fc255; background: rgba(255, 255, 255, 0.09); }
-
-    .msg { min-height: 18px; font-size: 12px; line-height: 1.5; color: #ffd95a; }
-    .msg.err { color: #ff8a80; }
-    .msg a { color: #cfe6bf; }
-
-    footer { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; }
+    footer { font-size: 13px; color: #1f4c10; text-align: center; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <div class="eyebrow">Clash of Trash</div>
-    <h1>Welcome, chief</h1>
-    <p class="lede">Log in to build your base on the grassland. Your gold, grains and buildings are saved to your account.</p>
+  <h1 class="logo">Clash<small>of</small>Trash</h1>
 
-    <div class="card">
-      <div class="tabs">
-        <button type="button" class="btn active" id="tabLogin">Log in</button>
-        <button type="button" class="btn" id="tabSignup">Create account</button>
-      </div>
-
-      <label id="userRow" hidden>Username
-        <input id="user" type="text" autocomplete="username" maxlength="24" placeholder="Your chief name">
+  <main class="card panel">
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" id="tabLogin" role="tab">Log in</button>
+      <button type="button" id="tabSignup" role="tab">New village</button>
+    </div>
+    <form onsubmit="return false" novalidate>
+      <label id="userRow" hidden>Chief name
+        <input class="field" id="user" type="text" autocomplete="username" maxlength="24" placeholder="What should rivals call you?">
       </label>
       <label>Email
-        <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+        <input class="field" id="email" type="email" autocomplete="email" placeholder="you@example.com">
       </label>
       <label>Password
-        <input id="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+        <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
       </label>
-
-      <div class="msg" id="msg"></div>
-      <button type="button" class="btn primary" id="submit">Log in</button>
-    </div>
-
-    <footer>32 &times; 32 tiles &middot; plain grass</footer>
+      <div class="msg" id="msg" role="status"></div>
+      <button type="button" class="btn primary" id="submit">Enter village</button>
+    </form>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="login.js"></script>
+  <footer>Your gold, grains and buildings are saved to your account.</footer>
+
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js" defer></script>
+  <script src="login.js" defer></script>
 </body>
 </html>

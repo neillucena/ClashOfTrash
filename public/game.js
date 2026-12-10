@@ -33,6 +33,7 @@
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 300;                  // hit points of a Cannon
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
+  var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
 
   var canvas = document.getElementById('buildings');
@@ -78,6 +79,7 @@
   var hudXpFill = document.getElementById('hudXpFill');
   var hudXpText = document.getElementById('hudXpText');
   var hudXpBar = document.getElementById('hudXpBar');
+  var hudLevelEl = document.getElementById('hudLevel');
   var editing = false;
   var toastTimer = null;
 
@@ -108,6 +110,7 @@
     shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
     updateMarket();
     updateTreeConfirm();
+    if (shopEl.hidden) return; // the grid is refreshed when the shop opens
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var poor = !!b && b.price > gold;
@@ -167,7 +170,8 @@
   function updateHud() {
     var i = levelInfo();
     hudXpFill.style.width = (i.into / i.need * 100) + '%';
-    hudXpText.textContent = 'Lv ' + i.level + ' \u00b7 ' + i.into.toLocaleString() + ' / ' + i.need.toLocaleString();
+    hudXpText.textContent = i.into.toLocaleString() + ' / ' + i.need.toLocaleString() + ' XP';
+    if (hudLevelEl) hudLevelEl.textContent = i.level;
     hudXpBar.setAttribute('aria-valuenow', i.into);
     hudXpBar.setAttribute('aria-valuemax', i.need);
   }
@@ -220,7 +224,7 @@
     save();
     renderPalette();
     updateShop();
-    toast('Bought ' + b.name + '. Press Edit Base to place it.');
+    toast('Bought ' + b.name + '. Tap Edit to place it.');
   });
 
   /* ---------- Population: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
@@ -347,7 +351,7 @@
   function setEditing(on) {
     editing = on;
     document.body.classList.toggle('editing', on);
-    editBtn.textContent = on ? 'Done' : 'Edit Base';
+    (editBtn.querySelector('.lbl') || editBtn).textContent = on ? 'Done' : 'Edit';
     if (on) selectBuilding(null);
     editBtn.classList.toggle('active', on);
     if (on) { renderPalette(); closeMarket(); }
@@ -671,7 +675,7 @@
     octx.lineWidth = 2;
     octx.stroke();
     octx.save();
-    octx.font = 'bold 24px ui-sans-serif, system-ui, sans-serif';
+    octx.font = '24px ' + FONT;
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
     var cutting = !!t.cutAt;
@@ -737,7 +741,7 @@
       c.fillRect(bx, by, bw, bh);
       c.fillStyle = '#7bd24f';
       c.fillRect(bx, by, bw * pct, bh);
-      c.font = 'bold 20px ui-sans-serif, system-ui, sans-serif';
+      c.font = '20px ' + FONT;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       var secs = Math.ceil(left / 1000);
@@ -784,19 +788,32 @@
     return (topCache[id] = 0);
   }
 
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+  }
+
   function bar(c, cx, y, w, h, pct, color, text) {
-    c.fillStyle = 'rgba(0,0,0,0.75)';
-    c.fillRect(cx - w / 2 - 2, y - 2, w + 4, h + 4);
-    c.fillStyle = 'rgba(255,255,255,0.2)';
-    c.fillRect(cx - w / 2, y, w, h);
-    c.fillStyle = color;
-    c.fillRect(cx - w / 2, y, w * Math.max(0, Math.min(1, pct)), h);
+    var x = cx - w / 2, p = Math.max(0, Math.min(1, pct));
+    c.fillStyle = '#1b0f05';
+    roundRect(c, x - 2, y - 2, w + 4, h + 4, 4); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.55)';
+    roundRect(c, x, y, w, h, 3); c.fill();
+    if (p > 0) {
+      c.fillStyle = color;
+      roundRect(c, x, y, w * p, h, 3); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.35)';
+      c.fillRect(x + 2, y + 1, Math.max(0, w * p - 4), Math.max(1, h * 0.28));
+      c.fillStyle = 'rgba(0,0,0,0.18)';
+      c.fillRect(x, y + h * 0.7, w * p, h * 0.3);
+    }
     if (text) {
-      c.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
+      c.font = '11px ' + FONT;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineWidth = 3;
-      c.strokeStyle = 'rgba(0,0,0,0.8)';
+      c.lineJoin = 'round';
+      c.strokeStyle = '#1b0f05';
       c.strokeText(text, cx, y + h / 2 + 0.5);
       c.fillStyle = '#fff';
       c.fillText(text, cx, y + h / 2 + 0.5);
@@ -804,11 +821,12 @@
   }
 
   function label(c, text, cx, y, color, size) {
-    c.font = 'bold ' + size + 'px ui-sans-serif, system-ui, sans-serif';
+    c.font = size + 'px ' + FONT;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineWidth = 5;
-    c.strokeStyle = 'rgba(0,0,0,0.75)';
+    c.lineJoin = 'round';
+    c.strokeStyle = '#1b0f05';
     c.strokeText(text, cx, y);
     c.fillStyle = color;
     c.fillText(text, cx, y);

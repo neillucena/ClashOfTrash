@@ -17,7 +17,7 @@
     tabSignup.classList.toggle('active', signup);
     userRow.hidden = !signup;
     fPass.autocomplete = signup ? 'new-password' : 'current-password';
-    submit.textContent = signup ? 'Create account' : 'Log in';
+    submit.textContent = signup ? 'Found my village' : 'Enter village';
     say('');
   }
 
@@ -34,7 +34,7 @@
     if (mode === 'signup' && !name) { say('Choose a username.', true); return; }
 
     submit.disabled = true;
-    say('Please wait...');
+    say('Opening the gates…');
     var req = mode === 'signup'
       ? sb.auth.signUp({ email: email, password: pass, options: { data: { username: name } } })
       : sb.auth.signInWithPassword({ email: email, password: pass });
@@ -44,7 +44,7 @@
       if (r.error) { say(r.error.message, true); return; }
       if (mode === 'signup' && !r.data.session) {
         setMode('login');
-        say('Account created. Check your email to confirm it, then log in.');
+        say('Village founded! Confirm the link we emailed you, then log in.');
         return;
       }
       location.replace('/');
@@ -54,12 +54,10 @@
     });
   });
 
-  fetch('/api/config')
-    .then(function (r) { return r.json(); })
+  (window.__CONFIG__ ? Promise.resolve(window.__CONFIG__) : fetch('/api/config').then(function (r) { return r.json(); }))
     .then(function (c) {
       if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) {
-        say('Accounts are not configured on this server. You can still play locally: open the game.', true);
-        msg.innerHTML = 'Accounts are not configured on this server. <a href="/">Play locally</a>';
+        msg.innerHTML = 'Accounts are not set up on this server yet. <a href="/">Play offline instead</a>';
         msg.classList.add('err');
         return;
       }
