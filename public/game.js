@@ -450,14 +450,27 @@
     };
   }
 
+  /* Bonfire flames: 4 frames side by side, SPRITE_W each. */
+  var FIRE_FRAMES = 4, FIRE_MS = 160;
+  var fireSheet = new Image(), fireFrame = 0;
+  fireSheet.src = '/images/bonfire-anim.png';
+  function isFire(id) { return !!(byId[id] && byId[id].troops); }
+
+  setInterval(function () {
+    if (document.hidden || !placed.some(function (b) { return isFire(b.id); })) return;
+    fireFrame = (fireFrame + 1) % FIRE_FRAMES;
+    if (shopEl.hidden) drawBuildings();
+  }, FIRE_MS);
+
   function drawSprite(c, id, x, y, alpha) {
-    var img = images[id];
+    var img = images[id], sx = 0;
+    if (isFire(id) && fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
     if (!img || !img.complete || !img.naturalWidth) return;
     var o = spriteOrigin(x, y);
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
+    c.drawImage(img, sx, 0, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * SCALE, SPRITE_H * SCALE);
     c.restore();
   }
 
@@ -923,7 +936,7 @@
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     var img = images[b.id];
-    if (!img || !img.naturalWidth) return;
+    if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
     tintCanvas.height = img.naturalHeight;
     var t = tintCanvas.getContext('2d');
