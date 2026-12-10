@@ -122,7 +122,7 @@ const HOUSE_POP = 5;
 
 /* Bonfire: trained troops gather around it. */
 const BONFIRE = 'bonfire.png';
-const BONFIRE_MAX = 3;
+const BONFIRE_MAX = 4;
 const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
