@@ -2365,8 +2365,15 @@
     return out;
   }
 
-  /* A practice base for when no other player can be found. */
+  var BOT_NAMES = [
+    'Rubbish Raiders', 'Trash Pandas', 'Rusty Outpost', 'Mudfoot Clan', 'Scrapyard Gang',
+    'Tin Can Keep', 'Compost Kings', 'Grime Guard', 'Junkyard Horde', 'Crownless Watch'
+  ];
+
+  /* Generate a randomized bot base scaled to the player's current rank (1-10). */
   function makeBot() {
+    var myRank = rankFor(trophies);
+    var tier = myRank.level; // 1..10
     function find(f) { return catalog.filter(f)[0]; }
     var th = find(function (b) { return b.townHall; });
     var farm = find(function (b) { return b.farm; });
@@ -2376,15 +2383,84 @@
     var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
     var cannon = find(function (b) { return b.cannon; });
     var wall = find(function (b) { return b.wall; });
-    var spots = [[cannon, 11, 11], [cannon, 18, 18], [th, 14, 14], [farm, 4, 4], [house, 10, 4], [farm, 20, 6], [tower, 6, 12], [lodge, 22, 14], [rax, 8, 22], [house, 16, 24], [farm, 25, 24]];
-    var list = [];
-    spots.forEach(function (s) { if (s[0]) list.push({ id: s[0].id, x: s[1], y: s[2] }); });
-    if (wall) { // a ring of walls (48 pieces) round the Town Hall and the two Cannons
-      for (var i = 9; i <= 21; i++) [[i, 9], [i, 21], [9, i], [21, i]].forEach(function (p) {
-        if (!list.some(function (o) { return o.id === wall.id && o.x === p[0] && o.y === p[1]; })) list.push({ id: wall.id, x: p[0], y: p[1] });
-      });
+
+    var list = [], taken = {};
+    function fits(b, x, y) {
+      if (!b) return false;
+      var n = sizeOf(b.id);
+      if (x < 2 || y < 2 || x + n > SIZE - 2 || y + n > SIZE - 2) return false;
+      for (var dx = 0; dx < n; dx++)
+        for (var dy = 0; dy < n; dy++)
+          if (taken[(x + dx) + ',' + (y + dy)]) return false;
+      return true;
     }
-    return { name: 'Rubbish Raiders (practice base)', bot: true, trophies: trophies, placed: list };
+    function put(b, x, y) {
+      if (!fits(b, x, y)) return false;
+      var n = sizeOf(b.id);
+      for (var dx = 0; dx < n; dx++)
+        for (var dy = 0; dy < n; dy++)
+          taken[(x + dx) + ',' + (y + dy)] = true;
+      list.push({ id: b.id, x: x, y: y });
+      return true;
+    }
+    function putNear(b, minR, maxR, tries) {
+      if (!b) return;
+      var cx = 15, cy = 15;
+      for (var i = 0; i < (tries || 60); i++) {
+        var ang = Math.random() * Math.PI * 2;
+        var rad = minR + Math.random() * (maxR - minR);
+        var x = Math.round(cx + Math.cos(ang) * rad - sizeOf(b.id) / 2);
+        var y = Math.round(cy + Math.sin(ang) * rad - sizeOf(b.id) / 2);
+        if (put(b, x, y)) return;
+      }
+    }
+
+    // Center Town Hall with slight random offset
+    var thX = 13 + Math.floor(Math.random() * 3);
+    var thY = 13 + Math.floor(Math.random() * 3);
+    put(th, thX, thY);
+
+    // Scale defenses & buildings by rank tier (1..10)
+    var numCannons = tier <= 2 ? 1 : tier <= 5 ? 2 : tier <= 8 ? 3 : 4;
+    var numTowers = tier <= 3 ? 1 : tier <= 7 ? 2 : 3;
+    var numLodges = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
+    var numFarms = tier <= 2 ? 2 : 3;
+    var numHouses = tier <= 3 ? 2 : tier <= 7 ? 3 : 4;
+
+    for (var c = 0; c < numCannons; c++) putNear(cannon, 4, 7, 80);
+    for (var tw = 0; tw < numTowers; tw++) putNear(tower, 5, 9, 80);
+    for (var ld = 0; ld < numLodges; ld++) putNear(lodge, 5, 9, 80);
+    putNear(rax, 6, 11, 80);
+    for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 13, 80);
+    for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 13, 80);
+
+    // Wall ring around the core (denser at higher ranks)
+    if (wall) {
+      var rMin = 8 + Math.floor(Math.random() * 2);
+      var rMax = 21 + Math.floor(Math.random() * 2);
+      var gapChance = Math.max(0, 0.45 - tier * 0.05); // Rank 1 has ~40% gaps, Rank 9-10 has solid walls
+      for (var i = rMin; i <= rMax; i++) {
+        [[i, rMin], [i, rMax], [rMin, i], [rMax, i]].forEach(function (p) {
+          if (Math.random() >= gapChance) put(wall, p[0], p[1]);
+        });
+      }
+    }
+
+    // Bot trophies within the player's current rank bracket
+    var minT = myRank.min;
+    var maxT = tier < 10 ? RANKS[tier].min - 1 : 10999;
+    var botTrophies = minT + Math.floor(Math.random() * Math.max(1, maxT - minT + 1));
+    var botName = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+    var botGold = 1500 + tier * 900 + Math.floor(Math.random() * 600);
+    var botGrains = 400 + tier * 350 + Math.floor(Math.random() * 300);
+
+    return {
+      name: botName + ' (Bot)',
+      bot: true,
+      trophies: botTrophies,
+      stash: { gold: botGold, grains: botGrains },
+      placed: list
+    };
   }
 
   /* The defender's gold and grains as sent by find_opponent (null when unknown, e.g. practice bases). */
@@ -2420,16 +2496,19 @@
       var wait = Math.max(0, 900 - (Date.now() - started));
       setTimeout(function () {
         if (foundEl.hidden) return; // cancelled meanwhile
+        var myRank = rankFor(trophies);
         var base = row ? cleanBase(row.placed) : [];
-        var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : trophies;
-        foundOpp = base.length ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
+        var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
+        var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
+        // Prefer same-rank players, with a 30% chance to roll a random same-rank bot base; if no same-rank player exists, use a random bot base.
+        var useBot = !sameRankPlayer || Math.random() < 0.3;
+        foundOpp = useBot ? makeBot() : { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) };
         var oppRank = rankFor(foundOpp.trophies);
         var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
         showFound(foundOpp.name + ' (' + oppRank.name + ' \u00b7 ' + foundOpp.trophies.toLocaleString() + ' trophies) \u00b7 ' +
           foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
           (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
-          ' Trophies: 3\u2605 +250, 2\u2605 +100, 1\u2605 +50, 0\u2605 -50.' +
-          (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
+          ' Trophies: 3\u2605 +250, 2\u2605 +100, 1\u2605 +50, 0\u2605 -50.', true);
       }, wait);
     });
   }
