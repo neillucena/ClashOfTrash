@@ -374,6 +374,11 @@
 
     header { margin-bottom: 20px; }
 
+    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+    .title-row .eyebrow { margin-bottom: 0; }
+    .volume { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .volume input { width: 90px; margin: 0; accent-color: #6fc255; cursor: pointer; }
+
     .eyebrow {
       font-size: 11px;
       letter-spacing: 0.18em;
@@ -587,7 +592,13 @@
 <body>
   <main class="app">
     <header>
-      <div class="eyebrow">Clash of Trash &middot; level draft</div>
+      <div class="title-row">
+        <div class="eyebrow">Clash of Trash &middot; level draft</div>
+        <label class="volume" title="Volume">
+          <span id="volumeIcon" aria-hidden="true">&#128266;</span>
+          <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
+        </label>
+      </div>
       <div class="hud" aria-label="Player">
         <div class="hud-name" id="hudName">Player</div>
         <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">

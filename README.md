@@ -129,6 +129,10 @@ During battles the Swordsman and Pikeman play a sound on each swing, and a Canno
 
 `public/sounds/base_background.mp3` loops on the home base and `attack_background.mp3` plays from **Attack!** until you return home. Browsers may hold the music until the first click. Volume is `VOLUME` in the Music section of `public/sfx.js`.
 
+## Volume
+
+The slider beside the title sets the volume of music and sound effects together; 0 mutes. The setting is remembered in the browser.
+
 ## Global chat and friends
 
 A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.

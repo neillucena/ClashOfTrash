@@ -1,3 +1,27 @@
+/* Master volume (0 to 1), set by the slider beside the title and remembered in this browser. */
+window.Volume = (function () {
+  'use strict';
+  var KEY = 'clashoftrash.volume', level = 1, listeners = [];
+  try {
+    var saved = parseFloat(localStorage.getItem(KEY));
+    if (saved >= 0 && saved <= 1) level = saved;
+  } catch (e) { /* storage blocked: start at full */ }
+  var slider = document.getElementById('volume'), icon = document.getElementById('volumeIcon');
+  function show() { icon.textContent = level ? '\ud83d\udd0a' : '\ud83d\udd07'; }
+  slider.value = Math.round(level * 100);
+  show();
+  slider.addEventListener('input', function () {
+    level = slider.value / 100;
+    show();
+    try { localStorage.setItem(KEY, level); } catch (e) { /* ignore */ }
+    listeners.forEach(function (f) { f(level); });
+  });
+  return {
+    /* Calls f with the level now and after every change. */
+    watch: function (f) { listeners.push(f); f(level); }
+  };
+})();
+
 /* Battle sound effects (Web Audio, so many hits can overlap without cutting each other off). */
 window.Sfx = (function () {
   'use strict';
@@ -8,13 +32,16 @@ window.Sfx = (function () {
     swordsMan: { src: '/sounds/swordman_slash.mp3', volume: 0.45, skip: 0,   max: 3 }
   };
   var Ctx = window.AudioContext || window.webkitAudioContext;
-  var ac = null;
+  var ac = null, master = null;
 
   /* Browsers only allow sound after a click, so call this from one (the Attack! button). */
   function unlock() {
     if (!Ctx) return;
     if (!ac) {
       ac = new Ctx();
+      master = ac.createGain();
+      master.connect(ac.destination);
+      window.Volume.watch(function (v) { master.gain.value = v; });
       Object.keys(SOUNDS).forEach(function (name) {
         var s = SOUNDS[name];
         s.playing = [];
@@ -35,7 +62,7 @@ window.Sfx = (function () {
     node.buffer = s.buffer;
     gain.gain.value = s.volume;
     node.connect(gain);
-    gain.connect(ac.destination);
+    gain.connect(master);
     node.onended = function () { var i = s.playing.indexOf(node); if (i >= 0) s.playing.splice(i, 1); };
     s.playing.push(node);
     node.start(0, s.skip);
@@ -58,7 +85,10 @@ window.Music = (function () {
     base:   new Audio('/sounds/base_background.mp3'),
     attack: new Audio('/sounds/attack_background.mp3')
   };
-  Object.keys(tracks).forEach(function (name) { tracks[name].loop = true; tracks[name].volume = VOLUME; });
+  Object.keys(tracks).forEach(function (name) { tracks[name].loop = true; });
+  window.Volume.watch(function (v) {
+    Object.keys(tracks).forEach(function (name) { tracks[name].volume = VOLUME * v; tracks[name].muted = !v; });
+  });
   tracks.attack.preload = 'none'; // only downloaded once a battle starts
   var current = 'base';
 
