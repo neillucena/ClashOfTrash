@@ -116,7 +116,7 @@ const HOUSE_POP = 5;
 /* Bonfire: trained troops gather around it. */
 const BONFIRE = 'bonfire.png';
 const BONFIRE_PRICE = 300;
-const BONFIRE_MAX = 2;
+const BONFIRE_MAX = 3;
 const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
@@ -130,7 +130,7 @@ const WALL = 'wall.png';
 const WALL_PRICE = 50;
 const WALL_MAX = 100;
 
-/* Training buildings, by number in images/buildings. space = population used, time = seconds, speed = tiles/s. */
+/* Training buildings, by number in images/buildings. space = army space (not used: every troop counts as 1 population), time = seconds, speed = tiles/s. */
 const TRAIN = {};
 [[31, 'Peasant Lodge', 'peasant', 'Peasant', 25, 10, 1, 2],
  [34, 'Gold Guild', 'peasantGold', 'Gold Peasant', 50, 15, 1, 2],

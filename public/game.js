@@ -255,7 +255,7 @@
     toast('Bought ' + (qty > 1 ? qty + ' ' + b.name + 's' : b.name) + '. Tap Edit to place ' + (qty > 1 ? 'them' : 'it') + (b.wall ? ' (drag across empty ground to lay a row)' : '') + '.');
   });
 
-  /* ---------- Population: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
+  /* ---------- Population: each trained troop uses 1. Cap: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
 
   function population() {
     var p = START_POP;
@@ -263,7 +263,7 @@
     return Math.min(MAX_POP, p);
   }
 
-  function updatePop() { popEl.textContent = population() + ' / ' + MAX_POP; }
+  function updatePop() { popEl.textContent = army.total() + ' / ' + population(); } // trained troops / cap
 
   /* How many of a building the player owns in total (placed + waiting in the sidebar). */
   function ownedTotal(id) {
@@ -469,14 +469,10 @@
   function el(id) { return document.getElementById(id); }
   function trainOf(b) { return b && byId[b.id] && byId[b.id].train; }
 
-  function usedSpace() {
-    return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length * trainOf(b).space : 0); }, army.space());
-  }
-
   /* Troops the placed bonfires can hold, and how many are already used (ready + training). */
   function campRoom() { return placed.reduce(function (n, b) { return n + (byId[b.id] && isBuilt(b) ? byId[b.id].troops || 0 : 0); }, 0); }
   function campUsed() { return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length : 0); }, army.total()); }
-  function canTrain(t) { return !!t && gold >= t.cost && usedSpace() + t.space <= population() && campUsed() < campRoom(); }
+  function canTrain(t) { return !!t && gold >= t.cost && campUsed() < population() && campUsed() < campRoom(); } // campUsed counts troops in training too
 
   function updatePanel() {
     if (!selected) return;
@@ -484,11 +480,12 @@
     el('trainTitle').textContent = byId[selected.id].name;
     el('trainInfo').textContent = t.name + ': ' + army.count(t.unit) + ' ready' +
       (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
-      '. Army space ' + usedSpace() + ' / ' + population() +
+      '. Population ' + army.total() + ' / ' + population() +
       (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
     el('trainBtn').textContent = !campRoom() ? 'Place a Bonfire to train'
       : campUsed() >= campRoom() ? 'Bonfire full'
-      : 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's, ' + t.space + ' space)';
+      : campUsed() >= population() ? 'Population full'
+      : 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's)';
     el('trainBtn').disabled = !canTrain(t);
   }
 
@@ -503,6 +500,7 @@
     var t = trainOf(selected);
     if (!campRoom()) { toast('Place a Bonfire on your land before training troops'); return; }
     if (campUsed() >= campRoom()) { toast('Your Bonfires are full. Place another Bonfire'); return; }
+    if (campUsed() >= population()) { toast('Population is full. Build a House'); return; }
     if (!canTrain(t)) return;
     gold -= t.cost;
     var q = selected.queue || (selected.queue = []);
@@ -1978,9 +1976,9 @@
   };
 
 
-  /* ---------- battles: search an opponent, deploy trained units, 1 minute to attack ---------- */
+  /* ---------- battles: search an opponent, deploy trained units, 3 minutes to attack ---------- */
 
-  var BATTLE_MS = 60000;      // attack time limit: 1 minute
+  var BATTLE_MS = 180000;     // attack time limit: 3 minutes
   var BATTLE_LOOT_SHARE = 0.5; // an attacker can take up to this share of the defender's gold and grains (reached at 100% destroyed)
   var BATTLE_LOOT = 0.25;     // practice bases (and servers without the new find_opponent) have no stash: gold = this share of each destroyed building's price
   var BATTLE_XP = 10;         // XP per destroyed building
@@ -2152,7 +2150,7 @@
         var base = row ? cleanBase(row.placed) : [];
         foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base, stash: stashOf(row) } : makeBot();
         var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
-        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 1 minute.' +
+        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
           (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
           (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
       }, wait);
@@ -2210,7 +2208,7 @@
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
     el('battleVs').textContent = 'vs ' + opp.name;
-    el('battleTimer').textContent = '1:00';
+    el('battleTimer').textContent = '3:00';
     el('battleTimer').classList.remove('low');
     updateScore(); // clear the previous battle's score
     octx.clearRect(0, 0, W, H);
@@ -2254,6 +2252,7 @@
     if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('You cannot deploy troops inside the red area.'); return; }
     var type = battle.sel;
     if (!army.take(type)) return;
+    updatePop();
     var st = unitStats(type);
     battle.units.push({ type: type, x: tile.x, y: tile.y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
       dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });

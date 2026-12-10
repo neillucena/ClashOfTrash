@@ -102,8 +102,8 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 
 ## Houses and population
 
-A new game starts with **5 population** (`START_POP`); the cap is **20**
-(`MAX_POP`). Each placed **House** adds **+5** population, and you can own at
+The counter shows **trained troops / maximum**; every troop counts as 1. A new game's maximum is **5**
+(`START_POP`) and it can reach **20** (`MAX_POP`). Each placed **House** adds **+5** population, and you can own at
 most **3** Houses (placed + unplaced). The House price, limit and bonus are set
 at the top of `server.js` (`HOUSE_PRICE`, `HOUSE_MAX`, `HOUSE_POP`); its art is
 `images/buildings/house.png`. The population counter sits next to the grains in
@@ -206,10 +206,10 @@ Re-run `supabase/schema.sql` after updating: it creates `admins`,
 
 ## Troops and rally flags
 
-Each unit has its own training building (listed in `TRAIN` in `server.js`, with cost, time, army space and speed).
+Each unit has its own training building (listed in `TRAIN` in `server.js`, with cost, time and speed).
 Outside Edit Base, click a training building to train. Trained troops walk to a **Bonfire** and wander around it.
-Each Bonfire holds 5 troops and you can own 2 (`BONFIRE_*` in `server.js`), so training needs a free bonfire spot.
-Army space is also limited by population (build Houses). Logic is in `public/army.js`,
+Each Bonfire holds 5 troops and you can own 3 (`BONFIRE_*` in `server.js`), so training needs a free bonfire spot.
+The number of troops is also limited by population (build Houses). Logic is in `public/army.js`,
 sprites in `public/images/units/`. You can own one of each training building.
 
 ## Building status overlays
@@ -252,7 +252,7 @@ Run the new section at the bottom of `supabase/schema.sql` (profiles, messages, 
 
 ## Battles
 
-Press **Attack!** (bottom-left; you need at least one trained unit). The game looks for another player's base through the `find_opponent()` database function (run the Battles section of `supabase/schema.sql`); if none exists, or you play locally, you get a practice base. Press **Attack!** to start the **1 minute** timer (`BATTLE_MS` in `public/game.js`), pick a unit in the tray and tap open ground to deploy it. Units walk to the nearest building and attack it; Town Halls, Guard Towers and Archery Lodges shoot back (`DEFENSE`). Every unit you deploy is **deleted from your army** right away. The battle ends when time runs out, the base is destroyed, all your troops die, or you press End Battle. Loot from a real player's base is **up to 50% of the gold and grains they hold** (`BATTLE_LOOT_SHARE`), scaled by how much you destroyed (50% destroyed gives 25% of their stash, 100% gives the full 50%), plus 10 XP per building. `find_opponent()` returns their gold and grains for this, so re-run the Battles section of `supabase/schema.sql` after updating. The practice base has no stash, so it pays 25% of each destroyed building's price in gold instead. Attacks never change the other player's real base: the loot is added to you and nothing is taken from them.
+Press **Attack!** (bottom-left; you need at least one trained unit). The game looks for another player's base through the `find_opponent()` database function (run the Battles section of `supabase/schema.sql`); if none exists, or you play locally, you get a practice base. Press **Attack!** to start the **3 minute** timer (`BATTLE_MS` in `public/game.js`), pick a unit in the tray and tap open ground to deploy it. Units walk to the nearest building and attack it; Town Halls, Guard Towers and Archery Lodges shoot back (`DEFENSE`). Every unit you deploy is **deleted from your army** right away. The battle ends when time runs out, the base is destroyed, all your troops die, or you press End Battle. Loot from a real player's base is **up to 50% of the gold and grains they hold** (`BATTLE_LOOT_SHARE`), scaled by how much you destroyed (50% destroyed gives 25% of their stash, 100% gives the full 50%), plus 10 XP per building. `find_opponent()` returns their gold and grains for this, so re-run the Battles section of `supabase/schema.sql` after updating. The practice base has no stash, so it pays 25% of each destroyed building's price in gold instead. Attacks never change the other player's real base: the loot is added to you and nothing is taken from them.
 
 Battle animations use the extra rows of each sprite sheet in `public/images/units/`: 12-row sheets have idle (0), walk (1-4), attack (5-8) and death (11); 24-row sheets have walk (0-7), attack (9-18) and death (23). Units play their attack frames while hitting a building, melee hits throw a spark and shake the building, and fallen units lie down and fade out.
 

@@ -39,7 +39,7 @@ window.createArmy = function (api) {
   }
 
   function home(type) { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.train && d.train.unit === type; })[0]; }
-  /* Placed bonfires; the first 5 troops belong to the first one, the next 5 to the second. */
+  /* Placed bonfires; each takes the next 5 troops in turn. */
   function fires() { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.troops; }); }
   function campOf(i) { var f = fires(); return f.length ? f[Math.floor(i / api.byId(f[0].id).troops)] : undefined; }
   function door(g, b) { return near(g, {}, b.x + 3, b.y + 1); }
@@ -132,7 +132,6 @@ window.createArmy = function (api) {
       refresh();
     },
     save: function () { return units.map(function (u) { return u.type; }); },
-    space: function () { return units.reduce(function (n, u) { return n + defs[u.type].space; }, 0); },
     total: function () { return units.length; },
     count: function (type) { return units.filter(function (u) { return u.type === type; }).length; },
     /* Advance walkers by dt seconds; returns true if anything moved. */
