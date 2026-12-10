@@ -29,6 +29,7 @@
   var TREE_START = 3;                   // trees a fresh world starts with
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: 14, y: 14 }; // centre of the 32x32 field
+  var GUILD_HALL_POS = { x: 5, y: 5 };  // where the wrecked Guild Hall sits in a new village
   var HP_DEFAULT = 500;                 // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
@@ -78,6 +79,8 @@
   var treeConfirmGoldEl = document.getElementById('treeConfirmGold');
   var treeConfirmCoinEl = document.getElementById('treeConfirmCoin');
   var treeCutBtn = document.getElementById('treeCut');
+  var repairEl = document.getElementById('repairConfirm');
+  var repairBtn = document.getElementById('repairOk');
   var hudNameEl = document.getElementById('hudName');
   var hudXpFill = document.getElementById('hudXpFill');
   var hudXpText = document.getElementById('hudXpText');
@@ -128,6 +131,7 @@
     shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
     updateMarket();
     updateTreeConfirm();
+    updateRepair();
     if (shopEl.hidden) return; // the grid is refreshed when the shop opens
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
@@ -158,7 +162,7 @@
     var any = false;
     catalog.forEach(function (b) {
       var n = inv[b.id] || 0;
-      if (b.townHall || n <= 0) return;
+      if (b.townHall || b.guildHall || n <= 0) return;
       any = true;
       var el = document.createElement('div');
       el.className = 'item';
@@ -217,7 +221,7 @@
   function buildShop() {
     shopGrid.innerHTML = '';
     catalog.forEach(function (b) {
-      if (b.townHall) return;
+      if (b.townHall || b.guildHall) return; // the Guild Hall is repaired, not bought
       var locked = !isFunctional(b);
       var el = document.createElement('div');
       el.className = 'shop-item' + (locked ? ' locked' : '');
@@ -607,6 +611,7 @@
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
   function isFarm(id) { return !!(byId[id] && byId[id].farm); }
+  function isGuildHall(id) { return !!(byId[id] && byId[id].guildHall); }
   /* Grains a Farm has stacked up since it was last collected. Nothing is added to the player's grains
      until they tap the pill floating over the farm (see claimFarm). */
   function farmPending(b) {
@@ -749,6 +754,152 @@
     if (!treeCountEl) return;
     treeCountEl.textContent = 'Trees ' + trees.length + '/' + TREE_MAX;
     treeCountEl.title = 'Auto-grown trees (' + TREE_PER_DAY + ' per day). Cut one for ' + TREE_COST + ' gold.';
+  }
+
+  /* ---------- Guild Hall: starts wrecked, repair it to create or join a guild ---------- */
+
+  function guildHallEntry() { return catalog.filter(function (b) { return b.guildHall; })[0] || null; }
+
+  /* Every village has exactly one Guild Hall. If it is missing (new game or an older save), put a wrecked one
+     on the first free 3x3 spot, starting from GUILD_HALL_POS. Trees are ignored here: the caller seeds them after. */
+  function ensureGuildHall() {
+    var g = guildHallEntry();
+    if (!g || placed.some(function (b) { return b.id === g.id; })) return;
+    var n = sizeOf(g.id), taken = {};
+    placed.forEach(function (b) {
+      for (var dx = 0; dx < sizeOf(b.id); dx++) for (var dy = 0; dy < sizeOf(b.id); dy++) taken[(b.x + dx) + ',' + (b.y + dy)] = true;
+    });
+    function free(x, y) {
+      if (x < 0 || y < 0 || x + n > SIZE || y + n > SIZE) return false;
+      for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return false;
+      return true;
+    }
+    for (var r = 0; r < SIZE; r++) { // rings outward from the preferred spot
+      for (var x = GUILD_HALL_POS.x - r; x <= GUILD_HALL_POS.x + r; x++) {
+        for (var y = GUILD_HALL_POS.y - r; y <= GUILD_HALL_POS.y + r; y++) {
+          if (Math.max(Math.abs(x - GUILD_HALL_POS.x), Math.abs(y - GUILD_HALL_POS.y)) !== r || !free(x, y)) continue;
+          placed.push({ uid: nextUid++, id: g.id, x: x, y: y, hp: maxHp(g.id), wrecked: true });
+          trees = trees.filter(function (t) { return t.x < x || t.y < y || t.x >= x + n || t.y >= y + n; });
+          return;
+        }
+      }
+    }
+  }
+
+  /* The wrecked look is made from the Guild Hall art itself: faded and soot-dark, with the upper storey
+     broken off along a jagged line and a few holes knocked out of the walls. Built once, then cached. */
+  var wreckCache = {};
+  function wreckArt(id) {
+    if (wreckCache[id]) return wreckCache[id];
+    var img = getArt(id);
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    var cv = document.createElement('canvas');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    var cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    var data = cx.getImageData(0, 0, cv.width, cv.height), d = data.data, w = cv.width, h = cv.height;
+    var top = h, bottom = 0;
+    for (var v = 0; v < h; v++) for (var u = 0; u < w; u++) if (d[(v * w + u) * 4 + 3] > 20) { if (v < top) top = v; if (v > bottom) bottom = v; }
+    function hash(a, b) { var t = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return t - Math.floor(t); }
+    var base = top + (bottom - top) * 0.36;
+    var holes = [[0.30, 0.58, 9], [0.62, 0.52, 11], [0.47, 0.66, 7], [0.78, 0.63, 8]].map(function (q) {
+      return { x: q[0] * w, y: top + (bottom - top) * q[1], r: q[2] };
+    });
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var i = (y * w + x) * 4;
+        if (d[i + 3] <= 20) continue;
+        var cut = base + Math.sin(x * 0.09) * 9 + Math.sin(x * 0.23 + 1.7) * 5 + (hash(Math.floor(x / 4), 3) - 0.5) * 14;
+        if (y < cut) { d[i + 3] = 0; continue; }                     // the broken-off upper storey
+        var hole = holes.some(function (o) {
+          var dx = x - o.x, dy = (y - o.y) * 1.3;
+          return dx * dx + dy * dy < o.r * o.r * (0.7 + hash(Math.floor(x / 3), Math.floor(y / 3)) * 0.6);
+        });
+        if (hole) { d[i] = 22; d[i + 1] = 16; d[i + 2] = 12; continue; } // dark gaps in the walls
+        var lum = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        var soot = y < cut + 10 ? 0.45 : 0.62 + hash(x, y) * 0.08;    // charred near the break
+        d[i] = Math.min(255, (lum * 0.8 + d[i] * 0.2) * soot + 14);
+        d[i + 1] = Math.min(255, (lum * 0.8 + d[i + 1] * 0.2) * soot + 8);
+        d[i + 2] = Math.min(255, (lum * 0.8 + d[i + 2] * 0.2) * soot);
+      }
+    }
+    cx.putImageData(data, 0, 0);
+    wreckCache[id] = { canvas: cv, mask: data, top: Math.max(top, Math.floor(base - 14)) };
+    return wreckCache[id];
+  }
+
+  function drawWreck(c, b) {
+    var art = wreckArt(b.id);
+    if (!art) return;
+    var o = spriteOrigin(b.x, b.y, b.id), k = scaleOf(b.id);
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(art.canvas, 0, 0, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * k, SPRITE_H * k);
+    c.restore();
+  }
+
+  /* Small tag over the ruin so players know it can be fixed. */
+  function drawRepairTag(c, b) {
+    if (battle) return;
+    var art = wreckArt(b.id);
+    if (!art) return;
+    var o = spriteOrigin(b.x, b.y, b.id), k = scaleOf(b.id);
+    c.save();
+    label(c, '\uD83D\uDD28 Wrecked \u00b7 tap to repair', o.x + (SPRITE_W * k) / 2, o.y + art.top * k - 10, '#ffd95a', 16);
+    c.restore();
+  }
+
+  var repairTarget = null;
+  function repairCost() { var g = guildHallEntry(); return (g && g.repair) || { gold: 8000, grains: 2000 }; }
+
+  function updateRepair() {
+    if (!repairEl || repairEl.hidden) return;
+    var cost = repairCost();
+    document.getElementById('repairGold').textContent = gold.toLocaleString();
+    document.getElementById('repairGrains').textContent = Math.floor(grains).toLocaleString();
+    var needGold = gold < cost.gold, needGrains = grains < cost.grains;
+    repairBtn.disabled = needGold || needGrains;
+    repairBtn.textContent = needGold ? 'Need ' + cost.gold.toLocaleString() + ' gold'
+      : needGrains ? 'Need ' + cost.grains.toLocaleString() + ' grains' : 'Repair';
+  }
+
+  function openRepair(b) {
+    var cost = repairCost();
+    repairTarget = b;
+    document.getElementById('repairPrice').innerHTML = coinHTML() + cost.gold.toLocaleString() + ' ' + grainHTML() + cost.grains.toLocaleString();
+    document.getElementById('repairGoldCoin').innerHTML = coinHTML();
+    document.getElementById('repairGrainCoin').innerHTML = grainHTML();
+    document.getElementById('repairTime').textContent = fmtLeft((byId[b.id].build || 0) * 1000);
+    repairEl.hidden = false;
+    updateRepair();
+  }
+
+  function closeRepair() { repairTarget = null; if (repairEl) repairEl.hidden = true; }
+
+  function confirmRepair() {
+    var b = repairTarget, cost = repairCost();
+    if (!b || placed.indexOf(b) < 0 || !b.wrecked) { closeRepair(); return; }
+    if (gold < cost.gold || grains < cost.grains) { updateRepair(); return; }
+    gold -= cost.gold;
+    grains -= cost.grains;
+    addXp(Math.floor(cost.gold / 10));
+    b.wrecked = false;
+    b.hp = maxHp(b.id);
+    startBuild(b); // it becomes a building site, then the finished Guild Hall
+    closeRepair();
+    save();
+    updateShop();
+    drawBuildings();
+    octx.clearRect(0, 0, W, H);
+    toast('Repairing the Guild Hall' + (b.buildEnd ? ' (' + fmtLeft(b.buildEnd - b.buildStart) + ')' : ''));
+  }
+
+  if (repairEl) {
+    repairBtn.addEventListener('click', confirmRepair);
+    document.getElementById('repairCancel').addEventListener('click', closeRepair);
+    document.getElementById('repairClose').addEventListener('click', closeRepair);
+    repairEl.addEventListener('pointerdown', function (e) { if (e.target === repairEl) closeRepair(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !repairEl.hidden) closeRepair(); });
   }
 
   /* ---------- tree confirmation + 10 second cutting ---------- */
@@ -1131,6 +1282,7 @@
   }
 
   function drawStatus(c, b) {
+    if (b.wrecked) { drawRepairTag(c, b); return; }
     if (!battle && isBuilding(b)) { drawBuildBar(c, b); return; }
     var now = Date.now();
     var hit = b.hitT > 0 && now - b.hitT < HIT_BAR_MS; // HP only shows while the building is taking damage
@@ -1315,7 +1467,8 @@
     sortedDrawables().forEach(function (d) {
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
-        if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y);
+        if (d.b.wrecked) drawWreck(ctx, d.b);
+        else if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y);
       } else if (d.draw) {
         d.draw(ctx);
       } else {
@@ -1362,7 +1515,8 @@
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
       if (isCannon(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
-      drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
+      if (drag.building && drag.building.wrecked) { octx.save(); octx.globalAlpha = ok ? 0.9 : 0.55; drawWreck(octx, { id: drag.id, x: drag.tile.x, y: drag.tile.y }); octx.restore(); }
+      else drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
     } else if (hover) {
       var c = G.tileCenter(hover.x, hover.y);
       G.diamondPath(octx, c.cx, c.cy, 1);
@@ -1398,7 +1552,8 @@
       var u = Math.floor((p.x - o.x) / scaleOf(b.id));
       var v = Math.floor((p.y - o.y) / scaleOf(b.id));
       if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) continue;
-      var m = maskFor(b.id);
+      var wa = b.wrecked ? wreckArt(b.id) : null;
+      var m = wa ? wa.mask : maskFor(b.id);
       if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
     }
     return null;
@@ -1593,7 +1748,7 @@
   }
 
   function update(e) {
-    var removing = drag.kind === 'move' && !byId[drag.id].townHall && overSidebar(e);
+    var removing = drag.kind === 'move' && !byId[drag.id].townHall && !byId[drag.id].guildHall && overSidebar(e);
     sidebar.classList.toggle('danger', removing);
     drag.removing = removing;
 
@@ -1721,10 +1876,11 @@
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
     if (isWall(b.id) || isBuilding(b)) return;
-    var img = getArt(b.id);
-    if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
-    tintCanvas.width = img.naturalWidth;
-    tintCanvas.height = img.naturalHeight;
+    var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(b.id);
+    var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
+    if (!iw || isFire(b.id)) return; // a tinted still would freeze the flames
+    tintCanvas.width = iw;
+    tintCanvas.height = ih;
     var t = tintCanvas.getContext('2d');
     t.clearRect(0, 0, tintCanvas.width, tintCanvas.height);
     t.drawImage(img, 0, 0);
@@ -1762,6 +1918,7 @@
       if (bf) { claimFarm(bf); return; } // tapped the floating grain pill
     }
     var hb = buildingAt(p);
+    if (!editing && hb && hb.wrecked) { if (selected) selectBuilding(null); openRepair(hb); return; }
     if (!editing && hb && isFarm(hb.id) && farmPending(hb) >= 1) { claimFarm(hb); return; }
     if (!editing && hb && isBuilding(hb)) {
       if (selected) selectBuilding(null);
@@ -1779,6 +1936,7 @@
       }
     }
     if (editing || !hb) return;
+    if (isGuildHall(hb.id)) { if (window.Guild) window.Guild.open(); else toast('Guilds are not available'); return; }
     if (!byId[hb.id] || !byId[hb.id].townHall) return;
     if (!farmCount()) { toast('Build a Farm first to sell grains at the Town Hall'); return; }
     openMarket();
@@ -1801,7 +1959,7 @@
       } else if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
         var claimable = isFarm(hb.id) && farmPending(hb) >= 1;
-        overlay.style.cursor = isHall || trainOf(hb) || claimable ? 'pointer' : 'default';
+        overlay.style.cursor = isHall || trainOf(hb) || claimable || isGuildHall(hb.id) ? 'pointer' : 'default';
         highlightBuilding(hb);
       } else if (tree) {
         overlay.style.cursor = 'pointer';
@@ -1859,6 +2017,8 @@
     inv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL }];
+    trees = [];
+    ensureGuildHall();
     plantStarterTrees();
     selected = null; panel.hidden = true;
     army.load([]);
@@ -1883,6 +2043,7 @@
         var o = { id: b.id, x: b.x, y: b.y, queue: b.queue, hp: Math.ceil(hpOf(b)) };
         if (isBuilding(b)) { o.buildStart = b.buildStart; o.buildEnd = b.buildEnd; } // construction timer survives reloads and the cloud
         if (isFarm(b.id) && b.grainAt > 0) o.grainAt = b.grainAt; // when the Farm last handed its grains over
+        if (b.wrecked) o.wrecked = 1; // Guild Hall not repaired yet
         return o;
       })
     };
@@ -1905,6 +2066,7 @@
         var nb = { uid: nextUid++, id: b.id, x: b.x, y: b.y,
           hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
+        if (isGuildHall(b.id) && b.wrecked) nb.wrecked = true;
         var be = Number(b.buildEnd), bs = Number(b.buildStart);
         if (be > 0 && byId[b.id].build > 0) {
           if (be > Date.now()) { nb.buildEnd = be; nb.buildStart = bs > 0 && bs < be ? bs : be - byId[b.id].build * 1000; } // still being built
@@ -1920,6 +2082,7 @@
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL });
       }
+      ensureGuildHall(); // older saves get the wrecked Guild Hall too (before trees, so none grows on it)
       /* Restore trees, or seed them for saves made before trees existed. */
       var savedTrees = data.inv && data.inv._trees;
       var now = Date.now();
@@ -1954,7 +2117,7 @@
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
           var n = Math.floor(Number(data.inv[id]));
-          if (byId[id] && !byId[id].townHall && n > 0) inv[id] = n;
+          if (byId[id] && !byId[id].townHall && !byId[id].guildHall && n > 0) inv[id] = n;
         });
       }
       army.load(data.inv && data.inv._army);
@@ -2114,6 +2277,7 @@
       var x = Math.floor(Number(b && b.x)), y = Math.floor(Number(b && b.y));
       if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + sizeOf(b.id) > SIZE || y + sizeOf(b.id) > SIZE) return;
       if (Number(b.buildEnd) > Date.now()) return; // still under construction: not part of the defence yet
+      if (b.wrecked) return; // a wrecked Guild Hall is scenery, not a building
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
       for (var ex = 0; ex < n; ex++) for (var ey = 0; ey < n; ey++) taken[(x + ex) + ',' + (y + ey)] = true;

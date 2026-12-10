@@ -109,6 +109,12 @@ const priceOf = (n) => 100 + (n - 1) * 25;
 const FARM = 'isometricroomtileset (30).png';
 const FARM_MAX = 3;
 
+/* Guild Hall: building 32. Every village starts with it WRECKED (a ruined 3x3 house that cannot be
+   bought in the Shop). Paying GUILD_HALL_REPAIR fixes it into the Guild Hall, where the player can
+   create or join a guild (supabase/schema.sql: guilds, guild_members). */
+const GUILD_HALL = 'isometricroomtileset (32).png';
+const GUILD_HALL_REPAIR = { gold: 8000, grains: 2000 };
+
 /* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
 const HOUSE = 'house.png';
 const HOUSE_MAX = 3;
@@ -148,7 +154,7 @@ const TRAIN = {};
 /* Construction time in seconds: how long a new building stays "under construction" after it is placed.
    Bigger / stronger buildings take longer. Edit freely. The Town Hall (placed at the start) is built instantly. */
 const BUILD_DEFAULT = 20;
-const BUILD_TIME = { [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60 };
+const BUILD_TIME = { [GUILD_HALL]: 120, [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60 };
 const TRAIN_BUILD_TIME = {
   'Peasant Lodge': 30, 'Gold Guild': 45, 'Barracks': 60, 'Archery Lodge': 75, 'Guard Tower': 90, 'Courier Post': 90,
   'Mage Sanctum': 120, 'Witch Garden': 150, 'Frost Baths': 180, 'Stable': 180, 'Hero Gate': 300
@@ -181,23 +187,25 @@ function buildCatalog() {
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   return files.map((file, i) => ({
     id: file,
-    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
     price: priceOf(num(file) || i + 1), // replaced from prices.js below
     townHall: file === TOWN_HALL,
     farm: file === FARM,
     house: file === HOUSE,
+    guildHall: file === GUILD_HALL,
+    repair: file === GUILD_HALL ? GUILD_HALL_REPAIR : null, // cost to fix the wrecked one
     cannon: file === CANNON,
     wall: file === WALL,
     size: file === WALL ? 1 : file === CANNON ? 2 : 3, // footprint in tiles per side
     pop: file === HOUSE ? HOUSE_POP : 0,
-    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
+    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] || file === GUILD_HALL ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
     build: buildSecondsOf(file), // seconds of construction after placing
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
     // A building is functional when it does something for the village. The rest are art only:
     // the Shop lists them as "Coming soon" and they cannot be bought (see public/game.js).
-    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || TRAIN[file]),
+    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || TRAIN[file]),
     src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }
@@ -208,7 +216,7 @@ const CATALOG = buildCatalog();
 const amount = (v) => Number.isInteger(v) && v >= 0;
 CATALOG.forEach((b) => {
   b.grainPrice = 0;
-  if (!b.functional || b.townHall) return;
+  if (!b.functional || b.townHall || b.guildHall) return; // the Guild Hall is repaired, never bought
   const p = PRICES[b.name];
   if (!p || !amount(p.gold) || !amount(p.grains)) {
     console.warn(`prices.js: "${b.name}" needs whole numbers for gold and grains. Using ${b.price} gold, 0 grains.`);

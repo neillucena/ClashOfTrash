@@ -223,6 +223,38 @@
     </div>
   </div>
 
+  <!-- repair the wrecked Guild Hall -->
+  <div class="modal" id="repairConfirm" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="repairTitle" style="width:min(420px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="repairTitle">Wrecked house</h2>
+        <button type="button" class="btn close" id="repairClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body">
+        <p>Repair it into a <b>Guild Hall</b>, where you can create or join a guild. Costs <b id="repairPrice"></b> and takes <b id="repairTime"></b>.</p>
+        <div class="market-row">
+          <div class="res gold-res" title="Your gold"><span id="repairGold">0</span><span id="repairGoldCoin"></span></div>
+          <div class="res grains" title="Your grains"><span id="repairGrains">0</span><span id="repairGrainCoin"></span></div>
+        </div>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="repairCancel">Not now</button>
+          <button type="button" class="btn primary" id="repairOk">Repair</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guild Hall: create or join a guild -->
+  <div class="modal" id="guild" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="guildTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="guildTitle">Guild Hall</h2>
+        <button type="button" class="btn close" id="guildClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body guild-body" id="guildBody"></div>
+    </div>
+  </div>
+
   <!-- battle: search -->
   <div class="modal" id="battleFound" hidden>
     <div class="modal-card panel search-card" role="dialog" aria-modal="true" aria-labelledby="foundTitle" style="width:min(460px,100%)">
@@ -326,6 +358,7 @@
   <script src="wall.js" defer></script>
   <script src="game.js" defer></script>
   <script src="zoom.js" defer></script>
+  <script src="guild.js" defer></script>
   <script src="chat.js" defer></script>
   <script src="announce.js" defer></script>
   <script src="ui.js" defer></script>

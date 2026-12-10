@@ -104,6 +104,19 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 
 Every building has its own **gold** and **grains** price in `prices.js`. Edit the numbers and restart the server. Training troops is priced separately (`TRAIN` in `server.js`). Auto-sell turns grains into gold as they are collected, so switch it off to save up.
 
+## Guild Hall
+
+Every village has a **wrecked 3x3 house** (building 32, drawn as a ruin from its own art). Tap it to repair
+it for **8,000 gold and 2,000 grains**; it then becomes a building site for **2 minutes** and turns into the
+**Guild Hall**. Tap the finished Guild Hall to **create a guild** (name 3 to 24 characters) or **join one**
+(search by name, up to 30 members). Members see their guild and can leave; when the leader leaves, the
+longest-serving member takes over, and an empty guild is deleted. The Guild Hall is never sold in the Shop,
+cannot be put back into storage, and a wrecked one is not part of your base in battles or friend visits.
+
+Cost, build time and position: `GUILD_HALL_REPAIR` and `BUILD_TIME` in `server.js`, `GUILD_HALL_POS` in
+`public/game.js`. Guilds need an online account and the **Guilds** section of `supabase/schema.sql`
+(re-run the file); the database checks that the player's saved Guild Hall is repaired and finished.
+
 ## Houses and population
 
 The counter shows **trained troops / maximum**; every troop counts as 1. A new game's maximum is **5**
@@ -117,6 +130,7 @@ the toolbar.
 
 | File                    | Purpose                                                     |
 | ----------------------- | ----------------------------------------------------------- |
+| `public/guild.js`       | Guild Hall panel: create, join and leave guilds              |
 | `public/grassland.js`   | Deterministic 32x32 grass map generator (browser + Node)     |
 | `public/wall.js`        | Wooden wall drawing (joins neighbouring walls)               |
 | `public/render.js`      | 2:1 isometric renderer (slab, tiles, grid, tile picking)     |

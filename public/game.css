@@ -941,3 +941,10 @@ body.visiting #trainPanel { display: none !important; }
   font-family: var(--display); font-size: 17px; white-space: nowrap; }
 #visitBar[hidden] { display: none; }
 #visitName { overflow: hidden; text-overflow: ellipsis; }
+
+/* Guild Hall */
+.guild-body h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 18px; color: var(--ink); }
+.guild-body .hint { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.guild-list { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.guild-list .friend-row small { color: var(--ink-soft); margin-left: 6px; }
+.guild-error { color: #c0392b; font-size: 14px; min-height: 1em; }

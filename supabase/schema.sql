@@ -390,6 +390,146 @@ end $$;
 revoke all on function public.admin_announce(text) from public, anon;
 grant execute on function public.admin_announce(text) to authenticated;
 
+-- ===================== Guilds =====================
+-- A player can create or join a guild once their Guild Hall is repaired (and finished building).
+-- Every write goes through the functions below, so the rules (Guild Hall needed, one guild per player,
+-- MAX 30 members, unique names) are enforced by the database, not the browser.
+
+create table if not exists public.guilds (
+  id         bigint generated always as identity primary key,
+  name       text not null check (char_length(name) between 3 and 24),
+  leader     uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists guilds_name_lower on public.guilds (lower(name));
+
+create table if not exists public.guild_members (
+  user_id   uuid primary key references auth.users (id) on delete cascade, -- one guild per player
+  guild_id  bigint not null references public.guilds (id) on delete cascade,
+  role      text not null default 'member' check (role in ('leader', 'member')),
+  joined_at timestamptz not null default now()
+);
+create index if not exists guild_members_guild on public.guild_members (guild_id, joined_at);
+
+alter table public.guilds enable row level security;
+alter table public.guild_members enable row level security;
+drop policy if exists "guilds_read" on public.guilds;
+drop policy if exists "guild_members_read" on public.guild_members;
+create policy "guilds_read" on public.guilds for select to authenticated using (true);
+create policy "guild_members_read" on public.guild_members for select to authenticated using (true);
+-- No insert/update/delete policies: only the functions below change guilds.
+
+-- True when this player's saved village has a repaired Guild Hall that has finished building.
+create or replace function public.has_guild_hall(uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.saves s, jsonb_array_elements(s.placed) e
+     where s.user_id = uid
+       and e ->> 'id' = 'isometricroomtileset (32).png'
+       and coalesce(e ->> 'wrecked', '0') in ('0', 'false')
+       and coalesce((e ->> 'buildEnd')::numeric, 0) <= extract(epoch from now()) * 1000
+  );
+$$;
+revoke all on function public.has_guild_hall(uuid) from public, anon, authenticated;
+
+create or replace function public.create_guild(guild_name text)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare
+  nm text := btrim(regexp_replace(coalesce(guild_name, ''), '\s+', ' ', 'g'));
+  gid bigint;
+begin
+  if auth.uid() is null then raise exception 'Log in first' using errcode = 'P0001'; end if;
+  if not public.has_guild_hall(auth.uid()) then
+    raise exception 'Repair your Guild Hall first' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.guild_members m where m.user_id = auth.uid()) then
+    raise exception 'Leave your guild first' using errcode = 'P0001';
+  end if;
+  if char_length(nm) < 3 or char_length(nm) > 24 then
+    raise exception 'Guild names are 3 to 24 characters' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.guilds g where lower(g.name) = lower(nm)) then
+    raise exception 'That guild name is taken' using errcode = 'P0001';
+  end if;
+  insert into public.guilds (name, leader) values (nm, auth.uid()) returning id into gid;
+  insert into public.guild_members (user_id, guild_id, role) values (auth.uid(), gid, 'leader');
+  return gid;
+end $$;
+revoke all on function public.create_guild(text) from public, anon;
+grant execute on function public.create_guild(text) to authenticated;
+
+create or replace function public.join_guild(gid bigint)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Log in first' using errcode = 'P0001'; end if;
+  if not public.has_guild_hall(auth.uid()) then
+    raise exception 'Repair your Guild Hall first' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.guild_members m where m.user_id = auth.uid()) then
+    raise exception 'Leave your guild first' using errcode = 'P0001';
+  end if;
+  perform 1 from public.guilds g where g.id = gid for update; -- one join at a time per guild
+  if not found then raise exception 'That guild no longer exists' using errcode = 'P0001'; end if;
+  if (select count(*) from public.guild_members m where m.guild_id = gid) >= 30 then
+    raise exception 'That guild is full (30 members)' using errcode = 'P0001';
+  end if;
+  insert into public.guild_members (user_id, guild_id) values (auth.uid(), gid);
+end $$;
+revoke all on function public.join_guild(bigint) from public, anon;
+grant execute on function public.join_guild(bigint) to authenticated;
+
+-- Leaving: the oldest remaining member becomes leader; an empty guild is deleted.
+create or replace function public.leave_guild()
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  gid bigint;
+  was_leader boolean;
+  heir uuid;
+begin
+  delete from public.guild_members m where m.user_id = auth.uid()
+    returning m.guild_id, m.role = 'leader' into gid, was_leader;
+  if gid is null then return; end if;
+  select m.user_id into heir from public.guild_members m where m.guild_id = gid order by m.joined_at limit 1;
+  if heir is null then
+    delete from public.guilds g where g.id = gid;
+  elsif was_leader then
+    update public.guild_members m set role = 'leader' where m.user_id = heir;
+    update public.guilds g set leader = heir where g.id = gid;
+  end if;
+end $$;
+revoke all on function public.leave_guild() from public, anon;
+grant execute on function public.leave_guild() to authenticated;
+
+-- Guilds to show in the Join list (biggest first), optionally filtered by name.
+create or replace function public.list_guilds(search text default '')
+returns table (id bigint, name text, members integer, leader_name text)
+language sql stable security definer set search_path = '' as $$
+  select g.id, g.name,
+         (select count(*)::integer from public.guild_members m where m.guild_id = g.id),
+         coalesce((select nullif(p.username, '') from public.profiles p where p.user_id = g.leader), 'Player')
+    from public.guilds g
+   where coalesce(search, '') = '' or g.name ilike '%' || replace(replace(replace(search, '\', '\\'), '%', '\%'), '_', '\_') || '%'
+   order by 3 desc, g.created_at
+   limit 30;
+$$;
+revoke all on function public.list_guilds(text) from public, anon;
+grant execute on function public.list_guilds(text) to authenticated;
+
+-- The caller's guild and its members (empty when not in a guild).
+create or replace function public.my_guild()
+returns table (guild_id bigint, guild_name text, user_id uuid, username text, role text)
+language sql stable security definer set search_path = '' as $$
+  select g.id, g.name, m.user_id, coalesce(nullif(p.username, ''), 'Player'), m.role
+    from public.guild_members me
+    join public.guilds g on g.id = me.guild_id
+    join public.guild_members m on m.guild_id = g.id
+    left join public.profiles p on p.user_id = m.user_id
+   where me.user_id = auth.uid()
+   order by m.role = 'leader' desc, m.joined_at;
+$$;
+revoke all on function public.my_guild() from public, anon;
+grant execute on function public.my_guild() to authenticated;
+
 -- ===================== Optional: daily chat cleanup =====================
 -- Enable the pg_cron extension (Database > Extensions), then run once:
 --   select cron.schedule('prune-chat', '17 3 * * *', $$select public.prune_messages()$$);

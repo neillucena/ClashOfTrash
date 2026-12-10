@@ -196,6 +196,7 @@
           if (event === 'SIGNED_OUT') toLogin();
         });
         if (window.Chat) window.Chat.start(sb, user);
+        if (window.Guild) window.Guild.start(sb, user); // Guild Hall: create / join a guild
         if (window.Announce) window.Announce.start(sb, user); // global messages from the admin panel
         /* Show the admin-panel link only for admin accounts (see supabase/schema.sql). */
         sb.rpc('is_admin', { uid: user.id }).then(function (r) {
