@@ -83,14 +83,22 @@ window.createArmy = function (api) {
     u.roamed = u.stroll = true;
   }
 
-  function drawUnit(c, type, x, y, dir, moving, t) {
+  /* Sprite sheets: 8 columns = 8 directions. 24-row sheets: rows 0-7 walk, 9-18 attack, 23 dead.
+     12-row sheets: row 0 idle, 1-4 walk, 5-8 attack, 11 dead.
+     pose: 'attack' | 'dead' | undefined (idle/walk). alpha fades a dead unit out. */
+  function drawUnit(c, type, x, y, dir, moving, t, pose, alpha) {
     var img = imgs[type];
     if (!img || !img.naturalWidth) return;
-    var f = img.naturalWidth / 8, rows = img.naturalHeight / f;
-    var row = !moving ? 0 : rows >= 24 ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
+    var f = img.naturalWidth / 8, rows = img.naturalHeight / f, big = rows >= 24, row;
+    if (pose === 'dead') row = big ? 23 : 11;
+    else if (pose === 'attack') row = big ? 9 + Math.floor(t * 14) % 10 : 5 + Math.floor(t * 9) % 4;
+    else row = !moving ? 0 : big ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
     var p = G.tileCenter(x, y), s = f * 1.4;
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
     c.drawImage(img, dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
+    c.restore();
   }
 
   function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }

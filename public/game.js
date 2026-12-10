@@ -1524,7 +1524,9 @@
       if (!t) return;
       u.t += dt;
       if (footDist(u.x, u.y, t) <= u.range + 0.05) {
-        u.path = []; u.moving = false;
+        u.path = []; u.moving = false; u.attacking = true;
+        t.hitT = now; // the building shakes while it is being hit
+        if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + 1, y: t.y + 1, h: 36 }, t: now }); }
         u.dir = (Math.round(Math.atan2(((t.x + 1 - u.x) - (t.y + 1 - u.y)) * 2, (t.x + 1 - u.x) + (t.y + 1 - u.y)) / (Math.PI / 4)) + 8) % 8;
         t.hp -= u.dps * dt;
         if (t.hp <= 0) t.hp = 0;
@@ -1535,6 +1537,7 @@
         u.path = bfs(g, { x: Math.round(u.x), y: Math.round(u.y) }, function (x, y) { return footDist(x, y, t) <= u.range; }) || [{ x: t.x + 1, y: t.y + 1 }];
       }
       var left = u.speed * dt;
+      u.attacking = false;
       u.moving = u.path.length > 0;
       if (!u.path.length) u.path = null;
       while (left > 0 && u.path && u.path.length) {
@@ -1556,6 +1559,7 @@
       });
       if (!best) return;
       best.hp -= d.dps * dt;
+      if (best.hp <= 0 && !best.diedAt) best.diedAt = now; // plays the falling-down frame
       if (now - d.fxT > 500) { d.fxT = now; b.fx.push({ a: { x: d.x + 1, y: d.y + 1, h: 70 }, b: { x: best.x, y: best.y, h: 30 }, t: now, c: '#ff9a5a' }); }
     });
 
@@ -1570,12 +1574,23 @@
     ctx.clearRect(0, 0, W, H);
     var list = [];
     battle.blds.forEach(function (b) {
-      if (b.hp > 0) list.push({ x: b.x + 1, y: b.y + 1, draw: function (c) { drawSprite(c, b.id, b.x, b.y); } });
+      if (b.hp > 0) list.push({ x: b.x + 1, y: b.y + 1, draw: function (c) {
+        var shake = Date.now() - (b.hitT || 0) < 150;
+        if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
+        drawSprite(c, b.id, b.x, b.y);
+        if (shake) c.restore();
+      } });
     });
+    var nowD = Date.now();
     battle.units.forEach(function (u) {
-      if (u.hp <= 0) return;
+      if (u.hp <= 0) { // fallen units lie there for a moment, then fade out
+        var age = nowD - (u.diedAt || 0);
+        if (!u.diedAt || age > 1600) return;
+        list.push({ x: u.x, y: u.y, draw: function (c) { army.drawUnit(c, u.type, u.x, u.y, u.dir, false, u.t, 'dead', Math.max(0, 1 - Math.max(0, age - 800) / 800)); } });
+        return;
+      }
       list.push({ x: u.x, y: u.y, draw: function (c) {
-        army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, u.t);
+        army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, u.t, u.attacking ? 'attack' : null);
         var p = G.tileCenter(u.x, u.y);
         c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(p.cx - 15, p.cy - 62, 30, 6);
         c.fillStyle = '#5fd35a'; c.fillRect(p.cx - 14, p.cy - 61, 28 * Math.max(0, u.hp / u.max), 4);
@@ -1585,6 +1600,21 @@
     list.forEach(function (d) { d.draw(ctx); });
     battle.blds.forEach(function (b) { if (b.hp > 0) drawStatus(ctx, b); });
     battle.fx.forEach(function (f) {
+      if (f.k === 'spark') { // little impact burst where a melee hit lands
+        var sp = G.tileCenter(f.b.x, f.b.y), age = (nowD - f.t) / 180, r = 8 + age * 14;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - age);
+        ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (var k = 0; k < 6; k++) {
+          var ang = k * Math.PI / 3 + f.t % 7;
+          ctx.moveTo(sp.cx + Math.cos(ang) * r * 0.4, sp.cy - f.b.h + Math.sin(ang) * r * 0.4);
+          ctx.lineTo(sp.cx + Math.cos(ang) * r, sp.cy - f.b.h + Math.sin(ang) * r);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       var a = G.tileCenter(f.a.x, f.a.y), t = G.tileCenter(f.b.x, f.b.y);
       ctx.strokeStyle = f.c; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(a.cx, a.cy - f.a.h); ctx.lineTo(t.cx, t.cy - f.b.h); ctx.stroke();
