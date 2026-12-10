@@ -2555,39 +2555,57 @@
     foundEl.classList.toggle('found', !!canAttack);
   }
 
+  function searchWithClouds() {
+    if (battleStarting) return;
+    if (battle && battle.started) return;
+    if (!army.total()) { toast('Train some troops first. You need units to attack.'); return; }
+    window.Sfx.unlock();
+    var nextBaseBtn = el('battleNextBase');
+    if (nextBaseBtn) nextBaseBtn.disabled = true;
+
+    // Roll bot chance before querying Supabase so we save an RPC call when spawning a random bot base.
+    var rollBot = !(window.Game && window.Game.findOpponent) || Math.random() < 0.3;
+    var ask = (rollBot ? Promise.resolve(null) : window.Game.findOpponent()).catch(function () { return null; });
+    var minCloudMs = reduceMotion ? 0 : 680;
+    var cloudWait = new Promise(function (resolve) { setTimeout(resolve, minCloudMs); });
+
+    battleStarting = true;
+    if (!reduceMotion) {
+      wipeEl.hidden = false;
+      void wipeEl.offsetWidth;
+      wipeEl.classList.add('in');
+    }
+
+    Promise.all([ask, cloudWait]).then(function (res) {
+      var row = res[0];
+      var myRank = rankFor(trophies);
+      var base = row ? cleanBase(row.placed) : [];
+      var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
+      var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
+      var opp = sameRankPlayer ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
+      startBattle(opp);
+      if (reduceMotion) {
+        battleStarting = false;
+      } else {
+        setTimeout(function () {
+          wipeEl.classList.remove('in');
+          setTimeout(function () { wipeEl.hidden = true; battleStarting = false; }, 700);
+        }, 340);
+      }
+    });
+  }
+
   function searchOpponent() {
     if (window.Tutorial && window.Tutorial.isActive()) return;
     if (battle) return;
-    if (!army.total()) { toast('Train some troops first. You need units to attack.'); return; }
-    foundOpp = null;
-    foundEl.hidden = false;
-    showFound('Searching for a base to attack...', false);
-    el('battleNext').disabled = true;
-    var started = Date.now();
-    // Roll bot chance before querying Supabase so we save an RPC call when spawning a random bot base.
-    var rollBot = !(window.Game && window.Game.findOpponent) || Math.random() < 0.3;
-    var ask = rollBot ? Promise.resolve(null) : window.Game.findOpponent();
-    ask.catch(function () { return null; }).then(function (row) {
-      var wait = Math.max(0, 900 - (Date.now() - started));
-      setTimeout(function () {
-        if (foundEl.hidden) return; // cancelled meanwhile
-        var myRank = rankFor(trophies);
-        var base = row ? cleanBase(row.placed) : [];
-        var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
-        var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
-        foundOpp = sameRankPlayer ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
-        var oppRank = rankFor(foundOpp.trophies);
-        var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
-        showFound(foundOpp.name + ' (' + oppRank.name + ' \u00b7 ' + foundOpp.trophies.toLocaleString() + ' trophies) \u00b7 ' +
-          foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
-          (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
-          ' Trophies: 3\u2605 +250, 2\u2605 +100, 1\u2605 +50, 0\u2605 -50.', true);
-      }, wait);
-    });
+    searchWithClouds();
   }
 
   battleBtn.addEventListener('click', searchOpponent);
   el('battleNext').addEventListener('click', searchOpponent);
+  el('battleNextBase').addEventListener('click', function () {
+    if (battle && !battle.started) searchWithClouds();
+  });
   function closeFound() { foundEl.hidden = true; foundOpp = null; }
   el('battleCancel').addEventListener('click', closeFound);
   foundEl.addEventListener('pointerdown', function (e) { if (e.target === foundEl) closeFound(); });
@@ -2627,7 +2645,7 @@
     var oppTrophies = typeof opp.trophies === 'number' ? opp.trophies : trophies;
     var oppRank = rankFor(oppTrophies);
     battle = {
-      name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, endsAt: Date.now() + BATTLE_MS, over: false,
+      name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
@@ -2647,11 +2665,16 @@
     vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
     el('battleTimer').textContent = '3:00';
     el('battleTimer').classList.remove('low');
+    el('battleTimer').classList.add('scout');
+    el('battleEnd').textContent = 'Return home';
+    el('battleNextBase').hidden = false;
+    el('battleNextBase').disabled = false;
     updateScore(); // clear the previous battle's score
     octx.clearRect(0, 0, W, H);
     renderTray();
     drawBuildings();
-    toast('Pick a unit below, then tap the field to deploy it!');
+    var up = opp.stash ? lootFor(opp.stash, 100) : null;
+    toast('Scouting ' + opp.name + ' (' + oppRank.name + ')' + (up ? ' \u00b7 Loot up to ' + up.gold.toLocaleString() + 'g, ' + up.grains.toLocaleString() + 'gr' : '') + ' \u2014 Deploy a troop to start!');
   }
 
   function renderTray() {
@@ -2693,6 +2716,13 @@
     var st = unitStats(type);
     battle.units.push({ type: type, x: tile.x, y: tile.y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
       dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+    if (!battle.started) {
+      battle.started = true;
+      battle.endsAt = Date.now() + BATTLE_MS;
+      el('battleTimer').classList.remove('scout');
+      el('battleEnd').textContent = 'End battle';
+      el('battleNextBase').hidden = true;
+    }
     battle.used++;
     save(); updateShop();
     renderTray();
@@ -2796,7 +2826,7 @@
   function battleStep(dt) {
     var b = battle, now = Date.now();
     if (!b || b.over) return;
-    if (now >= b.endsAt) { endBattle("Time's up!"); return; }
+    if (b.started && now >= b.endsAt) { endBattle("Time's up!"); return; }
     var alive = b.blds.filter(function (x) { return x.hp > 0; });
     var targets = alive.filter(function (x) { return !x.wall; }); // troops only choose real buildings; walls are broken when they block the way
     if (!targets.length) { endBattle('Base destroyed!'); return; }
@@ -2870,9 +2900,11 @@
     shellStep(now);
 
     b.fx = b.fx.filter(function (f) { return now - f.t < 180; });
-    var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
-    el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
-    el('battleTimer').classList.toggle('low', secs <= 10);
+    if (b.started) {
+      var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
+      el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
+      el('battleTimer').classList.toggle('low', secs <= 10);
+    }
     updateScore();
   }
 
@@ -3081,7 +3113,10 @@
     save();
   }
 
-  el('battleEnd').addEventListener('click', function () { endBattle('You ended the battle.'); });
+  el('battleEnd').addEventListener('click', function () {
+    if (battle && !battle.started) { throughClouds(exitBattle); return; }
+    endBattle('You ended the battle.');
+  });
   el('battleResultClose').addEventListener('click', function () { throughClouds(exitBattle); });
 
   /* ---------- boot ---------- */

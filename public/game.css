@@ -750,6 +750,7 @@ body.battle #trainPanel { display: none !important; }
   font-variant-numeric: tabular-nums;
 }
 #battleTimer::before { content: "Battle ends in"; display: block; font-size: 15px; }
+#battleTimer.scout::before { content: "Deploy a troop to start"; font-size: 14px; color: #ffe08a; }
 #battleTimer.low { color: #ff6a4d; animation: pulse 0.9s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.08); } }
 
@@ -767,6 +768,7 @@ body.battle #trainPanel { display: none !important; }
   color: #fff;
   text-shadow: var(--stroke);
 }
+#battleNextBase { position: fixed; z-index: 40; left: calc(14px + var(--safe-l)); bottom: calc(70px + var(--safe-b)); }
 #battleEnd { position: fixed; z-index: 40; left: calc(14px + var(--safe-l)); bottom: calc(16px + var(--safe-b)); }
 
 .stars { white-space: nowrap; font-size: 38px; line-height: 1; letter-spacing: 2px; }
