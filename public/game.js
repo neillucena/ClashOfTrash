@@ -32,7 +32,7 @@
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 300;                  // hit points of a Cannon
-  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
+  var HP_WALL = 20000;                  // hit points of one wall piece (100x the old 200: walls hold up a whole attack)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm
@@ -1991,6 +1991,8 @@
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
+  var ATTACK_SLOW = 0.5;      // troops fight at half speed: half the damage per second and half the swing rate
+  var DEPLOY_MARGIN = 2;      // tiles between the outermost buildings and the red deploy line around the base
   var battle = null;          // active battle, or null
   var foundOpp = null;        // opponent shown in the "found" popup
 
@@ -2000,7 +2002,7 @@
   /* A unit's fighting strength grows with what it cost to train. */
   function unitStats(type) {
     var d = army.def(type) || { cost: 50, speed: 2 };
-    return { hp: 80 + d.cost * 1.5, dps: 10 + d.cost * 0.2, range: RANGED[type] || 1.5, speed: d.speed };
+    return { hp: 80 + d.cost * 1.5, dps: (10 + d.cost * 0.2) * ATTACK_SLOW, range: RANGED[type] || 1.5, speed: d.speed };
   }
 
   function footDist(x, y, b) {
@@ -2039,24 +2041,32 @@
     return null;
   }
 
-  /* Free tiles a troop can walk to from the map edge (same moves as bfs). Tiles shut in by walls are not
-     in the set, so troops cannot be dropped inside a walled base. Returns null if no edge tile is free. */
-  function outsideTiles(g) {
-    var seen = {}, q = [], k = function (x, y) { return x + ',' + y; };
-    var ok = function (x, y) { return x >= 0 && y >= 0 && x < SIZE && y < SIZE && !g[k(x, y)]; };
-    var add = function (x, y) { if (ok(x, y) && !seen[k(x, y)]) { seen[k(x, y)] = true; q.push({ x: x, y: y }); } };
-    for (var i = 0; i < SIZE; i++) { add(i, 0); add(i, SIZE - 1); add(0, i); add(SIZE - 1, i); }
-    if (!q.length) return null;
-    for (var j = 0; j < q.length; j++) {
-      var c = q[j];
-      [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(function (d) {
-        var x = c.x + d[0], y = c.y + d[1];
-        if (!ok(x, y) || seen[k(x, y)]) return;
-        if (d[0] && d[1] && (!ok(c.x, y) || !ok(x, c.y))) return;
-        add(x, y);
-      });
+  /* The red line that frames the enemy base: four tile-space corners expanded DEPLOY_MARGIN tiles past the
+     outermost buildings (clamped to the field). Troops may only be dropped outside it, like Clash of Clans. */
+  function deployBounds() {
+    var x0 = SIZE, y0 = SIZE, x1 = -1, y1 = -1;
+    battle.blds.forEach(function (b) {
+      var n = sizeOf(b.id);
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+      x1 = Math.max(x1, b.x + n - 1); y1 = Math.max(y1, b.y + n - 1);
+    });
+    if (x1 < 0) return null;
+    return {
+      x0: clamp(x0 - DEPLOY_MARGIN, 1, SIZE - 2), y0: clamp(y0 - DEPLOY_MARGIN, 1, SIZE - 2),
+      x1: clamp(x1 + DEPLOY_MARGIN, 1, SIZE - 2), y1: clamp(y1 + DEPLOY_MARGIN, 1, SIZE - 2)
+    };
+  }
+
+  /* Tiles outside the red line (where the attacker is allowed to drop troops). Null when the base fills the
+     whole field, so the fight can still start. */
+  function deployZone(r) {
+    if (!r) return null;
+    var z = {}, open = 0;
+    for (var y = 0; y < SIZE; y++) for (var x = 0; x < SIZE; x++) {
+      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) continue;
+      z[x + ',' + y] = true; open++;
     }
-    return seen;
+    return open ? z : null;
   }
 
   function wallBuildingAt(x, y) {
@@ -2194,7 +2204,8 @@
     };
     /* Walls do not count towards the destruction score (as in Clash of Clans). */
     battle.totalHp = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : b.max); }, 0);
-    battle.zone = outsideTiles(battleGrid()); // where troops may be dropped (not inside walls)
+    battle.deploy = deployBounds();      // red line around the base (drawn on the grass)
+    battle.zone = deployZone(battle.deploy); // where troops may be dropped: outside the red line
     document.body.classList.add('battle');
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
@@ -2240,7 +2251,7 @@
     var c = army.counts();
     if (!c[battle.sel]) { renderTray(); if (!c[battle.sel]) return; }
     if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
-    if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('Walls in the way. Deploy outside the walls!'); return; }
+    if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('You cannot deploy troops inside the red area.'); return; }
     var type = battle.sel;
     if (!army.take(type)) return;
     var st = unitStats(type);
@@ -2370,7 +2381,7 @@
       u.t += dt;
       if (footDist(u.x, u.y, t) <= u.range + 0.05) {
         u.path = []; u.moving = false; u.attacking = true;
-        var swing = Math.floor(u.t / army.attackPeriod(u.type)); // one sound per attack animation
+        var swing = Math.floor(u.t / (army.attackPeriod(u.type) / ATTACK_SLOW)); // one sound per attack animation
         if (swing !== u.swing) { u.swing = swing; window.Sfx.play(u.type); }
         t.hitT = now; // the building shakes while it is being hit
         if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
@@ -2429,8 +2440,35 @@
     updateScore();
   }
 
+  /* Red dashed line on the grass: the attacker may only drop troops on the outside of it. */
+  function drawDeployLine(c) {
+    var r = battle.deploy;
+    if (!r) return;
+    var a = G.tileCenter(r.x0, r.y0), b = G.tileCenter(r.x1, r.y0);
+    var d = G.tileCenter(r.x1, r.y1), e = G.tileCenter(r.x0, r.y1);
+    c.save();
+    c.beginPath();
+    c.moveTo(a.cx, a.cy - TH / 2);
+    c.lineTo(b.cx + TW / 2, b.cy);
+    c.lineTo(d.cx, d.cy + TH / 2);
+    c.lineTo(e.cx - TW / 2, e.cy);
+    c.closePath();
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+    c.lineWidth = 8;
+    c.stroke();
+    c.setLineDash([14, 10]);
+    c.lineWidth = 4;
+    c.strokeStyle = 'rgba(238, 62, 46, 0.95)';
+    c.shadowColor = 'rgba(255, 80, 60, 0.85)';
+    c.shadowBlur = 10;
+    c.stroke();
+    c.restore();
+  }
+
   function drawBattle() {
     ctx.clearRect(0, 0, W, H);
+    drawDeployLine(ctx);
     wallSet = {};
     battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = true; });
     var list = [];
