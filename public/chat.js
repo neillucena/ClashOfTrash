@@ -84,6 +84,32 @@ window.Chat = (function () {
       });
   });
 
+  /* ---------- who is online (Supabase Realtime Presence) ---------- */
+
+  var online = {}; // user id -> true while that player has the game open
+
+  function paintDot(dot) {
+    var on = !!online[dot.dataset.user];
+    dot.classList.toggle('on', on);
+    dot.title = on ? 'Online' : '';
+    if (on) { dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Online'); }
+    else { dot.removeAttribute('role'); dot.removeAttribute('aria-label'); }
+  }
+  function paintDots() { Array.prototype.forEach.call(friendsPane.querySelectorAll('.online-dot'), paintDot); }
+
+  /* Announce that this player is here, and keep track of everyone else who is. */
+  function watchOnline() {
+    var room = sb.channel('online-players', { config: { presence: { key: me.id } } });
+    room.on('presence', { event: 'sync' }, function () {
+      online = {};
+      Object.keys(room.presenceState()).forEach(function (id) { online[id] = true; });
+      paintDots();
+    }).subscribe(function (status) {
+      if (status === 'SUBSCRIBED') room.track({}); // also runs again after a reconnect
+    });
+  }
+  window.addEventListener('offline', function () { online = {}; paintDots(); }); // we can no longer tell
+
   /* ---------- friends ---------- */
 
   function tab(which) {
@@ -192,6 +218,11 @@ window.Chat = (function () {
           row.appendChild(mkBtn('Decline', '', function () { sb.from('friend_requests').delete().eq('id', x.id).then(refreshFriends); }));
         });
         section('Friends', friends, function (row, x) {
+          var dot = document.createElement('i');
+          dot.className = 'online-dot';
+          dot.dataset.user = x.from_user === me.id ? x.to_user : x.from_user;
+          paintDot(dot);
+          row.insertBefore(dot, row.firstChild);
           row.appendChild(mkBtn('Remove', '', function () {
             if (confirm('Remove this friend?')) sb.from('friend_requests').delete().eq('id', x.id).then(refreshFriends);
           }));
@@ -219,6 +250,7 @@ window.Chat = (function () {
     inputEl.placeholder = 'Message all chiefs…';
     sb.from('profiles').upsert({ user_id: me.id, username: myName }, { onConflict: 'user_id' }).then(function () {});
     listen();
+    watchOnline();
     refreshFriends();
     /* Friend requests arrive live through Realtime; a slow poll is only a safety net. */
     var frTimer = null;
