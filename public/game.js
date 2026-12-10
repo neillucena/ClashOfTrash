@@ -562,7 +562,11 @@
   function queueArtRedraw() {
     if (artRedrawQueued) return;
     artRedrawQueued = true;
-    requestAnimationFrame(function () { artRedrawQueued = false; drawBuildings(); });
+    requestAnimationFrame(function () {
+      artRedrawQueued = false;
+      drawBuildings();
+      if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
+    });
   }
   function getArt(id) {
     var img = images[id];
@@ -619,6 +623,7 @@
     selected = b;
     panel.hidden = !b;
     updatePanel();
+    if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
     drawBuildings();
   }
 
@@ -635,6 +640,127 @@
   });
   el('trainClose').addEventListener('click', function () { selectBuilding(null); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && selected) selectBuilding(null); });
+
+  /* ---------- Fast Recruit modal (all unlocked & locked troops) ---------- */
+  var recruitBtn = document.getElementById('recruitBtn');
+  var recruitModalEl = document.getElementById('recruitModal');
+  var recruitGridEl = document.getElementById('recruitGrid');
+  var recruitQueueEl = document.getElementById('recruitQueue');
+
+  function unlockedTrainerFor(buildingId) {
+    for (var i = 0; i < placed.length; i++) {
+      if (placed[i].id === buildingId && isBuilt(placed[i])) return placed[i];
+    }
+    return null;
+  }
+
+  function trainUnitOn(trainer, t) {
+    if (!trainer || !t) return;
+    if (!campRoom()) { toast('Place a Bonfire on your land before training troops'); return; }
+    if (campUsed() >= campRoom()) { toast('Your Bonfires are full. Place another Bonfire'); return; }
+    if (campUsed() >= population()) { toast('Population is full. Build a House'); return; }
+    if (!canTrain(t)) { toast('Not enough gold'); return; }
+    gold -= t.cost;
+    var q = trainer.queue || (trainer.queue = []);
+    q.push(Math.max(Date.now(), q[q.length - 1] || 0) + t.time * 1000);
+    save(); updateShop(); updatePanel(); renderRecruitModal();
+  }
+
+  function renderRecruitModal() {
+    if (!recruitModalEl || recruitModalEl.hidden) return;
+    el('recruitGold').textContent = Math.floor(gold).toLocaleString();
+    var cap = Math.min(population(), campRoom());
+    el('recruitPop').textContent = campUsed() + ' / ' + cap;
+
+    var qCount = 0, nextLeft = 1e9;
+    var now = Date.now();
+    placed.forEach(function (b) {
+      if (b.queue && b.queue.length) {
+        qCount += b.queue.length;
+        nextLeft = Math.min(nextLeft, Math.max(0, Math.ceil((b.queue[0] - now) / 1000)));
+      }
+    });
+    if (!campRoom()) recruitQueueEl.textContent = 'Place a Bonfire on your village to hold trained troops.';
+    else if (qCount) recruitQueueEl.textContent = 'Training: ' + qCount + ' troop' + (qCount === 1 ? '' : 's') + ' (next ready in ' + nextLeft + 's) \u00b7 Bonfire spots ' + campUsed() + ' / ' + campRoom();
+    else recruitQueueEl.textContent = 'No troops in training \u00b7 Bonfire spots ' + campUsed() + ' / ' + campRoom() + ' \u00b7 Pop ' + army.total() + ' / ' + population();
+
+    var trainers = catalog.filter(function (b) { return !!b.train; });
+    trainers.sort(function (a, b) {
+      var ua = unlockedTrainerFor(a.id) ? 0 : 1;
+      var ub = unlockedTrainerFor(b.id) ? 0 : 1;
+      return ua - ub;
+    });
+
+    recruitGridEl.innerHTML = '';
+    trainers.forEach(function (b) {
+      var t = b.train;
+      var trainer = unlockedTrainerFor(b.id);
+      var unlocked = !!trainer;
+      var card = document.createElement('div');
+      card.className = 'recruit-card' + (unlocked ? '' : ' locked');
+
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 52;
+      var img = army.sprite(t.unit);
+      if (img && img.naturalWidth) {
+        var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+        cx.imageSmoothingEnabled = false;
+        cx.drawImage(img, 0, 0, f, f, 0, 0, 52, 52);
+      }
+      card.appendChild(cv);
+
+      var nameEl = document.createElement('div');
+      nameEl.className = 'recruit-name';
+      nameEl.textContent = t.name;
+      card.appendChild(nameEl);
+
+      var qLen = trainer && trainer.queue ? trainer.queue.length : 0;
+      var readyN = army.count(t.unit);
+      var metaEl = document.createElement('div');
+      metaEl.className = 'recruit-meta';
+      if (unlocked) {
+        metaEl.textContent = 'Ready: ' + readyN + (qLen ? ' (+' + qLen + ')' : '') + ' \u00b7 ' + t.time + 's';
+      } else {
+        metaEl.textContent = 'Cost: ' + t.cost + 'g \u00b7 ' + t.time + 's';
+      }
+      card.appendChild(metaEl);
+
+      if (!unlocked) {
+        var lockEl = document.createElement('div');
+        lockEl.className = 'recruit-lock';
+        lockEl.textContent = 'Build ' + b.name + ' to unlock';
+        card.appendChild(lockEl);
+      }
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small' + (unlocked ? ' primary' : '');
+      if (!unlocked) {
+        btn.textContent = 'Locked';
+        btn.disabled = true;
+      } else {
+        btn.textContent = 'Train (' + t.cost + 'g)';
+        btn.disabled = !canTrain(t);
+        btn.addEventListener('click', function () { trainUnitOn(trainer, t); });
+      }
+      card.appendChild(btn);
+      recruitGridEl.appendChild(card);
+    });
+  }
+
+  function openRecruitModal() {
+    if (window.Tutorial && window.Tutorial.isActive()) return;
+    if (battle || visit || !recruitModalEl) return;
+    recruitModalEl.hidden = false;
+    renderRecruitModal();
+  }
+  function closeRecruitModal() { if (recruitModalEl) recruitModalEl.hidden = true; }
+  if (recruitBtn) recruitBtn.addEventListener('click', openRecruitModal);
+  if (recruitModalEl) {
+    el('recruitClose').addEventListener('click', closeRecruitModal);
+    recruitModalEl.addEventListener('pointerdown', function (e) { if (e.target === recruitModalEl) closeRecruitModal(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !recruitModalEl.hidden) closeRecruitModal(); });
+  }
 
   /* Finish trained units (also those completed while the game was closed). */
   setInterval(function () {
@@ -656,6 +782,7 @@
     }
     if (done) { save(); drawBuildings(); }
     updatePanel();
+    if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
   }, 500);
 
   var lastFrame = 0, animTs = 0;
@@ -3143,6 +3270,8 @@
       marketGoldCoinEl.outerHTML = coinHTML();
       marketGrainCoinEl.outerHTML = grainHTML();
       if (treeConfirmCoinEl) treeConfirmCoinEl.outerHTML = coinHTML();
+      var recruitCoinEl = document.getElementById('recruitCoin');
+      if (recruitCoinEl) recruitCoinEl.outerHTML = coinHTML();
       return fetch('/api/buildings');
     })
     .then(function (r) { return r.json(); })

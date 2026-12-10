@@ -92,7 +92,7 @@
     <button type="button" class="btn" id="zoomReset" title="Back to the whole village"><span id="zoomLevel">100%</span></button>
   </div>
 
-  <!-- bottom-left: attack -->
+  <!-- bottom-left: attack + fast recruit -->
   <div class="hud-layer hud-bl">
     <button type="button" class="btn attack-btn" id="battleBtn" title="Find a base to raid with your trained troops">
       <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -104,6 +104,16 @@
         </g>
       </svg>
       Attack!
+    </button>
+    <button type="button" class="btn blue recruit-btn" id="recruitBtn" title="Fast recruit unlocked troops">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round">
+          <path fill="#dfe6ee" d="M7 18c0-6 4-11 9-11s9 5 9 11v4H7z"/>
+          <path fill="#ffc21a" d="M14 5h4v12h-4z"/>
+          <path fill="#9fb0c4" d="M6 21h20v4H6z"/>
+        </g>
+      </svg>
+      <span class="lbl">Recruit</span>
     </button>
   </div>
 
@@ -168,6 +178,22 @@
     <div class="train-actions">
       <button type="button" class="btn primary" id="trainBtn">Train</button>
       <button type="button" class="btn" id="trainClose">Close</button>
+    </div>
+  </div>
+
+  <!-- fast recruit -->
+  <div class="modal" id="recruitModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="recruitTitle" style="width:min(640px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="recruitTitle">Fast Recruit</h2>
+        <div class="res gold-res" title="Gold"><span id="recruitGold">0</span><span id="recruitCoin"></span></div>
+        <div class="res pop" title="Army capacity"><span id="recruitPop">0 / 0</span></div>
+        <button type="button" class="btn close" id="recruitClose" aria-label="Close recruit">&#10005;</button>
+      </div>
+      <div class="recruit-body">
+        <div class="recruit-queue" id="recruitQueue"></div>
+        <div class="recruit-grid" id="recruitGrid"></div>
+      </div>
     </div>
   </div>
 
