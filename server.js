@@ -134,7 +134,7 @@ const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
 const CANNON = 'cannon.png';
-const CANNON_MAX = 3;
+const CANNON_MAX = 4;
 
 /* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
    break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */

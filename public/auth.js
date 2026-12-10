@@ -219,6 +219,30 @@
             return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
           });
         };
+        /* Live raid spectating: subscribe to incoming attacks on this user's channel and emit outbound raid events. */
+        var outRaidCh = null, outRaidTarget = null;
+        sb.channel('raid:' + user.id)
+          .on('broadcast', { event: 'raid' }, function (msg) {
+            if (window.Game && window.Game.onIncomingRaid && msg && msg.payload) {
+              window.Game.onIncomingRaid(msg.payload);
+            }
+          })
+          .subscribe();
+        window.Game.myName = displayName;
+        window.Game.emitRaid = function (defenderId, payload) {
+          if (!sb || !defenderId) return;
+          if (outRaidTarget !== defenderId) {
+            if (outRaidCh) { try { sb.removeChannel(outRaidCh); } catch (e) {} }
+            outRaidTarget = defenderId;
+            outRaidCh = sb.channel('raid:' + defenderId);
+            outRaidCh.subscribe(function (status) {
+              if (status === 'SUBSCRIBED') outRaidCh.send({ type: 'broadcast', event: 'raid', payload: payload });
+            });
+            return;
+          }
+          if (outRaidCh) outRaidCh.send({ type: 'broadcast', event: 'raid', payload: payload });
+        };
+
         window.Game.recordBattle = function (entry) {
           if (!hasHistoryRpc) return;
           sb.rpc('record_battle', {
@@ -231,7 +255,9 @@
             pct: entry.pct || 0,
             gold_looted: entry.gold_looted || 0,
             grains_looted: entry.grains_looted || 0,
-            trophy_delta: entry.trophy_delta || 0
+            trophy_delta: entry.trophy_delta || 0,
+            events: entry.events || [],
+            defender_placed: entry.defender_placed || []
           }).then(function (r) { if (r.error) hasHistoryRpc = false; }, function () {});
         };
         window.Game.getBattleHistory = function () {

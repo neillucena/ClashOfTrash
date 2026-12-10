@@ -304,8 +304,12 @@ create table if not exists public.battle_logs (
   gold_looted       integer not null default 0,
   grains_looted     integer not null default 0,
   trophy_delta      integer not null default 0,
+  events            jsonb not null default '[]'::jsonb,
+  defender_placed   jsonb not null default '[]'::jsonb,
   created_at        timestamptz not null default now()
 );
+alter table public.battle_logs add column if not exists events jsonb not null default '[]'::jsonb;
+alter table public.battle_logs add column if not exists defender_placed jsonb not null default '[]'::jsonb;
 create index if not exists battle_logs_attacker on public.battle_logs (attacker_id, created_at desc);
 create index if not exists battle_logs_defender on public.battle_logs (defender_id, created_at desc);
 
@@ -314,6 +318,7 @@ drop policy if exists "battle_logs_read_own" on public.battle_logs;
 create policy "battle_logs_read_own" on public.battle_logs for select to authenticated
   using ((select auth.uid()) in (attacker_id, defender_id));
 
+drop function if exists public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer);
 create or replace function public.record_battle(
   defender_id uuid,
   defender_name text,
@@ -324,7 +329,9 @@ create or replace function public.record_battle(
   pct integer,
   gold_looted integer,
   grains_looted integer,
-  trophy_delta integer
+  trophy_delta integer,
+  events jsonb default '[]'::jsonb,
+  defender_placed jsonb default '[]'::jsonb
 )
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -336,7 +343,8 @@ begin
   insert into public.battle_logs (
     attacker_id, attacker_name, attacker_trophies,
     defender_id, defender_name, defender_trophies,
-    is_bot, stars, pct, gold_looted, grains_looted, trophy_delta
+    is_bot, stars, pct, gold_looted, grains_looted, trophy_delta,
+    events, defender_placed
   ) values (
     auth.uid(), coalesce(aname, 'Player'), greatest(0, coalesce(attacker_trophies, 0)),
     case when is_bot then null else defender_id end,
@@ -347,12 +355,15 @@ begin
     least(100, greatest(0, coalesce(pct, 0))),
     greatest(0, coalesce(gold_looted, 0)),
     greatest(0, coalesce(grains_looted, 0)),
-    coalesce(trophy_delta, 0)
+    coalesce(trophy_delta, 0),
+    case when jsonb_typeof(events) = 'array' then events else '[]'::jsonb end,
+    case when jsonb_typeof(defender_placed) = 'array' then defender_placed else '[]'::jsonb end
   );
 end $$;
-revoke all on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer) from public, anon;
-grant execute on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer) to authenticated;
+revoke all on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer, jsonb, jsonb) from public, anon;
+grant execute on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer, jsonb, jsonb) to authenticated;
 
+drop function if exists public.get_battle_history(integer);
 create or replace function public.get_battle_history(lim integer default 30)
 returns table (
   id bigint,
@@ -365,6 +376,8 @@ returns table (
   gold_looted integer,
   grains_looted integer,
   trophy_delta integer,
+  events jsonb,
+  defender_placed jsonb,
   created_at timestamptz
 )
 language sql stable security definer set search_path = '' as $$
@@ -378,6 +391,8 @@ language sql stable security definer set search_path = '' as $$
          b.gold_looted,
          b.grains_looted,
          case when b.attacker_id = auth.uid() then b.trophy_delta else -b.trophy_delta end as trophy_delta,
+         b.events,
+         b.defender_placed,
          b.created_at
     from public.battle_logs b
    where b.attacker_id = auth.uid() or b.defender_id = auth.uid()

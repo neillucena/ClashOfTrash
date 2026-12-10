@@ -1,10 +1,10 @@
-/* Isometric canvas renderer for the plain 64x64 grassland.
+/* Isometric canvas renderer for the plain 48x48 grassland.
  * Tile grid is projected 2:1 (64x32 px footprint per tile).
  */
 (function () {
   'use strict';
 
-  var SIZE = 64;
+  var SIZE = 48;
   var TW = 64; // tile width in backing pixels
   var TH = 32; // tile height in backing pixels
   var DEPTH = 18; // visible soil thickness under the grass

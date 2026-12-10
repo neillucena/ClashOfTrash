@@ -1138,6 +1138,33 @@ body.battle #trainPanel { display: none !important; }
 .history-trophies.pos { color: #2f8a22; }
 .history-trophies.neg { color: #c43728; }
 .history-age { font-size: 11px; font-weight: 800; color: #7a5c3a; }
+.history-watch { margin-top: 4px; }
+
+/* ---------- Live spectate banner ---------- */
+
+.spectate-banner {
+  position: fixed;
+  z-index: 1260;
+  top: calc(74px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 24px);
+  border-color: #c43728;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.spectate-banner[hidden] { display: none; }
+.spectate-msg {
+  font-family: var(--display);
+  font-size: 14px;
+  color: #8c1e14;
+}
+body.battle .spectate-banner { display: none; }
+#battleTimer.spectate::before { content: "Spectating live"; color: #ff8e7a; }
+#battleTimer.replay::before { content: "Battle replay"; color: #9ad4ff; }
 
 /* ---------- Seto tutorial ---------- */
 

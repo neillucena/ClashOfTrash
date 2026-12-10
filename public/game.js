@@ -2501,7 +2501,7 @@
   }
 
   function snapshot() {
-    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map64: 1 }); // XP, trophies, tutorial & map version ride along in inv
+    var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map48: 1 }); // XP, trophies, tutorial & map version ride along in inv
     if (battleHistory.length) invOut._history = battleHistory.slice(0, 25);
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
@@ -2536,19 +2536,24 @@
     newGame();
     try {
       if (!data || !Array.isArray(data.placed)) return;
-      // One-time migration: center old 32x32 villages (with Town Hall near 14,14) onto the middle of the 64x64 grid.
+      // One-time migration: center 32x32 or 64x64 villages onto the middle (22,22) of the 48x48 grid.
       var shiftX = 0, shiftY = 0;
-      if (SIZE >= 64 && !(data.inv && data.inv._map64) && data.placed.length) {
-        var maxExtent = 0, oldTh = null;
+      if (SIZE === 48 && !(data.inv && data.inv._map48) && data.placed.length) {
+        var minX = SIZE, minY = SIZE, maxX = 0, maxY = 0, oldTh = null;
         data.placed.forEach(function (b) {
           if (!b || !byId[b.id]) return;
-          var n = sizeOf(b.id);
-          maxExtent = Math.max(maxExtent, Number(b.x) + n, Number(b.y) + n);
+          var n = sizeOf(b.id), bx = Math.floor(Number(b.x)), by = Math.floor(Number(b.y));
+          minX = Math.min(minX, bx); minY = Math.min(minY, by);
+          maxX = Math.max(maxX, bx + n); maxY = Math.max(maxY, by + n);
           if (b.id === TOWN_HALL_ID) oldTh = b;
         });
-        if (maxExtent <= 32 && oldTh) {
-          shiftX = TOWN_HALL_POS.x - Math.floor(Number(oldTh.x));
-          shiftY = TOWN_HALL_POS.y - Math.floor(Number(oldTh.y));
+        if (oldTh) {
+          var sx = TOWN_HALL_POS.x - Math.floor(Number(oldTh.x));
+          var sy = TOWN_HALL_POS.y - Math.floor(Number(oldTh.y));
+          if (minX + sx >= 0 && minY + sy >= 0 && maxX + sx <= SIZE && maxY + sy <= SIZE) {
+            shiftX = sx;
+            shiftY = sy;
+          }
         }
       }
       trees = []; // the save below lists exactly which trees are standing
@@ -2661,6 +2666,7 @@
   window.Game = {
     visit: startVisit,
     notify: function (text) { toast(text); },
+    onIncomingRaid: function (msg) { handleIncomingRaid(msg); },
     /* True once the Guild Hall is repaired and finished building (chat.js shows the Guild tab then). */
     guildHallReady: function () { return placed.some(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); }); },
     ready: false,
@@ -3013,7 +3019,10 @@
     var oppTrophies = typeof opp.trophies === 'number' ? opp.trophies : trophies;
     var oppRank = rankFor(oppTrophies);
     battle = {
-      defenderId: opp.defenderId || null, name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, started: false, endsAt: 0, over: false,
+      defenderId: opp.defenderId || null, name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null,
+      oppPlaced: opp.placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; }),
+      events: [], startWall: 0, raidId: Math.random().toString(36).slice(2, 10),
+      spectate: false, live: false, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
@@ -3032,7 +3041,7 @@
     vsEl.textContent = 'vs ' + opp.name + ' ';
     vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
     el('battleTimer').textContent = '3:00';
-    el('battleTimer').classList.remove('low');
+    el('battleTimer').classList.remove('low', 'spectate', 'replay');
     el('battleTimer').classList.add('scout');
     el('battleEnd').textContent = 'Return home';
     el('battleNextBase').hidden = false;
@@ -3081,9 +3090,17 @@
     });
   }
 
+  function spawnBattleUnit(type, x, y) {
+    if (!battle || !army.def(type)) return;
+    var st = unitStats(type);
+    battle.units.push({ type: type, x: x, y: y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
+      dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+    battle.used++;
+  }
+
   /* Deploy the selected unit on a free tile. The unit is removed from your army for good. */
   function deploy(tile) {
-    if (!battle || battle.over || !tile) return;
+    if (!battle || battle.over || battle.spectate || !tile) return;
     var c = army.counts();
     if (!c[battle.sel]) { renderTray(); if (!c[battle.sel]) return; }
     if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
@@ -3091,17 +3108,37 @@
     var type = battle.sel;
     if (!army.take(type)) return;
     updatePop();
-    var st = unitStats(type);
-    battle.units.push({ type: type, x: tile.x, y: tile.y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
-      dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+    spawnBattleUnit(type, tile.x, tile.y);
     if (!battle.started) {
       battle.started = true;
-      battle.endsAt = Date.now() + BATTLE_MS;
+      battle.startWall = Date.now();
+      battle.endsAt = battle.startWall + BATTLE_MS;
       el('battleTimer').classList.remove('scout');
       el('battleEnd').textContent = 'End battle';
       el('battleNextBase').hidden = true;
+      if (!battle.bot && battle.defenderId && window.Game && window.Game.emitRaid) {
+        window.Game.emitRaid(battle.defenderId, {
+          kind: 'start',
+          raidId: battle.raidId,
+          attackerName: (window.Game.myName && window.Game.myName()) || hudNameEl.textContent || 'Player',
+          attackerTrophies: trophies,
+          endsAt: battle.endsAt,
+          placed: battle.oppPlaced
+        });
+      }
     }
-    battle.used++;
+    var ev = { type: type, x: tile.x, y: tile.y, ms: Math.max(0, Date.now() - battle.startWall) };
+    battle.events.push(ev);
+    if (!battle.bot && battle.defenderId && window.Game && window.Game.emitRaid) {
+      window.Game.emitRaid(battle.defenderId, {
+        kind: 'deploy',
+        raidId: battle.raidId,
+        type: type,
+        x: tile.x,
+        y: tile.y,
+        ms: ev.ms
+      });
+    }
     save(); updateShop();
     renderTray();
   }
@@ -3204,12 +3241,20 @@
   function battleStep(dt) {
     var b = battle, now = Date.now();
     if (!b || b.over) return;
+    if (b.spectate && !b.live && b.replayQueue && b.replayQueue.length) {
+      var elapsed = now - b.replayStart;
+      while (b.replayQueue.length && (b.replayQueue[0].ms || 0) <= elapsed) {
+        var ev = b.replayQueue.shift();
+        spawnBattleUnit(ev.type, ev.x, ev.y);
+      }
+    }
     if (b.started && now >= b.endsAt) { endBattle("Time's up!"); return; }
     var alive = b.blds.filter(function (x) { return x.hp > 0; });
     var targets = alive.filter(function (x) { return !x.wall; }); // troops only choose real buildings; walls are broken when they block the way
     if (!targets.length) { endBattle('Base destroyed!'); return; }
     var liveUnits = b.units.filter(function (u) { return u.hp > 0; });
-    if (b.units.length && !liveUnits.length && !Object.keys(army.counts()).length) { endBattle('All your troops were lost.'); return; }
+    var canEndNoUnits = !b.spectate ? !Object.keys(army.counts()).length : (!b.live && (!b.replayQueue || !b.replayQueue.length));
+    if (b.units.length && !liveUnits.length && canEndNoUnits) { endBattle('All troops were defeated.'); return; }
     var g = battleGrid();
 
     liveUnits.forEach(function (u) {
@@ -3448,6 +3493,20 @@
       loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
     }
     var stars = starCount();
+    if (b.spectate) {
+      drawBattle();
+      el('battleResultTitle').textContent = reason;
+      updateScore();
+      showStars('battleResultStars', stars);
+      el('battleResultText').innerHTML = 'Buildings destroyed: <b>' + dead.length + ' of ' + mainAll + '</b> (' + pct + '%).<br>' +
+        (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b>.<br>' : '') +
+        'Troops deployed: <b>' + b.used + '</b>.';
+      resultEl.hidden = false;
+      return;
+    }
+    if (!b.bot && b.defenderId && window.Game && window.Game.emitRaid) {
+      window.Game.emitRaid(b.defenderId, { kind: 'end', raidId: b.raidId, reason: reason });
+    }
     var oldRank = rankFor(trophies);
     var deltaTrophies = trophyGain(stars);
     var prevTrophies = trophies;
@@ -3467,10 +3526,12 @@
       gold_looted: loot,
       grains_looted: lootGrains,
       trophy_delta: actualDelta,
+      events: b.events || [],
+      defender_placed: b.oppPlaced || [],
       created_at: new Date().toISOString()
     };
     battleHistory.unshift(histEntry);
-    if (battleHistory.length > 25) battleHistory.length = 25;
+    if (battleHistory.length > 15) battleHistory.length = 15;
     if (window.Game && window.Game.recordBattle) {
       window.Game.recordBattle({
         defender_id: b.defenderId || null,
@@ -3482,7 +3543,9 @@
         pct: pct,
         gold_looted: loot,
         grains_looted: lootGrains,
-        trophy_delta: actualDelta
+        trophy_delta: actualDelta,
+        events: b.events || [],
+        defender_placed: b.oppPlaced || []
       });
     }
     addXp(gainXp);
@@ -3520,10 +3583,123 @@
   }
 
   el('battleEnd').addEventListener('click', function () {
-    if (battle && !battle.started) { throughClouds(exitBattle); return; }
+    if (battle && (!battle.started || battle.spectate)) { throughClouds(exitBattle); return; }
     endBattle('You ended the battle.');
   });
   el('battleResultClose').addEventListener('click', function () { throughClouds(exitBattle); });
+
+  /* ---------- Live Spectate & Battle Replay ---------- */
+  var spectateBannerEl = document.getElementById('spectateBanner');
+  var spectateMsgEl = document.getElementById('spectateMsg');
+  var spectateWatchBtn = document.getElementById('spectateWatchBtn');
+  var spectateDismissBtn = document.getElementById('spectateDismissBtn');
+  var incomingRaid = null;
+
+  function startSpectate(opts) {
+    closeHistory(); closeShop(); closeMarket(); closeTreeConfirm(); closeRecruitModal();
+    cancelPlacement(true);
+    setEditing(false);
+    selectBuilding(null);
+    window.Sfx.unlock();
+    var oppRank = rankFor(opts.opponentTrophies || 0);
+    var base = cleanBase(opts.placed && opts.placed.length ? opts.placed : placed);
+    battle = {
+      name: opts.title || 'Spectating',
+      bot: false,
+      oppTrophies: opts.opponentTrophies || 0,
+      oppRank: oppRank.index,
+      stash: null,
+      spectate: true,
+      live: !!opts.live,
+      raidId: opts.raidId || null,
+      replayStart: Date.now(),
+      replayQueue: (opts.events || []).slice().sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); }),
+      started: true,
+      endsAt: opts.endsAt || (Date.now() + BATTLE_MS),
+      over: false,
+      blds: base.map(function (b) {
+        var max = maxHp(b.id);
+        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
+          cannon: isCannon(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+      }),
+      units: [], fx: [], shells: [], used: 0, sel: null
+    };
+    battle.totalHp = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : b.max); }, 0);
+    battle.deploy = deployBounds();
+    battle.zone = deployZone(battle.deploy);
+    document.body.classList.add('battle');
+    window.Music.play('attack');
+    hudEl.hidden = false;
+    trayEl.hidden = true;
+    el('battleLoot').hidden = true;
+    el('battleNextBase').hidden = true;
+    el('battleEnd').textContent = 'Leave';
+    var vsEl = el('battleVs');
+    vsEl.textContent = (opts.live ? 'LIVE: ' : 'Replay: ') + (opts.title || 'Battle') + ' ';
+    vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
+    el('battleTimer').classList.remove('low', 'scout', 'spectate', 'replay');
+    el('battleTimer').classList.add(opts.live ? 'spectate' : 'replay');
+    updateScore();
+    octx.clearRect(0, 0, W, H);
+    if (opts.live && opts.events && opts.events.length) {
+      opts.events.forEach(function (ev) { spawnBattleUnit(ev.type, ev.x, ev.y); });
+    }
+    drawBuildings();
+  }
+
+  function handleIncomingRaid(msg) {
+    if (!msg || !msg.kind) return;
+    if (msg.kind === 'start') {
+      incomingRaid = {
+        raidId: msg.raidId,
+        attackerName: msg.attackerName || 'Enemy',
+        attackerTrophies: msg.attackerTrophies || 0,
+        endsAt: msg.endsAt || (Date.now() + BATTLE_MS),
+        placed: Array.isArray(msg.placed) ? msg.placed : [],
+        events: [],
+        ended: false
+      };
+      if (spectateBannerEl && spectateMsgEl && !battle) {
+        spectateMsgEl.textContent = incomingRaid.attackerName + ' is attacking your village!';
+        spectateBannerEl.hidden = false;
+      }
+    } else if (msg.kind === 'deploy' && incomingRaid && incomingRaid.raidId === msg.raidId) {
+      incomingRaid.events.push({ type: msg.type, x: msg.x, y: msg.y, ms: msg.ms || 0 });
+      if (battle && battle.spectate && battle.live && battle.raidId === msg.raidId) {
+        spawnBattleUnit(msg.type, msg.x, msg.y);
+      }
+    } else if (msg.kind === 'end' && incomingRaid && incomingRaid.raidId === msg.raidId) {
+      incomingRaid.ended = true;
+      if (spectateBannerEl) spectateBannerEl.hidden = true;
+      if (battle && battle.spectate && battle.live && battle.raidId === msg.raidId) {
+        endBattle(msg.reason || 'Attack finished!');
+      }
+    }
+  }
+
+  if (spectateWatchBtn) {
+    spectateWatchBtn.addEventListener('click', function () {
+      if (!incomingRaid || incomingRaid.ended || battle) return;
+      if (spectateBannerEl) spectateBannerEl.hidden = true;
+      var raid = incomingRaid;
+      throughClouds(function () {
+        startSpectate({
+          live: true,
+          raidId: raid.raidId,
+          title: raid.attackerName,
+          opponentTrophies: raid.attackerTrophies,
+          placed: raid.placed,
+          events: raid.events,
+          endsAt: raid.endsAt
+        });
+      });
+    });
+  }
+  if (spectateDismissBtn) {
+    spectateDismissBtn.addEventListener('click', function () {
+      if (spectateBannerEl) spectateBannerEl.hidden = true;
+    });
+  }
 
   /* ---------- Battle history modal (attacks & defenses) ---------- */
   var historyBtn = document.getElementById('historyBtn');
@@ -3602,6 +3778,25 @@
       age.className = 'history-age';
       age.textContent = fmtAgo(r.created_at);
       right.appendChild(age);
+
+      if (Array.isArray(r.events) && r.events.length) {
+        var watchBtn = document.createElement('button');
+        watchBtn.type = 'button';
+        watchBtn.className = 'btn small blue history-watch';
+        watchBtn.textContent = 'Watch';
+        watchBtn.addEventListener('click', function () {
+          throughClouds(function () {
+            startSpectate({
+              live: false,
+              title: (isDef ? r.opponent_name + ' vs You' : 'You vs ' + r.opponent_name),
+              opponentTrophies: r.opponent_trophies || 0,
+              placed: (Array.isArray(r.defender_placed) && r.defender_placed.length) ? r.defender_placed : (isDef ? placed : []),
+              events: r.events
+            });
+          });
+        });
+        right.appendChild(watchBtn);
+      }
 
       row.appendChild(right);
       historyListEl.appendChild(row);

@@ -21,7 +21,7 @@
   <!-- the village -->
   <div class="viewport" id="viewport">
     <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="map" aria-label="Your village, a 64 by 64 tile grassland"></canvas>
+      <canvas id="map" aria-label="Your village, a 48 by 48 tile grassland"></canvas>
       <canvas id="buildings"></canvas>
       <canvas id="overlay"></canvas>
     </div>
@@ -447,6 +447,13 @@
       </div>
     </div>
   </aside>
+
+  <!-- incoming raid alert (live spectate) -->
+  <div id="spectateBanner" class="spectate-banner panel" hidden role="status" aria-live="polite">
+    <span class="spectate-msg" id="spectateMsg">Your village is under attack!</span>
+    <button type="button" class="btn small danger" id="spectateWatchBtn">Spectate</button>
+    <button type="button" class="btn small" id="spectateDismissBtn" aria-label="Dismiss">&#10005;</button>
+  </div>
 
   <div id="toast" role="status"></div>
   <img id="ghost" alt="" draggable="false">
