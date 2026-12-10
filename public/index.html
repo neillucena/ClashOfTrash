@@ -536,7 +536,7 @@
     #trainPanel { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
       width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px;
       background: rgba(16, 21, 15, 0.94); color: #fff; text-align: center; font-size: 13px; line-height: 2.4; }
-    #trainPanel[hidden], #flagClear[hidden] { display: none; }
+    #trainPanel[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -598,8 +598,6 @@
     <div id="trainPanel" hidden>
       <b id="trainTitle"></b> <span id="trainInfo"></span><br>
       <button type="button" class="btn small primary" id="trainBtn">Train</button>
-      <button type="button" class="btn small" id="flagBtn">Set Flag</button>
-      <button type="button" class="btn small" id="flagClear">Remove Flag</button>
       <button type="button" class="btn small" id="trainClose">Close</button>
     </div>
     <div class="modal" id="shop" hidden>

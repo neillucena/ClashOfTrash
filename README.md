@@ -105,6 +105,7 @@ game works exactly as before, locally.
 ## Troops and rally flags
 
 Each unit has its own training building (listed in `TRAIN` in `server.js`, with cost, time, army space and speed).
-Outside Edit Base, click a training building to train, or **Set Flag** and click an empty tile for its troops to
-assemble there; once there they wander randomly within the 3x3 tiles around the flag. Army space is limited by population (build Houses). Logic is in `public/army.js`,
+Outside Edit Base, click a training building to train. Trained troops walk to a **Bonfire** and wander around it.
+Each Bonfire holds 5 troops and you can own 2 (`BONFIRE_*` in `server.js`), so training needs a free bonfire spot.
+Army space is also limited by population (build Houses). Logic is in `public/army.js`,
 sprites in `public/images/units/`. You can own one of each training building.

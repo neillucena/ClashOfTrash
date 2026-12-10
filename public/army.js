@@ -1,4 +1,4 @@
-/* Troops: training queues, rally flags, walking (BFS around buildings/trees) and sprites. */
+/* Troops: bonfire camps, walking (BFS around buildings/trees) and sprites. */
 window.createArmy = function (api) {
   'use strict';
   var G = window.IsoMap, N = G.SIZE, units = [], defs = {}, imgs = {};
@@ -39,27 +39,30 @@ window.createArmy = function (api) {
   }
 
   function home(type) { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.train && d.train.unit === type; })[0]; }
+  /* Placed bonfires; the first 5 troops belong to the first one, the next 5 to the second. */
+  function fires() { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.troops; }); }
+  function campOf(i) { var f = fires(); return f.length ? f[Math.floor(i / api.byId(f[0].id).troops)] : undefined; }
   function door(g, b) { return near(g, {}, b.x + 3, b.y + 1); }
 
-  /* Give every unit its own tile around its building's flag (or its door). */
+  /* Send every unit to its bonfire; with no bonfire room it waits by its training building. */
   function refresh(instant) {
     var g = api.blocked(), taken = {};
-    units.forEach(function (u) {
-      var b = home(u.type);
-      var at = b ? (b.flag || door(g, b)) : { x: Math.round(u.x), y: Math.round(u.y) };
+    units.forEach(function (u, i) {
+      var camp = campOf(i), b = camp || home(u.type), at;
+      at = camp ? { x: camp.x + 1, y: camp.y + 3 } : b ? door(g, b) : { x: Math.round(u.x), y: Math.round(u.y) };
       var goal = near(g, taken, at.x, at.y);
       taken[key(goal.x, goal.y)] = true;
       if (instant) { u.x = goal.x; u.y = goal.y; u.path = []; }
-      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y || (u.roamed && !(b && b.flag)))
+      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y || (u.roamed && !camp))
         u.roamed = u.stroll = false, u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, goal);
       u.goal = goal;
     });
   }
 
-  /* Idle troops with a flag stroll to random free tiles in the 3x3 area around it. */
+  /* Idle troops stroll to random free tiles in the ring around their bonfire. */
   function roam(u, dt) {
-    var b = home(u.type);
-    if (!b || !b.flag) return;
+    var camp = campOf(units.indexOf(u));
+    if (!camp) return;
     u.wait = (u.wait === undefined ? Math.random() * 3 : u.wait) - dt;
     if (u.wait > 0) return;
     u.wait = 1 + Math.random() * 3; // pause before the next stroll
@@ -69,9 +72,9 @@ window.createArmy = function (api) {
       var end = o.path[o.path.length - 1] || o;
       taken[key(Math.round(end.x), Math.round(end.y))] = true;
     });
-    for (var dx = -1; dx <= 1; dx++)
-      for (var dy = -1; dy <= 1; dy++) {
-        var x = b.flag.x + dx, y = b.flag.y + dy;
+    for (var dx = -1; dx <= 3; dx++)
+      for (var dy = -1; dy <= 3; dy++) {
+        var x = camp.x + dx, y = camp.y + dy; // the 3x3 fire itself is blocked
         if (free(g, x, y) && !taken[key(x, y)]) spots.push({ x: x, y: y });
       }
     if (!spots.length) return;
@@ -106,6 +109,7 @@ window.createArmy = function (api) {
     },
     save: function () { return units.map(function (u) { return u.type; }); },
     space: function () { return units.reduce(function (n, u) { return n + defs[u.type].space; }, 0); },
+    total: function () { return units.length; },
     count: function (type) { return units.filter(function (u) { return u.type === type; }).length; },
     /* Advance walkers by dt seconds; returns true if anything moved. */
     step: function (dt) {

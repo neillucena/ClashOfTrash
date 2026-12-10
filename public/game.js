@@ -184,7 +184,7 @@
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
         '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
       el.querySelector('img').src = b.src;
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -370,7 +370,7 @@
     blocked: function () { return occupied(); },
     redraw: function () { drawBuildings(); }
   });
-  var selected = null, flagging = false; // training building whose panel is open
+  var selected = null; // training building whose panel is open
   var panel = document.getElementById('trainPanel');
   function el(id) { return document.getElementById(id); }
   function trainOf(b) { return b && byId[b.id] && byId[b.id].train; }
@@ -379,22 +379,25 @@
     return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length * trainOf(b).space : 0); }, army.space());
   }
 
+  /* Troops the placed bonfires can hold, and how many are already used (ready + training). */
+  function campRoom() { return placed.reduce(function (n, b) { return n + ((byId[b.id] && byId[b.id].troops) || 0); }, 0); }
+  function campUsed() { return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length : 0); }, army.total()); }
+  function canTrain(t) { return !!t && gold >= t.cost && usedSpace() + t.space <= population() && campUsed() < campRoom(); }
+
   function updatePanel() {
     if (!selected) return;
     var t = trainOf(selected), q = selected.queue || [];
     el('trainTitle').textContent = byId[selected.id].name;
     el('trainInfo').textContent = t.name + ': ' + army.count(t.unit) + ' ready' +
       (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
-      '. Army space ' + usedSpace() + ' / ' + population();
+      '. Army space ' + usedSpace() + ' / ' + population() +
+      (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
     el('trainBtn').textContent = 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's, ' + t.space + ' space)';
-    el('trainBtn').disabled = gold < t.cost || usedSpace() + t.space > population();
-    el('flagBtn').textContent = flagging ? 'Click a tile…' : 'Set Flag';
-    el('flagBtn').classList.toggle('active', flagging);
-    el('flagClear').hidden = !selected.flag;
+    el('trainBtn').disabled = !canTrain(t);
   }
 
   function selectBuilding(b) {
-    selected = b; flagging = false;
+    selected = b;
     panel.hidden = !b;
     updatePanel();
     drawBuildings();
@@ -402,14 +405,12 @@
 
   el('trainBtn').addEventListener('click', function () {
     var t = trainOf(selected);
-    if (!t || gold < t.cost || usedSpace() + t.space > population()) return;
+    if (!canTrain(t)) return;
     gold -= t.cost;
     var q = selected.queue || (selected.queue = []);
     q.push(Math.max(Date.now(), q[q.length - 1] || 0) + t.time * 1000);
     save(); updateShop(); updatePanel();
   });
-  el('flagBtn').addEventListener('click', function () { flagging = !flagging; updatePanel(); });
-  el('flagClear').addEventListener('click', function () { delete selected.flag; army.refresh(); save(); selectBuilding(selected); });
   el('trainClose').addEventListener('click', function () { selectBuilding(null); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && selected) selectBuilding(null); });
 
@@ -430,14 +431,6 @@
     if (army.step(dt) && shopEl.hidden) drawBuildings();
     requestAnimationFrame(frame);
   });
-
-  function drawFlag(c, f) {
-    var p = G.tileCenter(f.x, f.y);
-    c.fillStyle = '#4a2d14';
-    c.fillRect(p.cx - 2, p.cy - 52, 4, 54);
-    c.fillStyle = '#e8412f';
-    c.beginPath(); c.moveTo(p.cx + 2, p.cy - 52); c.lineTo(p.cx + 32, p.cy - 42); c.lineTo(p.cx + 2, p.cy - 32); c.fill();
-  }
 
   /* ---------- helpers ---------- */
 
@@ -727,7 +720,6 @@
     placed.forEach(function (b) { list.push({ x: b.x + 1, y: b.y + 1, b: b }); }); // sort by footprint centre
     trees.forEach(function (t) { list.push({ x: t.x, y: t.y, t: t }); });
     army.drawables().forEach(function (u) { list.push(u); });
-    if (selected && selected.flag) list.push({ x: selected.flag.x, y: selected.flag.y, draw: function (c) { drawFlag(c, selected.flag); } });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
     return list;
   }
@@ -952,13 +944,6 @@
   overlay.addEventListener('click', function (e) {
     if (drag) return;
     var p = toCanvas(e);
-    if (flagging) {
-      var tile = G.pickTile(p.x, p.y);
-      if (!tile || occupied()[tile.x + ',' + tile.y]) { toast('Pick an empty tile'); return; }
-      selected.flag = { x: tile.x, y: tile.y };
-      army.refresh(); save(); selectBuilding(selected);
-      return;
-    }
     var hb = buildingAt(p);
     if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
     if (selected) selectBuilding(null);
@@ -980,7 +965,6 @@
   overlay.addEventListener('pointermove', function (e) {
     if (drag) return;
     var p = toCanvas(e);
-    if (flagging) { overlay.style.cursor = 'crosshair'; drawOverlay(G.pickTile(p.x, p.y)); return; }
     var hb = buildingAt(p);
     var tree = hb ? null : treeAtPoint(p);
 
@@ -1052,7 +1036,7 @@
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y }];
     plantStarterTrees();
-    selected = null; flagging = false; panel.hidden = true;
+    selected = null; panel.hidden = true;
     army.load([]);
   }
 
@@ -1071,7 +1055,7 @@
       grains: grains,
       savedAt: Date.now(),
       inv: invOut,
-      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, flag: b.flag, queue: b.queue }; })
+      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, queue: b.queue }; })
     };
   }
 
@@ -1089,7 +1073,7 @@
       placed = [];
       data.placed.forEach(function (b) {
         if (byId[b.id] && canPlace(b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
-          flag: b.flag, queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
+          queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y });
