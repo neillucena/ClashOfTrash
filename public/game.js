@@ -2147,6 +2147,8 @@
   window.Game = {
     visit: startVisit,
     notify: function (text) { toast(text); },
+    /* True once the Guild Hall is repaired and finished building (chat.js shows the Guild tab then). */
+    guildHallReady: function () { return placed.some(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); }); },
     ready: false,
     onSave: null,
     snapshot: snapshot,

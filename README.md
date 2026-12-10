@@ -113,6 +113,11 @@ it for **8,000 gold and 2,000 grains**; it then becomes a building site for **2 
 longest-serving member takes over, and an empty guild is deleted. The Guild Hall is never sold in the Shop,
 cannot be put back into storage, and a wrecked one is not part of your base in battles or friend visits.
 
+**Guild chat:** once the Guild Hall is finished, a **Guild** tab appears in the chat drawer next to Global and
+Friends. Members see the guild's last 50 messages and new ones arrive live; a red badge counts unread guild
+messages. Only members can read or post (enforced by the database), with the same 1 message per second limit.
+Old guild messages can be cleaned up with `public.prune_guild_messages()` (see the end of `schema.sql`).
+
 Cost, build time and position: `GUILD_HALL_REPAIR` and `BUILD_TIME` in `server.js`, `GUILD_HALL_POS` in
 `public/game.js`. Guilds need an online account and the **Guilds** section of `supabase/schema.sql`
 (re-run the file); the database checks that the player's saved Guild Hall is repaired and finished.

@@ -11,6 +11,8 @@
 
   function paintDot() {
     var friends = badge && !badge.hidden ? Number(badge.textContent) || 0 : 0;
+    var gb = $('guildBadge');
+    friends += gb && !gb.hidden ? parseInt(gb.textContent, 10) || 0 : 0; // unread guild messages
     var n = (body.classList.contains('chat-open') ? 0 : unread) + friends;
     dot.hidden = !n;
     dot.textContent = n > 99 ? '99+' : n;
@@ -34,6 +36,7 @@
     paintDot();
   }).observe(log, { childList: true });
   if (badge) new MutationObserver(paintDot).observe(badge, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+  if ($('guildBadge')) new MutationObserver(paintDot).observe($('guildBadge'), { childList: true, attributes: true, attributeFilter: ['hidden'] });
 
   /* ---------- settings menu ---------- */
   var gear = $('gearBtn'), menu = $('settings');

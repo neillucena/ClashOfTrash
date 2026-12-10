@@ -124,10 +124,12 @@
       <div class="chat-tabs">
         <button type="button" id="chatTabGlobal" class="on">Global</button>
         <button type="button" id="chatTabFriends">Friends<span id="friendBadge" hidden>0</span></button>
+        <button type="button" id="chatTabGuild" hidden>Guild<span id="guildBadge" hidden>0</span></button>
       </div>
       <div id="chatStatus"></div>
       <div id="chatLog" aria-live="polite"></div>
       <div id="friendsPane" hidden></div>
+      <div id="guildPane" hidden><div id="guildNote" class="chat-note"></div><div id="guildLog" aria-live="polite"></div></div>
       <form id="chatForm" autocomplete="off">
         <input type="text" class="field" id="chatInput" maxlength="300" placeholder="Log in to chat" disabled>
         <button type="submit" class="btn small primary">Send</button>

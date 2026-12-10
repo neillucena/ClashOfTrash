@@ -279,9 +279,9 @@ body.chat-open .chat-toggle svg { transform: scaleX(-1); }
   cursor: pointer;
 }
 .chat-tabs button.on { color: #fff; background: var(--parch); color: var(--ink); text-shadow: none; }
-#friendBadge { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-family: var(--body); font-size: 11px; line-height: 18px; text-shadow: none; }
+#friendBadge, #guildBadge { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-family: var(--body); font-size: 11px; line-height: 18px; text-shadow: none; }
 
-#chatLog, #friendsPane { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+#chatLog, #friendsPane, #guildPane { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
 .chat-msg { margin-bottom: 6px; padding: 6px 9px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); background: rgba(255, 255, 255, 0.5); border-radius: 10px; overflow-wrap: anywhere; }
 .chat-msg.mine { background: rgba(166, 224, 79, 0.35); }
 .chat-who { display: block; font-family: var(--display); font-size: 14px; font-weight: 400; color: var(--blue-lo); background: none; border: 0; padding: 0; cursor: pointer; }
@@ -948,3 +948,7 @@ body.visiting #trainPanel { display: none !important; }
 .guild-list { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
 .guild-list .friend-row small { color: var(--ink-soft); margin-left: 6px; }
 .guild-error { color: #c0392b; font-size: 14px; min-height: 1em; }
+#guildPane { display: flex; flex-direction: column; }
+#guildPane[hidden] { display: none; }
+#guildNote { margin-bottom: 8px; }
+#guildLog { flex: 1; }

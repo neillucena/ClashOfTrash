@@ -1,4 +1,5 @@
-/* Global chat (left sidebar) + add-friend button. Needs the Supabase tables from supabase/schema.sql. */
+/* Global chat (left sidebar), friends, guild chat and the add-friend button.
+   Needs the Supabase tables from supabase/schema.sql. The Guild tab appears once the Guild Hall is built. */
 window.Chat = (function () {
   'use strict';
 
@@ -16,6 +17,12 @@ window.Chat = (function () {
   var addSend = document.getElementById('addFriendSend');
   var addMsg = document.getElementById('addFriendMsg');
   var reqBadge = document.getElementById('friendBadge');
+  var tabGuild = document.getElementById('chatTabGuild');
+  var guildPane = document.getElementById('guildPane');
+  var guildLog = document.getElementById('guildLog');
+  var guildNote = document.getElementById('guildNote');
+  var guildBadge = document.getElementById('guildBadge');
+  var current = 'global'; // which tab is open: global | friends | guild
 
   var sb = null, me = null, myName = '', seen = {}, lastSend = 0, pollTimer = null;
 
@@ -24,10 +31,13 @@ window.Chat = (function () {
 
   /* ---------- messages ---------- */
 
-  function addMessage(m) {
-    if (!m || seen[m.id]) return;
-    seen[m.id] = true;
-    var stick = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 30;
+  function addMessage(m) { addTo(logEl, logEl, seen, m); }
+
+  /* Append one message to a log. `scroller` is the element that scrolls; `seenIds` stops duplicates. */
+  function addTo(log, scroller, seenIds, m) {
+    if (!m || seenIds[m.id]) return false;
+    seenIds[m.id] = true;
+    var stick = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 30;
     var row = document.createElement('div');
     row.className = 'chat-msg' + (m.user_id === me.id ? ' mine' : '');
     var who = document.createElement('button');
@@ -41,9 +51,10 @@ window.Chat = (function () {
     body.textContent = ' ' + m.body; // textContent: never HTML
     row.appendChild(who);
     row.appendChild(body);
-    logEl.appendChild(row);
-    while (logEl.children.length > KEEP) logEl.removeChild(logEl.firstChild);
-    if (stick || m.user_id === me.id) logEl.scrollTop = logEl.scrollHeight;
+    log.appendChild(row);
+    while (log.children.length > KEEP) log.removeChild(log.firstChild);
+    if (stick || m.user_id === me.id) scroller.scrollTop = scroller.scrollHeight;
+    return true;
   }
 
   /* Going offline (closing or reloading the page, logging out, losing the connection) empties this
@@ -54,7 +65,7 @@ window.Chat = (function () {
   }
   window.addEventListener('offline', function () { clearChat(); setStatus('You are offline.'); });
   window.addEventListener('online', function () { if (sb) setStatus(''); });
-  window.addEventListener('pagehide', clearChat); // so the Back button cannot bring old messages back
+  window.addEventListener('pagehide', function () { clearChat(); guildLog.textContent = ''; guildSeen = {}; }); // the Back button cannot bring old messages back
 
   /* Show only messages sent from now on. */
   function listen() {
@@ -73,6 +84,7 @@ window.Chat = (function () {
     if (Date.now() - lastSend < COOLDOWN_MS) return;
     lastSend = Date.now();
     inputEl.value = '';
+    if (current === 'guild') { sendGuild(text); return; }
     sb.from('messages').insert({ user_id: me.id, username: myName, body: text }).select().single()
       .then(function (r) {
         if (r.error) {
@@ -113,16 +125,115 @@ window.Chat = (function () {
   /* ---------- friends ---------- */
 
   function tab(which) {
-    var friends = which === 'friends';
-    tabGlobal.classList.toggle('on', !friends);
-    tabFriends.classList.toggle('on', friends);
-    logEl.hidden = friends;
-    formEl.hidden = friends;
-    friendsPane.hidden = !friends;
-    if (friends) refreshFriends(); else logEl.scrollTop = logEl.scrollHeight;
+    if (which === 'guild' && tabGuild.hidden) which = 'global';
+    current = which;
+    tabGlobal.classList.toggle('on', which === 'global');
+    tabFriends.classList.toggle('on', which === 'friends');
+    tabGuild.classList.toggle('on', which === 'guild');
+    logEl.hidden = which !== 'global';
+    friendsPane.hidden = which !== 'friends';
+    guildPane.hidden = which !== 'guild';
+    paintForm();
+    if (which === 'friends') refreshFriends();
+    else if (which === 'guild') { setGuildUnread(0); refreshGuild(); guildPane.scrollTop = guildPane.scrollHeight; }
+    else logEl.scrollTop = logEl.scrollHeight;
   }
   tabGlobal.addEventListener('click', function () { tab('global'); });
   tabFriends.addEventListener('click', function () { tab('friends'); });
+  tabGuild.addEventListener('click', function () { tab('guild'); });
+
+  /* The message box is used by Global and, for guild members, by Guild. */
+  function paintForm() {
+    formEl.hidden = current === 'friends' || (current === 'guild' && !guild);
+    if (!sb) return;
+    inputEl.placeholder = current === 'guild' && guild ? 'Message ' + guild.name + '\u2026' : 'Message all chiefs\u2026';
+  }
+
+  /* ---------- guild chat (shown once the Guild Hall is built) ---------- */
+
+  var guild = null;          // { id, name } of the player's guild, null when not in one
+  var guildSeen = {}, guildSub = null, guildUnread = 0, hallReady = false, guildAsk = 0;
+
+  function setGuildUnread(n) {
+    guildUnread = n;
+    guildBadge.textContent = n > 99 ? '99+' : n;
+    guildBadge.hidden = !n;
+  }
+
+  function guildChatOpen() { return current === 'guild' && document.body.classList.contains('chat-open'); }
+
+  function addGuildMessage(m) {
+    if (addTo(guildLog, guildPane, guildSeen, m) && m.user_id !== me.id && !guildChatOpen()) setGuildUnread(guildUnread + 1);
+  }
+
+  function sendGuild(text) {
+    if (!guild) return;
+    sb.from('guild_messages').insert({ user_id: me.id, body: text }).select().single().then(function (r) {
+      if (r.error) {
+        setStatus(/slow down/i.test(r.error.message) ? 'Easy, chief! One message per second.'
+          : /does not exist|Could not find/i.test(r.error.message) ? 'Guild chat is not set up yet. Run supabase/schema.sql.'
+          : 'Could not send: ' + r.error.message);
+        inputEl.value = text; return;
+      }
+      setStatus('');
+      addTo(guildLog, guildPane, guildSeen, r.data);
+    });
+  }
+
+  /* Switch the guild log to a new guild (or none): drop the old subscription, load recent history, listen. */
+  function useGuild(g) {
+    if ((guild && guild.id) === (g && g.id)) { guild = g; paintGuild(); return; }
+    if (guildSub) { sb.removeChannel(guildSub); guildSub = null; }
+    guild = g;
+    guildLog.textContent = '';
+    guildSeen = {};
+    setGuildUnread(0);
+    paintGuild();
+    if (!g) return;
+    sb.from('guild_messages').select('id, user_id, username, body, created_at').eq('guild_id', g.id)
+      .order('created_at', { ascending: false }).limit(50).then(function (r) {
+        if (!guild || guild.id !== g.id) return;
+        if (r.error) { guildNote.textContent = 'Guild chat is not set up yet. Run supabase/schema.sql.'; return; }
+        (r.data || []).reverse().forEach(function (m) { addTo(guildLog, guildPane, guildSeen, m); });
+        guildPane.scrollTop = guildPane.scrollHeight;
+      });
+    guildSub = sb.channel('guild-chat-' + g.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'guild_messages', filter: 'guild_id=eq.' + g.id },
+        function (p) { addGuildMessage(p.new); })
+      .subscribe();
+  }
+
+  function paintGuild() {
+    guildNote.textContent = guild ? '' : 'You are not in a guild yet. Tap your Guild Hall to create or join one.';
+    tabGuild.title = guild ? guild.name : 'Guild';
+    paintForm();
+  }
+
+  /* Ask the database which guild this player is in. */
+  function refreshGuild() {
+    if (!sb || !hallReady) return;
+    var ask = ++guildAsk;
+    sb.rpc('my_guild').then(function (r) {
+      if (ask !== guildAsk || !hallReady) return;
+      if (r.error) { guildNote.textContent = 'Guilds are not set up yet. Run supabase/schema.sql.'; return; }
+      var row = r.data && r.data[0];
+      useGuild(row ? { id: row.guild_id, name: row.guild_name } : null);
+    });
+  }
+
+  /* The Guild tab only exists while the Guild Hall is repaired and finished (checked every few seconds). */
+  function checkHall() {
+    var ready = !!(window.Game && window.Game.guildHallReady && window.Game.guildHallReady());
+    if (ready === hallReady) return;
+    hallReady = ready;
+    tabGuild.hidden = !ready;
+    if (ready) refreshGuild();
+    else { useGuild(null); if (current === 'guild') tab('global'); }
+  }
+
+  /* Opening the chat drawer on the Guild tab counts as reading it. */
+  new MutationObserver(function () { if (guildChatOpen()) setGuildUnread(0); })
+    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   function openAdd(name) {
     addRow.hidden = false;
@@ -264,7 +375,7 @@ window.Chat = (function () {
     myName = (user.user_metadata && user.user_metadata.username) || (user.email || 'player').split('@')[0];
     myName = myName.slice(0, 32);
     inputEl.disabled = false; addBtn.disabled = false;
-    inputEl.placeholder = 'Message all chiefs…';
+    paintForm();
     sb.from('profiles').upsert({ user_id: me.id, username: myName }, { onConflict: 'user_id' }).then(function () {});
     listen();
     watchOnline();
@@ -278,8 +389,10 @@ window.Chat = (function () {
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'friend_requests' }, soonRefresh)
       .subscribe();
     pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 300000);
+    checkHall();
+    setInterval(checkHall, 3000); // local check only; the database is asked when the hall becomes ready
   }
 
   setStatus('Log in to chat with other chiefs.');
-  return { start: start };
+  return { start: start, refreshGuild: refreshGuild };
 })();

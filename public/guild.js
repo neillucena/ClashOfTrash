@@ -110,6 +110,7 @@ window.Guild = (function () {
     promise.then(function (r) {
       busy = false;
       if (r.error) { errEl.textContent = msgOf(r.error); return; }
+      if (window.Chat && window.Chat.refreshGuild) window.Chat.refreshGuild(); // Guild chat tab follows the change
       then();
     }, function () { busy = false; errEl.textContent = 'Could not reach the server. Try again.'; });
   }

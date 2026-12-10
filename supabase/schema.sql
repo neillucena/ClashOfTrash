@@ -530,6 +530,77 @@ $$;
 revoke all on function public.my_guild() from public, anon;
 grant execute on function public.my_guild() to authenticated;
 
+-- ----- Guild chat -----
+-- Only members of a guild can read or post its messages. The database sets who wrote a message and which
+-- guild it belongs to, needs a finished Guild Hall, and allows 1 message per second per player.
+create table if not exists public.guild_messages (
+  id         bigint generated always as identity primary key,
+  guild_id   bigint not null references public.guilds (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  username   text not null default '',
+  body       text not null check (char_length(body) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists guild_messages_guild_created on public.guild_messages (guild_id, created_at desc);
+create index if not exists guild_messages_user_created on public.guild_messages (user_id, created_at desc);
+
+alter table public.guild_messages enable row level security;
+drop policy if exists "guild_messages_read" on public.guild_messages;
+drop policy if exists "guild_messages_insert" on public.guild_messages;
+create policy "guild_messages_read" on public.guild_messages for select to authenticated
+  using (exists (select 1 from public.guild_members m
+                  where m.user_id = (select auth.uid()) and m.guild_id = guild_messages.guild_id));
+create policy "guild_messages_insert" on public.guild_messages for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create or replace function public.guild_messages_before_insert()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  gid bigint;
+  official text;
+  last_at timestamptz;
+begin
+  new.user_id := auth.uid();
+  new.created_at := now();
+  new.body := btrim(new.body);
+  select m.guild_id into gid from public.guild_members m where m.user_id = new.user_id;
+  if gid is null then
+    raise exception 'Join a guild first' using errcode = 'P0001';
+  end if;
+  if not public.has_guild_hall(new.user_id) then
+    raise exception 'Repair your Guild Hall first' using errcode = 'P0001';
+  end if;
+  new.guild_id := gid; -- always the sender's own guild
+  select p.username into official from public.profiles p where p.user_id = new.user_id;
+  new.username := left(coalesce(nullif(official, ''), 'Player'), 32);
+  select g.created_at into last_at from public.guild_messages g
+    where g.user_id = new.user_id order by g.created_at desc limit 1;
+  if last_at is not null and now() - last_at < interval '1 second' then
+    raise exception 'Slow down: one message per second' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists guild_messages_before_insert on public.guild_messages;
+create trigger guild_messages_before_insert before insert on public.guild_messages
+  for each row execute function public.guild_messages_before_insert();
+
+do $$ begin
+  alter publication supabase_realtime add table public.guild_messages;
+exception when duplicate_object then null; end $$;
+
+-- Guild chat keeps a short history (players see the last 50 messages when they open it).
+create or replace function public.prune_guild_messages(keep interval default interval '7 days')
+returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  delete from public.guild_messages where created_at < now() - keep;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.prune_guild_messages(interval) from public, anon, authenticated;
+
 -- ===================== Optional: daily chat cleanup =====================
 -- Enable the pg_cron extension (Database > Extensions), then run once:
 --   select cron.schedule('prune-chat', '17 3 * * *', $$select public.prune_messages()$$);
+--   select cron.schedule('prune-guild-chat', '27 3 * * *', $$select public.prune_guild_messages()$$);
