@@ -1507,6 +1507,7 @@
     };
     battle.totalHp = battle.blds.reduce(function (n, b) { return n + b.max; }, 0);
     document.body.classList.add('battle');
+    window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
     el('battleVs').textContent = 'vs ' + opp.name;
     octx.clearRect(0, 0, W, H);
@@ -1796,6 +1797,7 @@
 
   function exitBattle() {
     window.Sfx.stopAll();
+    window.Music.play('base');
     resultEl.hidden = true;
     battle = null;
     document.body.classList.remove('battle');
