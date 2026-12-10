@@ -105,29 +105,29 @@ const priceOf = (n) => 100 + (n - 1) * 25;
 
 /* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
 const FARM = 'isometricroomtileset (30).png';
-const FARM_PRICE = 200;
+const FARM_PRICE = 400;
 
 /* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
 const HOUSE = 'house.png';
-const HOUSE_PRICE = 400;
+const HOUSE_PRICE = 500;
 const HOUSE_MAX = 3;
 const HOUSE_POP = 5;
 
 /* Bonfire: trained troops gather around it. */
 const BONFIRE = 'bonfire.png';
-const BONFIRE_PRICE = 300;
+const BONFIRE_PRICE = 1000;
 const BONFIRE_MAX = 3;
 const BONFIRE_TROOPS = 5;
 
 /* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
 const CANNON = 'cannon.png';
-const CANNON_PRICE = 500;
+const CANNON_PRICE = 1500;
 const CANNON_MAX = 2;
 
 /* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
    break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
 const WALL = 'wall.png';
-const WALL_PRICE = 50;
+const WALL_PRICE = 150;
 const WALL_MAX = 100;
 
 /* Training buildings, by number in images/buildings. space = army space (not used: every troop counts as 1 population), time = seconds, speed = tiles/s. */
