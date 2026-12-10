@@ -136,12 +136,10 @@
     return '<span class="rank-ico" style="--rank-idx:' + rankIdx + '" aria-hidden="true"></span>';
   }
 
-  /* Trophies gained from a battle: 0 stars = 0 trophies; attacking same rank gives 10 per star (1★=+10, 2★=+20, 3★=+30). */
-  function trophyGain(stars, oppRankIdx, myRankIdx) {
-    if (stars <= 0) return 0;
-    if (oppRankIdx === myRankIdx) return stars * 10;
-    if (oppRankIdx > myRankIdx) return stars * 15;
-    return stars * 5;
+  /* Trophies gained/lost per battle by star count: 0★ = -50, 1★ = +50, 2★ = +100, 3★ = +250. */
+  var STAR_TROPHIES = [-50, 50, 100, 250];
+  function trophyGain(stars) {
+    return STAR_TROPHIES[Math.max(0, Math.min(3, Math.floor(stars) || 0))];
   }
 
   function grainHTML() {
@@ -2425,13 +2423,12 @@
         var base = row ? cleanBase(row.placed) : [];
         var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : trophies;
         foundOpp = base.length ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
-        var oppRank = rankFor(foundOpp.trophies), myRank = rankFor(trophies);
+        var oppRank = rankFor(foundOpp.trophies);
         var up = foundOpp.stash ? lootFor(foundOpp.stash, 100) : null; // the most this base can give
-        var perStar = trophyGain(1, oppRank.index, myRank.index);
         showFound(foundOpp.name + ' (' + oppRank.name + ' \u00b7 ' + foundOpp.trophies.toLocaleString() + ' trophies) \u00b7 ' +
           foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 3 minutes.' +
           (up ? ' Loot up to ' + up.gold.toLocaleString() + ' gold and ' + up.grains.toLocaleString() + ' grains.' : '') +
-          ' Win up to +' + (perStar * 3) + ' trophies (+' + perStar + ' per star).' +
+          ' Trophies: 3\u2605 +250, 2\u2605 +100, 1\u2605 +50, 0\u2605 -50.' +
           (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
       }, wait);
     });
@@ -2890,11 +2887,13 @@
     }
     var stars = starCount();
     var oldRank = rankFor(trophies);
-    var gainTrophies = trophyGain(stars, b.oppRank, oldRank.index);
+    var deltaTrophies = trophyGain(stars);
+    var prevTrophies = trophies;
+    trophies = Math.max(0, trophies + deltaTrophies);
+    var actualDelta = trophies - prevTrophies;
     var gainXp = dead.length * BATTLE_XP;
     gold += loot;
     grains += lootGrains;
-    trophies += gainTrophies;
     var newRank = rankFor(trophies);
     addXp(gainXp);
     updateHud();
@@ -2903,10 +2902,10 @@
     el('battleResultTitle').textContent = reason;
     updateScore();
     showStars('battleResultStars', stars);
-    var trophyLine = stars > 0
-      ? 'Trophies: <b>+' + gainTrophies + '</b> <span class="rank-inline">' + rankIconHTML(newRank.index) + ' ' + newRank.name + ' (' + trophies.toLocaleString() + ')</span>' +
-        (newRank.index > oldRank.index ? '<br><b>Rank Up!</b> You reached <b>' + newRank.name + '</b>!' : '')
-      : 'Trophies: <b>+0</b> (no star, no trophy).';
+    var deltaText = actualDelta >= 0 ? '+' + actualDelta : String(actualDelta);
+    var trophyLine = 'Trophies: <b>' + deltaText + '</b> <span class="rank-inline">' + rankIconHTML(newRank.index) + ' ' + newRank.name + ' (' + trophies.toLocaleString() + ')</span>' +
+      (newRank.index > oldRank.index ? '<br><b>Rank Up!</b> You reached <b>' + newRank.name + '</b>!' : '') +
+      (newRank.index < oldRank.index ? '<br>Demoted to <b>' + newRank.name + '</b>.' : '');
     el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + mainAll + '</b> buildings (' + destroyedPct() + '%).<br>' +
       (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b> (not counted in the score).<br>' : '') +
       'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.<br>' +
