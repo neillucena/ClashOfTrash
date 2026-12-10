@@ -560,6 +560,24 @@
     .chat-h { margin: 8px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .friend-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; font-size: 13px; }
     .friend-row .btn { margin-left: 4px; }
+    .battle-btn { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 30; padding: 14px 12px;
+      font: inherit; font-weight: 800; font-size: 14px; color: #fff; cursor: pointer; border-radius: 14px;
+      background: linear-gradient(#d9532f, #a8321a); border: 1px solid #ff9a7a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+    .battle-btn:hover { filter: brightness(1.12); }
+    body.battle .battle-btn, body.battle #editBtn, body.battle #shopBtn, body.battle #trainPanel { display: none !important; }
+    #battleHud { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 14px;
+      padding: 8px 16px; border-radius: 12px; background: rgba(16, 21, 15, 0.94); border: 1px solid #ff9a7a; font-weight: 700; font-size: 14px; }
+    #battleHud[hidden], #battleTray[hidden] { display: none; }
+    #battleTimer { font-size: 24px; font-variant-numeric: tabular-nums; color: #ffd95a; }
+    #battleTimer.low { color: #ff5a4a; }
+    #battleDestroy { color: #9fe07f; }
+    #battleTray { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px;
+      max-width: calc(100vw - 24px); overflow-x: auto; padding: 8px; border-radius: 14px; background: rgba(16, 21, 15, 0.94);
+      border: 1px solid var(--line); font-size: 13px; }
+    .unit-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; font: inherit; font-size: 12px;
+      font-weight: 700; color: var(--text); cursor: pointer; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 2px solid transparent; }
+    .unit-card.on { border-color: #ffd95a; background: rgba(255, 217, 90, 0.16); }
+    @media (max-width: 640px) { .battle-btn { top: auto; bottom: 90px; transform: none; padding: 10px; } }
     #trainPanel { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 20;
       width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px;
       background: rgba(16, 21, 15, 0.94); color: #fff; text-align: center; font-size: 13px; line-height: 2.4; }
@@ -703,6 +721,41 @@
         </div>
       </div>
     </div>
+    <button type="button" class="battle-btn" id="battleBtn" title="Find a base to attack with your trained units">&#9876;&#65039; Search Battle</button>
+
+    <div class="modal" id="battleFound" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Search battle" style="width:min(420px,100%)">
+        <div class="modal-head"><h2>Search Battle</h2></div>
+        <div class="tree-confirm-body">
+          <p id="battleFoundText">Searching...</p>
+          <p>You have <b>1 minute</b> to attack. Units you deploy are removed from your army afterwards.</p>
+          <div class="tree-confirm-actions">
+            <button type="button" class="btn" id="battleCancel">Cancel</button>
+            <button type="button" class="btn" id="battleNext">Next</button>
+            <button type="button" class="btn primary" id="battleAttack" disabled>Attack!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="battleHud" hidden>
+      <span id="battleVs"></span>
+      <span id="battleTimer">1:00</span>
+      <span id="battleDestroy">0% destroyed</span>
+      <button type="button" class="btn small" id="battleEnd">End Battle</button>
+    </div>
+    <div id="battleTray" hidden></div>
+
+    <div class="modal" id="battleResult" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Battle result" style="width:min(400px,100%)">
+        <div class="modal-head"><h2 id="battleResultTitle">Battle over</h2></div>
+        <div class="tree-confirm-body">
+          <p id="battleResultText"></p>
+          <button type="button" class="btn primary" id="battleResultClose">Return home</button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast"></div>
     <img id="ghost" alt="" draggable="false">
 

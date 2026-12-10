@@ -138,3 +138,17 @@ begin
   end if;
   return new;
 end $$;
+
+-- ===================== Battles (run this too) =====================
+-- Lets a player see ONE random other player's base layout (buildings only, nothing else).
+create or replace function public.find_opponent()
+returns table (user_id uuid, username text, placed jsonb)
+language sql security definer set search_path = public as $$
+  select s.user_id, coalesce(nullif(s.username, ''), 'Player') as username, s.placed
+  from public.saves s
+  where s.user_id <> auth.uid() and jsonb_array_length(s.placed) > 1
+  order by random()
+  limit 1;
+$$;
+revoke all on function public.find_opponent() from public;
+grant execute on function public.find_opponent() to authenticated;

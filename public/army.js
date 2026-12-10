@@ -83,6 +83,16 @@ window.createArmy = function (api) {
     u.roamed = u.stroll = true;
   }
 
+  function drawUnit(c, type, x, y, dir, moving, t) {
+    var img = imgs[type];
+    if (!img || !img.naturalWidth) return;
+    var f = img.naturalWidth / 8, rows = img.naturalHeight / f;
+    var row = !moving ? 0 : rows >= 24 ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
+    var p = G.tileCenter(x, y), s = f * 1.4;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
+  }
+
   function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }
 
   return {
@@ -130,16 +140,20 @@ window.createArmy = function (api) {
     },
     drawables: function () {
       return units.map(function (u) {
-        return { x: u.x, y: u.y, draw: function (c) {
-          var img = imgs[u.type];
-          if (!img || !img.naturalWidth) return;
-          var f = img.naturalWidth / 8, rows = img.naturalHeight / f;
-          var row = !u.path.length ? 0 : rows >= 24 ? Math.floor(u.t * 12) % 8 : 1 + Math.floor(u.t * 8) % 4;
-          var p = G.tileCenter(u.x, u.y), s = f * 1.4;
-          c.imageSmoothingEnabled = false;
-          c.drawImage(img, u.dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
-        } };
+        return { x: u.x, y: u.y, draw: function (c) { drawUnit(c, u.type, u.x, u.y, u.dir, u.path.length > 0, u.t); } };
       });
+    },
+    /* ---- used by battles ---- */
+    drawUnit: drawUnit,
+    def: function (type) { return defs[type]; },
+    sprite: function (type) { return imgs[type]; },
+    counts: function () { var o = {}; units.forEach(function (u) { o[u.type] = (o[u.type] || 0) + 1; }); return o; },
+    /* Remove one trained unit of this type (it was sent to battle). Returns true if one was removed. */
+    take: function (type) {
+      for (var i = units.length - 1; i >= 0; i--) {
+        if (units[i].type === type) { units.splice(i, 1); refresh(); return true; }
+      }
+      return false;
     }
   };
 };

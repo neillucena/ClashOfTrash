@@ -98,6 +98,10 @@
         render(); // the game stays hidden behind the gate until this account's save is loaded
         sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') toLogin(); });
         if (window.Chat) window.Chat.start(sb, user);
+        /* Battles: ask the database for another player's base (see find_opponent in supabase/schema.sql). */
+        window.Game.findOpponent = function () {
+          return sb.rpc('find_opponent').then(function (r) { return r.error || !r.data || !r.data.length ? null : r.data[0]; });
+        };
         if (window.Game.ready) hookGame();
         else window.Game.onReady = hookGame;
       });

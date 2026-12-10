@@ -436,6 +436,7 @@
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
+    if (battle) { battleStep(dt); if (shopEl.hidden) drawBuildings(); requestAnimationFrame(frame); return; }
     var moved = army.step(dt);
     if (shopEl.hidden && (moved || (needsAnim() && ts - animTs > 80))) { animTs = ts; drawBuildings(); }
     requestAnimationFrame(frame);
@@ -818,7 +819,7 @@
       bar(c, cx, y, 64, 11, 1 - left / total, '#4fa8ff', Math.ceil(left / 1000) + 's' + (b.queue.length > 1 ? ' \u00b7 x' + b.queue.length : ''));
       y -= 4;
     }
-    if (isFire(b.id)) {
+    if (isFire(b.id) && !battle) {
       var k = campTroops(b);
       label(c, k.n + '/' + k.cap, cx, y - 12, k.n >= k.cap ? '#ff9a5a' : '#ffd95a', 20);
     }
@@ -854,6 +855,7 @@
   }
 
   function drawBuildings() {
+    if (battle) { drawBattle(); return; }
     ctx.clearRect(0, 0, W, H);
     sortedDrawables().forEach(function (d) {
       if (d.b) {
@@ -1076,6 +1078,7 @@
   /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm).
      Clicking a tree (in any mode) opens the cut confirmation. */
   overlay.addEventListener('click', function (e) {
+    if (battle) { battleClick(e); return; }
     if (drag) return;
     var p = toCanvas(e);
     var hb = buildingAt(p);
@@ -1097,6 +1100,7 @@
 
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
+    if (battle) { battleHover(e); return; }
     if (drag) return;
     var p = toCanvas(e);
     var hb = buildingAt(p);
@@ -1306,6 +1310,340 @@
       try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* ignore */ }
     }
   };
+
+
+  /* ---------- battles: search an opponent, deploy trained units, 1 minute to attack ---------- */
+
+  var BATTLE_MS = 60000;      // attack time limit: 1 minute
+  var BATTLE_LOOT = 0.25;     // gold looted = this share of each destroyed building's price
+  var BATTLE_XP = 10;         // XP per destroyed building
+  var DEFENSE = { 'Town Hall': 8, 'Guard Tower': 14, 'Archery Lodge': 12 }; // enemy buildings that shoot (damage per second)
+  var DEFENSE_RANGE = 5.5;    // tiles
+  var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
+  var battle = null;          // active battle, or null
+  var foundOpp = null;        // opponent shown in the "found" popup
+
+  var battleBtn = el('battleBtn'), foundEl = el('battleFound'), resultEl = el('battleResult');
+  var hudEl = el('battleHud'), trayEl = el('battleTray');
+
+  /* A unit's fighting strength grows with what it cost to train. */
+  function unitStats(type) {
+    var d = army.def(type) || { cost: 50, speed: 2 };
+    return { hp: 80 + d.cost * 1.5, dps: 10 + d.cost * 0.2, range: RANGED[type] || 1.5, speed: d.speed };
+  }
+
+  function footDist(x, y, b) {
+    return Math.hypot(x - clamp(x, b.x, b.x + FOOT - 1), y - clamp(y, b.y, b.y + FOOT - 1));
+  }
+
+  function battleGrid() {
+    var g = {};
+    battle.blds.forEach(function (b) {
+      if (b.hp <= 0) return;
+      for (var dx = 0; dx < FOOT; dx++) for (var dy = 0; dy < FOOT; dy++) g[(b.x + dx) + ',' + (b.y + dy)] = true;
+    });
+    return g;
+  }
+
+  /* Shortest walk (8 directions, no corner cutting) to the nearest tile where isGoal is true. */
+  function bfs(g, from, isGoal) {
+    var q = [from], prev = {}, k = function (x, y) { return x + ',' + y; };
+    prev[k(from.x, from.y)] = from;
+    var ok = function (x, y) { return x >= 0 && y >= 0 && x < SIZE && y < SIZE && !g[k(x, y)]; };
+    for (var i = 0; i < q.length; i++) {
+      var c = q[i];
+      if (isGoal(c.x, c.y)) {
+        var out = [];
+        while (c !== from) { out.unshift(c); c = prev[k(c.x, c.y)]; }
+        return out;
+      }
+      [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(function (d) {
+        var x = c.x + d[0], y = c.y + d[1];
+        if (!ok(x, y) || prev[k(x, y)]) return;
+        if (d[0] && d[1] && (!ok(c.x, y) || !ok(x, c.y))) return;
+        prev[k(x, y)] = c;
+        q.push({ x: x, y: y });
+      });
+    }
+    return null;
+  }
+
+  /* ----- finding an opponent ----- */
+
+  /* Turn a saved base (from the cloud) into a safe list of buildings. */
+  function cleanBase(placedList) {
+    var out = [], taken = {};
+    (Array.isArray(placedList) ? placedList : []).forEach(function (b) {
+      var x = Math.floor(Number(b && b.x)), y = Math.floor(Number(b && b.y));
+      if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + FOOT > SIZE || y + FOOT > SIZE) return;
+      for (var dx = 0; dx < FOOT; dx++) for (var dy = 0; dy < FOOT; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
+      for (var ex = 0; ex < FOOT; ex++) for (var ey = 0; ey < FOOT; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
+      out.push({ id: b.id, x: x, y: y });
+    });
+    return out;
+  }
+
+  /* A practice base for when no other player can be found. */
+  function makeBot() {
+    function find(f) { return catalog.filter(f)[0]; }
+    var th = find(function (b) { return b.townHall; });
+    var farm = find(function (b) { return b.farm; });
+    var house = find(function (b) { return b.house; });
+    var tower = find(function (b) { return b.train && b.train.building === 'Guard Tower'; });
+    var lodge = find(function (b) { return b.train && b.train.building === 'Archery Lodge'; });
+    var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
+    var spots = [[th, 14, 14], [farm, 4, 4], [house, 10, 4], [farm, 20, 6], [tower, 6, 12], [lodge, 22, 14], [rax, 8, 22], [house, 16, 24], [farm, 25, 24]];
+    var list = [];
+    spots.forEach(function (s) { if (s[0]) list.push({ id: s[0].id, x: s[1], y: s[2] }); });
+    return { name: 'Rubbish Raiders (practice base)', bot: true, placed: list };
+  }
+
+  function showFound(text, canAttack) {
+    el('battleFoundText').textContent = text;
+    el('battleAttack').disabled = !canAttack;
+    el('battleNext').disabled = false;
+  }
+
+  function searchOpponent() {
+    if (battle) return;
+    if (!army.total()) { toast('Train some troops first. You need units to attack.'); return; }
+    foundOpp = null;
+    foundEl.hidden = false;
+    showFound('Searching for a base to attack...', false);
+    el('battleNext').disabled = true;
+    var started = Date.now();
+    var ask = window.Game && window.Game.findOpponent ? window.Game.findOpponent() : Promise.resolve(null);
+    ask.catch(function () { return null; }).then(function (row) {
+      var wait = Math.max(0, 900 - (Date.now() - started));
+      setTimeout(function () {
+        if (foundEl.hidden) return; // cancelled meanwhile
+        var base = row ? cleanBase(row.placed) : [];
+        foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base } : makeBot();
+        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.length + ' buildings. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 1 minute.' +
+          (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
+      }, wait);
+    });
+  }
+
+  battleBtn.addEventListener('click', searchOpponent);
+  el('battleNext').addEventListener('click', searchOpponent);
+  function closeFound() { foundEl.hidden = true; foundOpp = null; }
+  el('battleCancel').addEventListener('click', closeFound);
+  foundEl.addEventListener('pointerdown', function (e) { if (e.target === foundEl) closeFound(); });
+  el('battleAttack').addEventListener('click', function () { if (foundOpp) startBattle(foundOpp); });
+
+  /* ----- the fight ----- */
+
+  function startBattle(opp) {
+    closeFound();
+    closeShop(); closeMarket(); closeTreeConfirm();
+    setEditing(false);
+    selectBuilding(null);
+    battle = {
+      name: opp.name, bot: opp.bot, endsAt: Date.now() + BATTLE_MS, over: false,
+      blds: opp.placed.map(function (b) {
+        var max = maxHp(b.id);
+        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0 };
+      }),
+      units: [], fx: [], used: 0, sel: null
+    };
+    battle.totalHp = battle.blds.reduce(function (n, b) { return n + b.max; }, 0);
+    document.body.classList.add('battle');
+    hudEl.hidden = false; trayEl.hidden = false;
+    el('battleVs').textContent = 'vs ' + opp.name;
+    octx.clearRect(0, 0, W, H);
+    renderTray();
+    drawBuildings();
+    toast('Pick a unit below, then tap the field to deploy it!');
+  }
+
+  function renderTray() {
+    if (!battle) return;
+    var c = army.counts(), types = Object.keys(c);
+    trayEl.innerHTML = '';
+    if (!types.length) { trayEl.textContent = 'No troops left to deploy'; return; }
+    if (!c[battle.sel]) battle.sel = types[0];
+    types.forEach(function (t) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'unit-card' + (t === battle.sel ? ' on' : '');
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 44;
+      var img = army.sprite(t);
+      if (img && img.naturalWidth) {
+        var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+        cx.imageSmoothingEnabled = false;
+        cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
+      }
+      var label = document.createElement('span');
+      label.textContent = (army.def(t) ? army.def(t).name : t) + ' x' + c[t];
+      card.appendChild(cv); card.appendChild(label);
+      card.addEventListener('click', function () { battle.sel = t; renderTray(); });
+      trayEl.appendChild(card);
+    });
+  }
+
+  /* Deploy the selected unit on a free tile. The unit is removed from your army for good. */
+  function deploy(tile) {
+    if (!battle || battle.over || !tile) return;
+    var c = army.counts();
+    if (!c[battle.sel]) { renderTray(); if (!c[battle.sel]) return; }
+    if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
+    var type = battle.sel;
+    if (!army.take(type)) return;
+    var st = unitStats(type);
+    battle.units.push({ type: type, x: tile.x, y: tile.y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
+      dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+    battle.used++;
+    save(); updateShop();
+    renderTray();
+  }
+
+  function destroyedPct() {
+    var left = battle.blds.reduce(function (n, b) { return n + Math.max(0, b.hp); }, 0);
+    return Math.round((1 - left / battle.totalHp) * 100);
+  }
+
+  function battleStep(dt) {
+    var b = battle, now = Date.now();
+    if (!b || b.over) return;
+    if (now >= b.endsAt) { endBattle("Time's up!"); return; }
+    var alive = b.blds.filter(function (x) { return x.hp > 0; });
+    if (!alive.length) { endBattle('Base destroyed!'); return; }
+    var liveUnits = b.units.filter(function (u) { return u.hp > 0; });
+    if (b.units.length && !liveUnits.length && !Object.keys(army.counts()).length) { endBattle('All your troops were lost.'); return; }
+    var g = battleGrid();
+
+    liveUnits.forEach(function (u) {
+      if (!u.target || u.target.hp <= 0) {
+        var best = null, bd = 1e9;
+        alive.forEach(function (t) { var d = footDist(u.x, u.y, t); if (d < bd) { bd = d; best = t; } });
+        u.target = best; u.path = null;
+      }
+      var t = u.target;
+      if (!t) return;
+      u.t += dt;
+      if (footDist(u.x, u.y, t) <= u.range + 0.05) {
+        u.path = []; u.moving = false;
+        u.dir = (Math.round(Math.atan2(((t.x + 1 - u.x) - (t.y + 1 - u.y)) * 2, (t.x + 1 - u.x) + (t.y + 1 - u.y)) / (Math.PI / 4)) + 8) % 8;
+        t.hp -= u.dps * dt;
+        if (t.hp <= 0) t.hp = 0;
+        if (u.range > 2 && now - u.fxT > 450) { u.fxT = now; b.fx.push({ a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + 1, y: t.y + 1, h: 30 }, t: now, c: '#9fe0ff' }); }
+        return;
+      }
+      if (!u.path) {
+        u.path = bfs(g, { x: Math.round(u.x), y: Math.round(u.y) }, function (x, y) { return footDist(x, y, t) <= u.range; }) || [{ x: t.x + 1, y: t.y + 1 }];
+      }
+      var left = u.speed * dt;
+      u.moving = u.path.length > 0;
+      if (!u.path.length) u.path = null;
+      while (left > 0 && u.path && u.path.length) {
+        var n = u.path[0], dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy);
+        if (d > 0) u.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+        if (d <= left) { u.x = n.x; u.y = n.y; u.path.shift(); left -= d; }
+        else { u.x += dx / d * left; u.y += dy / d * left; left = 0; }
+      }
+    });
+
+    /* Defending buildings shoot the nearest unit in range. */
+    alive.forEach(function (d) {
+      if (!d.dps) return;
+      var best = null, bd = 1e9;
+      liveUnits.forEach(function (u) {
+        if (u.hp <= 0) return;
+        var dist = Math.hypot(u.x - (d.x + 1), u.y - (d.y + 1));
+        if (dist <= DEFENSE_RANGE && dist < bd) { bd = dist; best = u; }
+      });
+      if (!best) return;
+      best.hp -= d.dps * dt;
+      if (now - d.fxT > 500) { d.fxT = now; b.fx.push({ a: { x: d.x + 1, y: d.y + 1, h: 70 }, b: { x: best.x, y: best.y, h: 30 }, t: now, c: '#ff9a5a' }); }
+    });
+
+    b.fx = b.fx.filter(function (f) { return now - f.t < 180; });
+    var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
+    el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
+    el('battleTimer').classList.toggle('low', secs <= 10);
+    el('battleDestroy').textContent = destroyedPct() + '% destroyed';
+  }
+
+  function drawBattle() {
+    ctx.clearRect(0, 0, W, H);
+    var list = [];
+    battle.blds.forEach(function (b) {
+      if (b.hp > 0) list.push({ x: b.x + 1, y: b.y + 1, draw: function (c) { drawSprite(c, b.id, b.x, b.y); } });
+    });
+    battle.units.forEach(function (u) {
+      if (u.hp <= 0) return;
+      list.push({ x: u.x, y: u.y, draw: function (c) {
+        army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, u.t);
+        var p = G.tileCenter(u.x, u.y);
+        c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(p.cx - 15, p.cy - 62, 30, 6);
+        c.fillStyle = '#5fd35a'; c.fillRect(p.cx - 14, p.cy - 61, 28 * Math.max(0, u.hp / u.max), 4);
+      } });
+    });
+    list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
+    list.forEach(function (d) { d.draw(ctx); });
+    battle.blds.forEach(function (b) { if (b.hp > 0) drawStatus(ctx, b); });
+    battle.fx.forEach(function (f) {
+      var a = G.tileCenter(f.a.x, f.a.y), t = G.tileCenter(f.b.x, f.b.y);
+      ctx.strokeStyle = f.c; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(a.cx, a.cy - f.a.h); ctx.lineTo(t.cx, t.cy - f.b.h); ctx.stroke();
+    });
+  }
+
+  function battleHover(e) {
+    octx.clearRect(0, 0, W, H);
+    if (!battle || battle.over) return;
+    var p = toCanvas(e), tile = G.pickTile(p.x, p.y);
+    if (!tile) return;
+    var ok = !battleGrid()[tile.x + ',' + tile.y];
+    var c = G.tileCenter(tile.x, tile.y);
+    G.diamondPath(octx, c.cx, c.cy, 1);
+    octx.fillStyle = ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)';
+    octx.fill();
+    octx.strokeStyle = ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)';
+    octx.lineWidth = 2;
+    octx.stroke();
+  }
+
+  function battleClick(e) {
+    var p = toCanvas(e);
+    deploy(G.pickTile(p.x, p.y));
+  }
+
+  function endBattle(reason) {
+    var b = battle;
+    if (!b || b.over) return;
+    b.over = true;
+    octx.clearRect(0, 0, W, H);
+    var dead = b.blds.filter(function (x) { return x.hp <= 0; });
+    var loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
+    var gainXp = dead.length * BATTLE_XP;
+    gold += loot;
+    addXp(gainXp);
+    save(); updateShop();
+    drawBattle();
+    el('battleResultTitle').textContent = reason;
+    el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + b.blds.length + '</b> buildings (' + destroyedPct() + '%).<br>' +
+      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>, <b>+' + gainXp + ' XP</b>.<br>' +
+      'Units used: <b>' + b.used + '</b> (they were removed from your army).';
+    resultEl.hidden = false;
+  }
+
+  function exitBattle() {
+    resultEl.hidden = true;
+    battle = null;
+    document.body.classList.remove('battle');
+    hudEl.hidden = true; trayEl.hidden = true;
+    octx.clearRect(0, 0, W, H);
+    army.refresh();
+    drawBuildings();
+    updateShop();
+    save();
+  }
+
+  el('battleEnd').addEventListener('click', function () { endBattle('You ended the battle.'); });
+  el('battleResultClose').addEventListener('click', exitBattle);
 
   /* ---------- boot ---------- */
 
