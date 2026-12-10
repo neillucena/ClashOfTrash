@@ -929,3 +929,15 @@ body.editing #trainPanel { display: none !important; }
 .place-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
 body.placing .hud-br, body.placing .hud-bl { display: none !important; }
 @media (max-width: 700px) { .place-btn { width: 52px; height: 52px; } }
+
+/* visiting a friend's base: only the map, zoom and this bar */
+body.visiting .hud-bl,
+body.visiting .hud-br,
+body.visiting .hud-tl,
+body.visiting .chat,
+body.visiting #trainPanel { display: none !important; }
+#visitBar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 12px;
+  max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; border-radius: 14px; background: rgba(20, 28, 14, 0.88); color: #fff;
+  font-family: var(--display); font-size: 17px; white-space: nowrap; }
+#visitBar[hidden] { display: none; }
+#visitName { overflow: hidden; text-overflow: ellipsis; }

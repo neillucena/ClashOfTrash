@@ -185,6 +185,21 @@ window.Chat = (function () {
     return b;
   }
 
+  function viewBase(id, name, btn) {
+    btn.disabled = true;
+    sb.rpc('view_friend_base', { friend: id }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) {
+        window.Game.notify(/view_friend_base/.test(r.error.message)
+          ? 'Viewing is not set up yet. Run supabase/schema.sql.' : 'Could not open that base. Try again.');
+        return;
+      }
+      var row = r.data && r.data[0];
+      if (!row) { window.Game.notify(name + '\u2019s base is not available'); return; }
+      window.Game.visit(name, row.placed);
+    }, function () { btn.disabled = false; window.Game.notify('Could not open that base. Try again.'); });
+  }
+
   function refreshFriends() {
     if (!sb) return;
     sb.from('friend_requests').select('id, from_user, to_user, status').then(function (r) {
@@ -223,6 +238,8 @@ window.Chat = (function () {
           dot.dataset.user = x.from_user === me.id ? x.to_user : x.from_user;
           paintDot(dot);
           row.insertBefore(dot, row.firstChild);
+          var view = mkBtn('View', 'blue', function () { viewBase(dot.dataset.user, names[dot.dataset.user] || 'Player', view); });
+          row.appendChild(view);
           row.appendChild(mkBtn('Remove', '', function () {
             if (confirm('Remove this friend?')) sb.from('friend_requests').delete().eq('id', x.id).then(refreshFriends);
           }));

@@ -247,6 +247,8 @@ The slider in the gear menu (top-right) sets the volume of music and sound effec
 
 ## Global chat and friends
 
+Each accepted friend also has a **View** button that shows their base, look only, until you press **Return home**. It needs the `view_friend_base` function: run `supabase/schema.sql` again.
+
 In the Friends tab, a **green dot** marks friends who have the game open right now (Supabase Realtime Presence; no database changes).
 
 A **Chat** drawer opens from the left edge of the screen (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second, enforced by the database). Your chat clears when you go offline (close or reload the page, log out, or lose the connection) and then shows only new messages; other players' chats are not affected and nothing is deleted from the database. Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.

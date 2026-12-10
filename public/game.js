@@ -537,6 +537,7 @@
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
     if (battle) { battleStep(dt); if (shopEl.hidden) drawBuildings(); requestAnimationFrame(frame); return; }
+    if (visit) { if (ts - animTs > 120) { animTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; } // flames keep moving
     var moved = army.step(dt);
     if (pend) positionPlaceBar();
     if (shopEl.hidden && (moved || pendDirty || (needsAnim() && ts - animTs > 80))) { animTs = ts; pendDirty = false; drawBuildings(); }
@@ -1281,6 +1282,7 @@
 
   function drawBuildings() {
     if (battle) { drawBattle(); return; }
+    if (visit) { drawVisit(); return; }
     ctx.clearRect(0, 0, W, H);
     refreshWalls();
     if (editing || pend) {
@@ -1656,6 +1658,7 @@
 
   /* From the field: pick up a placed building (keeps the grab offset). */
   overlay.addEventListener('pointerdown', function (e) {
+    if (visit) return;
     if (pend) { // placing a new building: grab it (zoom.js lets the map pan when you press elsewhere)
       if (e.button !== 0 || pendDrag) return;
       var pp = toCanvas(e);
@@ -1717,6 +1720,7 @@
   /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm).
      Clicking a tree (in any mode) opens the cut confirmation. */
   overlay.addEventListener('click', function (e) {
+    if (visit) return;
     if (battle) { battleClick(e); return; }
     if (drag) return;
     if (pend) { // tap on the ground: jump the new building there
@@ -1761,6 +1765,7 @@
 
   /* Hover feedback when not dragging. */
   overlay.addEventListener('pointermove', function (e) {
+    if (visit) return;
     if (battle) { battleHover(e); return; }
     if (drag || pend) return;
     var p = toCanvas(e);
@@ -1953,7 +1958,11 @@
   }
 
   /* Hooks used by auth.js (Supabase cloud save). */
+  var visit = null; // { name, blds } while looking at a friend's base
+
   window.Game = {
+    visit: startVisit,
+    notify: function (text) { toast(text); },
     ready: false,
     onSave: null,
     snapshot: snapshot,
@@ -2464,6 +2473,44 @@
     c.stroke();
     c.restore();
   }
+
+  /* ---------- visiting a friend's base (look only) ---------- */
+
+  function drawVisit() {
+    ctx.clearRect(0, 0, W, H);
+    wallSet = {};
+    visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = true; });
+    visit.blds.slice().sort(function (a, b) {
+      return a.x + midOf(a) + a.y + midOf(a) - (b.x + midOf(b) + b.y + midOf(b)) || a.x - b.x;
+    }).forEach(function (b) { drawSprite(ctx, b.id, b.x, b.y); });
+  }
+
+  function startVisit(name, placedList) {
+    if (battle || battleStarting) return;
+    closeFound(); closeShop(); closeMarket(); closeTreeConfirm();
+    cancelPlacement(true);
+    setEditing(false);
+    selectBuilding(null);
+    visit = { name: name, blds: cleanBase(placedList) };
+    document.body.classList.add('visiting');
+    el('visitName').textContent = 'Visiting ' + name + '\u2019s base';
+    el('visitBar').hidden = false;
+    octx.clearRect(0, 0, W, H);
+    drawBuildings();
+  }
+
+  function endVisit() {
+    if (!visit) return;
+    visit = null;
+    document.body.classList.remove('visiting');
+    el('visitBar').hidden = true;
+    octx.clearRect(0, 0, W, H);
+    drawBuildings();
+  }
+  el('visitHome').addEventListener('click', endVisit);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && visit) { e.stopImmediatePropagation(); endVisit(); } // do not also close the chat drawer
+  }, true);
 
   function drawBattle() {
     ctx.clearRect(0, 0, W, H);

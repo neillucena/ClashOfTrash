@@ -158,6 +158,25 @@ create policy "fr_accept" on public.friend_requests for update to authenticated
 create policy "fr_delete" on public.friend_requests for delete to authenticated
   using ((select auth.uid()) in (from_user, to_user));
 
+-- ===================== Visiting a friend =====================
+-- The "View" button in the Friends list. Players can normally read only their own save, so this function
+-- hands out ONE thing, the building layout, and only to an accepted friend. No gold, grains or army.
+create or replace function public.view_friend_base(friend uuid)
+returns table (username text, placed jsonb)
+language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(s.username, ''), 'Player'), s.placed
+    from public.saves s
+   where s.user_id = friend
+     and exists (
+       select 1 from public.friend_requests f
+        where f.status = 'accepted'
+          and ((f.from_user = auth.uid() and f.to_user = friend)
+            or (f.to_user = auth.uid() and f.from_user = friend))
+     );
+$$;
+revoke all on function public.view_friend_base(uuid) from public, anon;
+grant execute on function public.view_friend_base(uuid) to authenticated;
+
 -- ===================== Realtime =====================
 -- Chat messages and friend requests arrive live (friend requests used to be polled every 20 s).
 
