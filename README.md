@@ -116,3 +116,8 @@ Every placed building shows an **HP bar** (`HP_DEFAULT`, `HP_TOWN_HALL`, `HP_BON
 A **Bonfire** shows how many trained troops stand at it (e.g. `4/5`). A training building shows a **training progress bar** with the seconds left (and `x N` when more are queued).
 Each **Farm** pops up `+10 grains` every time it produces 10 (`FARM_POP_GRAINS`).
 Training is blocked until a Bonfire is placed on the land (and while all Bonfires are full); the train button explains which.
+
+## Global chat and friends
+
+A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
+Run the new section at the bottom of `supabase/schema.sql` (profiles, messages, friend_requests) once in the Supabase SQL Editor. Chat needs an account; when playing locally without Supabase the panel stays disabled.

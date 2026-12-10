@@ -97,6 +97,7 @@
         user = r.data.session.user;
         render(); // the game stays hidden behind the gate until this account's save is loaded
         sb.auth.onAuthStateChange(function (event) { if (event === 'SIGNED_OUT') toLogin(); });
+        if (window.Chat) window.Chat.start(sb, user);
         if (window.Game.ready) hookGame();
         else window.Game.onReady = hookGame;
       });
