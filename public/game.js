@@ -32,6 +32,7 @@
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 300;                  // hit points of a Cannon
+  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_POP_GRAINS = 10;             // a Farm shows a "+10 grains" popup each time it makes this many
@@ -116,9 +117,16 @@
       var poor = !!b && b.price > gold;
       var maxed = !!b && !!b.maxOwned && ownedTotal(b.id) >= b.maxOwned;
       el.classList.toggle('poor', poor && !maxed);
-      var btn = el.querySelector('button');
+      var btn = el.querySelector('button.buy');
       btn.disabled = poor || maxed;
       btn.textContent = maxed ? 'Max' : 'Buy';
+      var many = el.querySelector('.buy-many');
+      if (many && b) { // wall packs: as many as fit under the limit, up to 10
+        var room = Math.min(10, b.maxOwned - ownedTotal(b.id));
+        many.dataset.qty = Math.max(0, room);
+        many.textContent = room > 1 ? 'Buy x' + room : 'Buy x10';
+        many.disabled = maxed || room < 2 || b.price * room > gold;
+      }
       var n = inv[el.dataset.id] || 0;
       if (b && b.maxOwned) el.querySelector('.owned').textContent = 'Owned: ' + ownedTotal(b.id) + ' / ' + b.maxOwned;
       else el.querySelector('.owned').textContent = n ? 'Owned: ' + n : '';
@@ -136,7 +144,7 @@
       var el = document.createElement('div');
       el.className = 'item';
       el.dataset.id = b.id;
-      el.title = b.name + ' (owned: ' + n + ')';
+      el.title = b.name + ' (owned: ' + n + ')' + (b.wall ? '. Drag onto the map for one piece, or drag across empty ground to lay a row.' : '');
       el.innerHTML = '<img alt="" draggable="false"><span></span><div class="qty"></div>';
       el.querySelector('img').src = b.src;
       el.querySelector('span').textContent = b.name;
@@ -195,9 +203,10 @@
       el.className = 'shop-item';
       el.dataset.id = b.id;
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
-        '<div class="price"></div><button type="button" class="btn small primary">Buy</button>';
+        '<div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
+        (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').src = b.src;
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -216,15 +225,17 @@
     var item = e.target.closest('.shop-item');
     if (!btn || !item || btn.disabled) return;
     var b = byId[item.dataset.id];
+    var qty = Math.max(1, Math.floor(Number(btn.dataset.qty)) || 1);
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
-    if (!b || b.price > gold) { toast('Not enough gold'); return; }
-    gold -= b.price;
-    addXp(Math.floor(b.price / 10)); // buying earns experience
-    addInv(b.id, 1);
+    if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
+    if (!b || b.price * qty > gold) { toast('Not enough gold'); return; }
+    gold -= b.price * qty;
+    addXp(Math.floor(b.price / 10) * qty); // buying earns experience
+    addInv(b.id, qty);
     save();
     renderPalette();
     updateShop();
-    toast('Bought ' + b.name + '. Tap Edit to place it.');
+    toast('Bought ' + (qty > 1 ? qty + ' ' + b.name + 's' : b.name) + '. Tap Edit to place ' + (qty > 1 ? 'them' : 'it') + (b.wall ? ' (drag across empty ground to lay a row)' : '') + '.');
   });
 
   /* ---------- Population: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
@@ -487,9 +498,33 @@
   var cannonSheet = new Image();
   cannonSheet.src = '/images/cannon-anim.png';
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
+  function isWall(id) { return !!(byId[id] && byId[id].wall); }
+
+  /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
+     wallSet holds the tiles that have a wall ("x,y" -> true) for the scene being drawn. */
+  var wallSet = {};
+  function refreshWalls() {
+    wallSet = {};
+    placed.forEach(function (b) {
+      if (isWall(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) wallSet[b.x + ',' + b.y] = true;
+    });
+  }
+  function drawWall(c, x, y, alpha, set) {
+    var s = set || wallSet, p = G.tileCenter(x, y);
+    window.Wall.draw(c, p.cx, p.cy, {
+      px: !!s[(x + 1) + ',' + y], nx: !!s[(x - 1) + ',' + y],
+      py: !!s[x + ',' + (y + 1)], ny: !!s[x + ',' + (y - 1)]
+    }, alpha);
+  }
+  /* A click/hover on a wall: its ground diamond or the post standing on it. */
+  function wallHit(b, p) {
+    var c = G.tileCenter(b.x, b.y), dx = Math.abs(p.x - c.cx), dy = p.y - c.cy;
+    return dx / (TW / 2) + Math.abs(dy) / (TH / 2) <= 1 || (dx <= 10 && dy <= 0 && dy >= -window.Wall.HEIGHT);
+  }
 
   /* pose (cannons only): { dir: sheet row, frame: sheet column } */
   function drawSprite(c, id, x, y, alpha, pose) {
+    if (isWall(id)) { drawWall(c, x, y, alpha); return; }
     var img = images[id], sx = 0, sy = 0;
     if (pose && isCannon(id) && cannonSheet.complete && cannonSheet.naturalWidth) {
       img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H;
@@ -772,7 +807,7 @@
 
   function maxHp(id) {
     var d = byId[id];
-    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : HP_DEFAULT;
+    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : isWall(id) ? HP_WALL : HP_DEFAULT;
   }
   function hpOf(b) { return b.hp == null ? maxHp(b.id) : Math.max(0, Math.min(maxHp(b.id), b.hp)); }
 
@@ -840,6 +875,15 @@
   }
 
   function drawStatus(c, b) {
+    if (isWall(b.id)) { // walls stay clean: a small bar appears only on a damaged wall during an attack
+      var wmax = maxHp(b.id), whp = hpOf(b);
+      if (!battle || whp >= wmax) return;
+      var wp = G.tileCenter(b.x, b.y), wpct = whp / wmax;
+      c.save();
+      bar(c, wp.cx, wp.cy - window.Wall.HEIGHT - 14, 34, 7, wpct, wpct > 0.5 ? '#5fd35a' : wpct > 0.25 ? '#f0c13a' : '#e5483c', '');
+      c.restore();
+      return;
+    }
     var o = spriteOrigin(b.x, b.y, b.id);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
@@ -924,6 +968,7 @@
   function drawBuildings() {
     if (battle) { drawBattle(); return; }
     ctx.clearRect(0, 0, W, H);
+    refreshWalls();
     if (editing) {
       drawGridLines(ctx);
       placed.forEach(function (b) {
@@ -966,7 +1011,15 @@
 
   function drawOverlay(hover) {
     octx.clearRect(0, 0, W, H);
-    if (drag && drag.tile) {
+    if (drag && drag.tile && drag.trail) { // painting walls: show every tile picked so far, joined up
+      var set = Object.assign({}, wallSet), tiles = drag.trail.slice();
+      tiles.forEach(function (t) { set[t.x + ',' + t.y] = true; });
+      tiles.forEach(function (t) { footprint(octx, drag.id, t.x, t.y, 'rgba(120,255,120,0.30)', 'rgba(200,255,200,0.9)'); });
+      if (!drag.valid) footprint(octx, drag.id, drag.tile.x, drag.tile.y, 'rgba(255,80,70,0.38)', 'rgba(255,170,160,0.9)');
+      tiles.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
+      tiles.forEach(function (t) { drawWall(octx, t.x, t.y, 0.92, set); });
+      if (!tiles.length && drag.valid) drawWall(octx, drag.tile.x, drag.tile.y, 0.9, set);
+    } else if (drag && drag.tile) {
       var ok = drag.valid;
       footprint(octx, drag.id, drag.tile.x, drag.tile.y,
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
@@ -1003,6 +1056,7 @@
     var list = sortedBuildings();
     for (var i = list.length - 1; i >= 0; i--) {
       var b = list[i];
+      if (isWall(b.id)) { if (wallHit(b, p)) return b; continue; }
       var o = spriteOrigin(b.x, b.y, b.id);
       var u = Math.floor((p.x - o.x) / scaleOf(b.id));
       var v = Math.floor((p.y - o.y) / scaleOf(b.id));
@@ -1030,7 +1084,8 @@
   function startDrag(e, opts) {
     drag = {
       kind: opts.kind, id: opts.id, building: opts.building || null,
-      offX: opts.offX, offY: opts.offY, tile: null, valid: false, pointerId: e.pointerId
+      offX: opts.offX, offY: opts.offY, tile: null, valid: false, pointerId: e.pointerId,
+      trail: opts.paint ? [] : null // tiles painted so far (laying a row of walls on empty ground)
     };
     ghost.src = images[opts.id] ? images[opts.id].src : '';
     document.body.classList.add('dragging');
@@ -1040,6 +1095,33 @@
     window.addEventListener('keydown', onKey);
     drawBuildings();
     update(e);
+  }
+
+  /* Laying walls: press on empty ground and sweep over the tiles to drop one wall on each (as many as you own). */
+  function lineTiles(a, b) { // every tile on the straight line from a to b (Bresenham)
+    var out = [], x = a.x, y = a.y, dx = Math.abs(b.x - x), dy = Math.abs(b.y - y), sx = x < b.x ? 1 : -1, sy = y < b.y ? 1 : -1, err = dx - dy;
+    for (var i = 0; i < 200; i++) {
+      out.push({ x: x, y: y });
+      if (x === b.x && y === b.y) break;
+      var e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x += sx; }
+      if (e2 < dx) { err += dx; y += sy; }
+    }
+    return out;
+  }
+
+  function paintTrail(tile) {
+    var cap = inv[drag.id] || 0;
+    lineTiles(drag.lastTile || tile, tile).forEach(function (q) {
+      if (drag.trail.some(function (t) { return t.x === q.x && t.y === q.y; })) return;
+      if (!canPlace(drag.id, q.x, q.y)) return;
+      if (drag.trail.length >= cap) {
+        if (!drag.capToast) { drag.capToast = true; toast('That is all the walls you own. Buy more in the Shop.'); }
+        return;
+      }
+      drag.trail.push({ x: q.x, y: q.y });
+    });
+    drag.lastTile = tile;
   }
 
   function update(e) {
@@ -1057,6 +1139,7 @@
       drag.tile = null;
       drag.valid = false;
     }
+    if (drag.trail && drag.tile) paintTrail(drag.tile);
     ghost.style.display = drag.tile ? 'none' : 'block';
     if (!drag.tile) setGhost(e);
     drawOverlay();
@@ -1084,7 +1167,12 @@
       placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
       addInv(drag.id, 1); // back into storage (already paid for)
       if (drag.building.queue) gold += drag.building.queue.length * trainOf(drag.building).cost;
-    } else if (drag.tile && drag.valid) {
+    } else if (drag.trail) {
+      if (drag.trail.length >= 2) drag.trail.forEach(function (t) { // a single tap on the ground places nothing
+        placed.push({ uid: nextUid++, id: drag.id, x: t.x, y: t.y, hp: maxHp(drag.id) });
+        addInv(drag.id, -1);
+      });
+    } else if (drag.tile && drag.valid && !drag.trail) {
       if (drag.building) {
         drag.building.x = drag.tile.x;
         drag.building.y = drag.tile.y;
@@ -1109,7 +1197,8 @@
     var item = e.target.closest('.item');
     if (!item || !(inv[item.dataset.id] > 0)) return;
     e.preventDefault();
-    startDrag(e, { kind: 'new', id: item.dataset.id, offX: 1, offY: 1 });
+    var grip = sizeOf(item.dataset.id) > 1 ? 1 : 0; // big buildings are held by their middle tile
+    startDrag(e, { kind: 'new', id: item.dataset.id, offX: grip, offY: grip });
   });
 
   /* From the field: pick up a placed building (keeps the grab offset). */
@@ -1117,7 +1206,15 @@
     if (e.button !== 0 || drag || !editing) return;
     var p = toCanvas(e);
     var b = buildingAt(p);
-    if (!b) return;
+    if (!b) {
+      /* Empty ground with walls in storage: dragging lays a row of walls. */
+      var stock = catalog.filter(function (c) { return c.wall && inv[c.id] > 0; })[0];
+      if (stock && G.pickTile(p.x, p.y) && !treeAtPoint(p)) {
+        e.preventDefault();
+        startDrag(e, { kind: 'new', id: stock.id, offX: 0, offY: 0, paint: true });
+      }
+      return;
+    }
     e.preventDefault();
     var t = G.pickTile(p.x, p.y);
     startDrag(e, {
@@ -1133,6 +1230,7 @@
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
+    if (isWall(b.id)) return;
     var img = images[b.id];
     if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
@@ -1415,10 +1513,10 @@
     return Math.hypot(x - clamp(x, b.x, b.x + sizeOf(b.id) - 1), y - clamp(y, b.y, b.y + sizeOf(b.id) - 1));
   }
 
-  function battleGrid() {
+  function battleGrid(skipWalls) {
     var g = {};
     battle.blds.forEach(function (b) {
-      if (b.hp <= 0) return;
+      if (b.hp <= 0 || (skipWalls && b.wall)) return;
       for (var dx = 0; dx < sizeOf(b.id); dx++) for (var dy = 0; dy < sizeOf(b.id); dy++) g[(b.x + dx) + ',' + (b.y + dy)] = true;
     });
     return g;
@@ -1443,6 +1541,34 @@
         prev[k(x, y)] = c;
         q.push({ x: x, y: y });
       });
+    }
+    return null;
+  }
+
+  /* Free tiles a troop can walk to from the map edge (same moves as bfs). Tiles shut in by walls are not
+     in the set, so troops cannot be dropped inside a walled base. Returns null if no edge tile is free. */
+  function outsideTiles(g) {
+    var seen = {}, q = [], k = function (x, y) { return x + ',' + y; };
+    var ok = function (x, y) { return x >= 0 && y >= 0 && x < SIZE && y < SIZE && !g[k(x, y)]; };
+    var add = function (x, y) { if (ok(x, y) && !seen[k(x, y)]) { seen[k(x, y)] = true; q.push({ x: x, y: y }); } };
+    for (var i = 0; i < SIZE; i++) { add(i, 0); add(i, SIZE - 1); add(0, i); add(SIZE - 1, i); }
+    if (!q.length) return null;
+    for (var j = 0; j < q.length; j++) {
+      var c = q[j];
+      [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(function (d) {
+        var x = c.x + d[0], y = c.y + d[1];
+        if (!ok(x, y) || seen[k(x, y)]) return;
+        if (d[0] && d[1] && (!ok(c.x, y) || !ok(x, c.y))) return;
+        add(x, y);
+      });
+    }
+    return seen;
+  }
+
+  function wallBuildingAt(x, y) {
+    for (var i = 0; i < battle.blds.length; i++) {
+      var w = battle.blds[i];
+      if (w.wall && w.hp > 0 && w.x === x && w.y === y) return w;
     }
     return null;
   }
@@ -1473,9 +1599,15 @@
     var lodge = find(function (b) { return b.train && b.train.building === 'Archery Lodge'; });
     var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
     var cannon = find(function (b) { return b.cannon; });
+    var wall = find(function (b) { return b.wall; });
     var spots = [[cannon, 11, 11], [cannon, 18, 18], [th, 14, 14], [farm, 4, 4], [house, 10, 4], [farm, 20, 6], [tower, 6, 12], [lodge, 22, 14], [rax, 8, 22], [house, 16, 24], [farm, 25, 24]];
     var list = [];
     spots.forEach(function (s) { if (s[0]) list.push({ id: s[0].id, x: s[1], y: s[2] }); });
+    if (wall) { // a ring of walls (48 pieces) round the Town Hall and the two Cannons
+      for (var i = 9; i <= 21; i++) [[i, 9], [i, 21], [9, i], [21, i]].forEach(function (p) {
+        if (!list.some(function (o) { return o.id === wall.id && o.x === p[0] && o.y === p[1]; })) list.push({ id: wall.id, x: p[0], y: p[1] });
+      });
+    }
     return { name: 'Rubbish Raiders (practice base)', bot: true, placed: list };
   }
 
@@ -1500,7 +1632,7 @@
         if (foundEl.hidden) return; // cancelled meanwhile
         var base = row ? cleanBase(row.placed) : [];
         foundOpp = base.length ? { name: row.username || 'Player', bot: false, placed: base } : makeBot();
-        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.length + ' buildings. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 1 minute.' +
+        showFound(foundOpp.name + ' \u00b7 ' + foundOpp.placed.filter(function (b) { return !isWall(b.id); }).length + ' buildings' + (foundOpp.placed.some(function (b) { return isWall(b.id); }) ? ' and walls' : '') + '. You have ' + army.total() + ' trained unit' + (army.total() === 1 ? '' : 's') + ' and 1 minute.' +
           (foundOpp.bot ? ' (No other player base was found.)' : ''), true);
       }, wait);
     });
@@ -1525,11 +1657,13 @@
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
-          cannon: isCannon(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+          cannon: isCannon(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
     };
-    battle.totalHp = battle.blds.reduce(function (n, b) { return n + b.max; }, 0);
+    /* Walls do not count towards the destruction score (as in Clash of Clans). */
+    battle.totalHp = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : b.max); }, 0);
+    battle.zone = outsideTiles(battleGrid()); // where troops may be dropped (not inside walls)
     document.body.classList.add('battle');
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
@@ -1575,6 +1709,7 @@
     var c = army.counts();
     if (!c[battle.sel]) { renderTray(); if (!c[battle.sel]) return; }
     if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
+    if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('Walls in the way. Deploy outside the walls!'); return; }
     var type = battle.sel;
     if (!army.take(type)) return;
     var st = unitStats(type);
@@ -1586,8 +1721,8 @@
   }
 
   function destroyedPct() {
-    var left = battle.blds.reduce(function (n, b) { return n + Math.max(0, b.hp); }, 0);
-    return Math.round((1 - left / battle.totalHp) * 100);
+    var left = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : Math.max(0, b.hp)); }, 0);
+    return Math.round((1 - left / (battle.totalHp || 1)) * 100);
   }
 
   /* Sheet row that faces from the cannon towards a unit, judged by where the unit is on screen. */
@@ -1663,7 +1798,8 @@
   /* Stars, as in Clash of Clans: 1 for 50% destruction, 1 for destroying the Town Hall,
      and always all 3 when every building is destroyed. */
   function starCount() {
-    if (battle.blds.every(function (b) { return b.hp <= 0; })) return 3;
+    var main = battle.blds.filter(function (b) { return !b.wall; });
+    if (main.length && main.every(function (b) { return b.hp <= 0; })) return 3;
     var hall = battle.blds.some(function (b) { return b.hp <= 0 && byId[b.id].townHall; });
     return (destroyedPct() >= 50 ? 1 : 0) + (hall ? 1 : 0);
   }
@@ -1684,17 +1820,20 @@
     if (!b || b.over) return;
     if (now >= b.endsAt) { endBattle("Time's up!"); return; }
     var alive = b.blds.filter(function (x) { return x.hp > 0; });
-    if (!alive.length) { endBattle('Base destroyed!'); return; }
+    var targets = alive.filter(function (x) { return !x.wall; }); // troops only choose real buildings; walls are broken when they block the way
+    if (!targets.length) { endBattle('Base destroyed!'); return; }
     var liveUnits = b.units.filter(function (u) { return u.hp > 0; });
     if (b.units.length && !liveUnits.length && !Object.keys(army.counts()).length) { endBattle('All your troops were lost.'); return; }
     var g = battleGrid();
 
     liveUnits.forEach(function (u) {
-      if (!u.target || u.target.hp <= 0) {
+      if (!u.goal || u.goal.hp <= 0) { // the building this unit wants to destroy
         var best = null, bd = 1e9;
-        alive.forEach(function (t) { var d = footDist(u.x, u.y, t); if (d < bd) { bd = d; best = t; } });
-        u.target = best; u.path = null;
+        targets.forEach(function (t) { var d = footDist(u.x, u.y, t); if (d < bd) { bd = d; best = t; } });
+        u.goal = best; u.target = null; u.path = null;
       }
+      if (u.target && u.target.hp <= 0) { u.target = null; u.path = null; } // a wall just fell: plan again
+      if (!u.target) { u.target = u.goal; u.path = null; }
       var t = u.target;
       if (!t) return;
       u.t += dt;
@@ -1711,7 +1850,16 @@
         return;
       }
       if (!u.path) {
-        u.path = bfs(g, { x: Math.round(u.x), y: Math.round(u.y) }, function (x, y) { return footDist(x, y, t) <= u.range; }) || [{ x: t.x + 1, y: t.y + 1 }]; // a real tile inside the footprint
+        var from = { x: Math.round(u.x), y: Math.round(u.y) };
+        var near = function (goal) { return function (x, y) { return footDist(x, y, goal) <= u.range; }; };
+        var route = bfs(g, from, near(t));
+        if (!route && !t.wall) {
+          /* Walled in: take the route that ignores walls and attack the first wall on it. */
+          var open = bfs(battleGrid(true), from, near(t)), gate = null;
+          for (var wi = 0; open && wi < open.length && !gate; wi++) gate = wallBuildingAt(open[wi].x, open[wi].y);
+          if (gate) { u.target = t = gate; route = bfs(g, from, near(gate)); }
+        }
+        u.path = route || [{ x: t.x + 1, y: t.y + 1 }]; // last resort: a real tile inside the footprint
       }
       var left = u.speed * dt;
       u.attacking = false;
@@ -1752,6 +1900,8 @@
 
   function drawBattle() {
     ctx.clearRect(0, 0, W, H);
+    wallSet = {};
+    battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = true; });
     var list = [];
     battle.blds.forEach(function (b) {
       if (b.hp > 0) list.push({ x: b.x + midOf(b), y: b.y + midOf(b), draw: function (c) {
@@ -1807,7 +1957,7 @@
     if (!battle || battle.over) return;
     var p = toCanvas(e), tile = G.pickTile(p.x, p.y);
     if (!tile) return;
-    var ok = !battleGrid()[tile.x + ',' + tile.y];
+    var ok = !battleGrid()[tile.x + ',' + tile.y] && (!battle.zone || !!battle.zone[tile.x + ',' + tile.y]);
     var c = G.tileCenter(tile.x, tile.y);
     G.diamondPath(octx, c.cx, c.cy, 1);
     octx.fillStyle = ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)';
@@ -1827,7 +1977,9 @@
     if (!b || b.over) return;
     b.over = true;
     octx.clearRect(0, 0, W, H);
-    var dead = b.blds.filter(function (x) { return x.hp <= 0; });
+    var dead = b.blds.filter(function (x) { return x.hp <= 0 && !x.wall; }); // walls give no loot or XP
+    var wallsAll = b.blds.filter(function (x) { return x.wall; }), wallsDown = wallsAll.filter(function (x) { return x.hp <= 0; });
+    var mainAll = b.blds.length - wallsAll.length;
     var loot = dead.reduce(function (n, x) { return n + Math.floor(byId[x.id].price * BATTLE_LOOT); }, 0);
     var gainXp = dead.length * BATTLE_XP;
     gold += loot;
@@ -1837,7 +1989,8 @@
     el('battleResultTitle').textContent = reason;
     updateScore();
     showStars('battleResultStars', starCount());
-    el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + b.blds.length + '</b> buildings (' + destroyedPct() + '%).<br>' +
+    el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + mainAll + '</b> buildings (' + destroyedPct() + '%).<br>' +
+      (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b> (not counted in the score).<br>' : '') +
       'Loot: <b>+' + loot.toLocaleString() + ' gold</b>, <b>+' + gainXp + ' XP</b>.<br>' +
       'Units used: <b>' + b.used + '</b> (they were removed from your army).';
     resultEl.hidden = false;

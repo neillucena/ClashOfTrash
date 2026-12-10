@@ -78,6 +78,7 @@ the toolbar.
 | File                    | Purpose                                                     |
 | ----------------------- | ----------------------------------------------------------- |
 | `public/grassland.js`   | Deterministic 32x32 grass map generator (browser + Node)     |
+| `public/wall.js`        | Wooden wall drawing (joins neighbouring walls)               |
 | `public/render.js`      | 2:1 isometric renderer (slab, tiles, grid, tile picking)     |
 | `public/index.html`     | Game page (HUD markup)                                       |
 | `public/theme.css`      | Shared Clash-style theme: colours, buttons, panels, fonts    |
@@ -162,6 +163,12 @@ Each attack earns up to 3 stars, shown live in the battle bar and on the result 
 ## Cannons
 
 Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 2** tiles; other buildings cover 3 x 3). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. Price and limit are `CANNON_PRICE` / `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
+
+## Walls
+
+Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **50** (`WALL_PRICE` / `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
+Placing: in Edit, **press on empty ground and drag** to lay a row (one wall per tile you sweep over, as many as you own in storage), or drag one from the storage tray for a single piece. Drag a placed wall to move it, or onto the tray to store it.
+In battle troops choose real buildings and walk around walls. If walls block every way in, they attack the nearest wall on their route. Troops cannot be dropped inside a walled area, and walls give no loot, XP or destruction %, as in Clash of Clans. A damaged wall shows a small HP bar during an attack. The practice base has a ring of 48 walls.
 
 ## Sound effects
 

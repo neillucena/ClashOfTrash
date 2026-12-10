@@ -87,6 +87,12 @@ const CANNON = 'cannon.png';
 const CANNON_PRICE = 500;
 const CANNON_MAX = 2;
 
+/* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
+   break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
+const WALL = 'wall.png';
+const WALL_PRICE = 50;
+const WALL_MAX = 50;
+
 /* Training buildings, by number in images/buildings. space = population used, time = seconds, speed = tiles/s. */
 const TRAIN = {};
 [[31, 'Peasant Lodge', 'peasant', 'Peasant', 25, 10, 1, 2],
@@ -123,15 +129,16 @@ function buildCatalog() {
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   return files.map((file, i) => ({
     id: file,
-    name: file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
-    price: file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
+    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : 'Building ' + (num(file) || i + 1),
+    price: file === WALL ? WALL_PRICE : file === CANNON ? CANNON_PRICE : file === BONFIRE ? BONFIRE_PRICE : file === FARM ? FARM_PRICE : file === HOUSE ? HOUSE_PRICE : priceOf(num(file) || i + 1),
     townHall: file === TOWN_HALL,
     farm: file === FARM,
     house: file === HOUSE,
     cannon: file === CANNON,
-    size: file === CANNON ? 2 : 3, // footprint in tiles per side
+    wall: file === WALL,
+    size: file === WALL ? 1 : file === CANNON ? 2 : 3, // footprint in tiles per side
     pop: file === HOUSE ? HOUSE_POP : 0,
-    maxOwned: file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
+    maxOwned: file === WALL ? WALL_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
     train: TRAIN[file] || null,
     src: '/images/buildings/' + encodeURIComponent(file)
