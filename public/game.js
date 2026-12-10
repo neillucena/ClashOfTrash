@@ -2674,7 +2674,17 @@
     renderTray();
     drawBuildings();
     var up = opp.stash ? lootFor(opp.stash, 100) : null;
-    toast('Scouting ' + opp.name + ' (' + oppRank.name + ')' + (up ? ' \u00b7 Loot up to ' + up.gold.toLocaleString() + 'g, ' + up.grains.toLocaleString() + 'gr' : '') + ' \u2014 Deploy a troop to start!');
+    var lootEl = el('battleLoot');
+    if (lootEl) {
+      if (up) {
+        lootEl.innerHTML = '<div class="res gold-res" title="Available gold">' + coinHTML() + '<span>' + up.gold.toLocaleString() + '</span></div>' +
+          '<div class="res grains" title="Available grains">' + grainHTML() + '<span>' + up.grains.toLocaleString() + '</span></div>';
+        lootEl.hidden = false;
+      } else {
+        lootEl.hidden = true;
+      }
+    }
+    toast('Scouting ' + opp.name + ' (' + oppRank.name + ') \u2014 Deploy a troop to start!');
   }
 
   function renderTray() {

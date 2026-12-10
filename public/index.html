@@ -319,7 +319,10 @@
 
   <!-- battle: HUD (children are placed around the screen by game.css) -->
   <div id="battleHud" hidden>
-    <span id="battleVs"></span>
+    <div class="battle-enemy">
+      <span id="battleVs"></span>
+      <div id="battleLoot" hidden></div>
+    </div>
     <span id="battleTimer">3:00</span>
     <span id="battleDestroy">0% destroyed</span>
     <span id="battleStars" class="stars" role="img"></span>
