@@ -22,6 +22,23 @@ create table if not exists public.saves (
 -- Second currency (produced by Farms).
 alter table public.saves add column if not exists grains integer not null default 0 check (grains >= 0);
 
+-- Counts how often an admin has deleted this player's game data (admin_reset_player below). A game that was
+-- already open still carries the old number, so its saves are refused and cannot bring the old village back.
+alter table public.saves add column if not exists epoch integer not null default 0;
+
+create or replace function public.saves_refuse_stale()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.epoch < old.epoch then
+    raise exception 'save was reset' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists saves_refuse_stale on public.saves;
+create trigger saves_refuse_stale before update on public.saves
+  for each row execute function public.saves_refuse_stale();
+
 -- Battle matchmaking looks at recently active bases.
 create index if not exists saves_updated_at on public.saves (updated_at desc);
 
@@ -330,6 +347,24 @@ begin
 end $$;
 revoke all on function public.admin_grant(uuid, integer, integer) from public, anon;
 grant execute on function public.admin_grant(uuid, integer, integer) to authenticated;
+
+-- Delete one player's game data: village, gold, grains, troops, XP, items and trees. The account, chief name
+-- and friends stay. The empty row makes the game start a fresh village at the player's next load. No undo.
+create or replace function public.admin_reset_player(target uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'Admins only' using errcode = 'P0001';
+  end if;
+  update public.saves s
+     set gold = default, grains = default, inv = default, placed = default, epoch = s.epoch + 1
+   where s.user_id = target;
+  if not found then
+    raise exception 'No such player' using errcode = 'P0001';
+  end if;
+end $$;
+revoke all on function public.admin_reset_player(uuid) from public, anon;
+grant execute on function public.admin_reset_player(uuid) to authenticated;
 
 -- Post a message that every online player sees in-game.
 create or replace function public.admin_announce(message text)

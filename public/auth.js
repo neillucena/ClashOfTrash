@@ -28,6 +28,7 @@
   var lastPushAt = 0;
   var pushTimer = null;
   var inFlight = false;
+  var epoch = null;        // saves.epoch as loaded (null on a database without that column)
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -65,7 +66,7 @@
   /* ---------- cloud save ---------- */
 
   function row(data) {
-    return {
+    var out = {
       user_id: user.id,
       username: (user.user_metadata && user.user_metadata.username) || null,
       gold: Math.max(0, Math.floor(data.gold)),
@@ -73,6 +74,8 @@
       inv: data.inv,
       placed: data.placed
     };
+    if (epoch !== null) out.epoch = epoch;
+    return out;
   }
 
   /* Everything except the clock. */
@@ -87,6 +90,11 @@
     var key = fingerprint(data);
     sb.from('saves').upsert(row(data)).then(function (r) {
       inFlight = false;
+      if (r.error && /save was reset/.test(r.error.message)) { // an admin deleted this village: start over
+        synced = false;
+        location.reload();
+        return;
+      }
       if (r.error) { console.warn('Cloud save failed', r.error.message); return; }
       lastKey = key;
       if (pending && fingerprint(pending) !== lastKey) schedule();
@@ -128,11 +136,12 @@
 
   function pull() {
     if (!sb || !user) return;
-    sb.from('saves').select('gold, grains, inv, placed, updated_at').eq('user_id', user.id).maybeSingle()
+    sb.from('saves').select('*').eq('user_id', user.id).maybeSingle()
       .then(function (r) {
         if (r.error) { toast('Could not load your village from the cloud'); show(); return; } // stay un-synced so we never overwrite it
         var data = r.data;
         synced = true;
+        epoch = data && typeof data.epoch === 'number' ? data.epoch : null;
         if (!data || !data.placed || !data.placed.length) {
           window.Game.reset(); // brand-new account: start a fresh world
           pending = window.Game.snapshot();

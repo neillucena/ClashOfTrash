@@ -200,6 +200,8 @@ select id from auth.users where email = 'you@example.com'
 on conflict do nothing;
 ```
 
+Select a player and press **Delete game data** to start their village over (login, chief name and friends are kept; there is no undo).
+
 Re-run `supabase/schema.sql` after updating: it creates `admins`,
 `announcements` and the `admin_list_players` / `admin_grant` /
 `admin_announce` functions.

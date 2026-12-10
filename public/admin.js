@@ -203,6 +203,23 @@
     });
   }
 
+  function resetPlayer() {
+    if (!selected) { toast('Pick a player first.', true); return; }
+    var target = selected.user_id, name = selected.username || 'Player';
+    if (!window.confirm('Delete all game data of "' + name + '"?\n\nTheir village, gold, grains, troops and XP will be gone. This cannot be undone.')) return;
+    var btn = $('resetBtn');
+    btn.disabled = true;
+    sb.rpc('admin_reset_player', { target: target }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) {
+        toast(/admin_reset_player/.test(r.error.message) ? 'Run supabase/schema.sql first, then try again.' : r.error.message, true);
+        return;
+      }
+      toast('Deleted the game data of ' + name + '.');
+      loadPlayers();
+    });
+  }
+
   /* ---------- announcements ---------- */
 
   function updateAnnounceCount() {
@@ -271,6 +288,7 @@
     giveGold.addEventListener('keydown', function (e) { if (e.key === 'Enter') giveGrains.focus(); });
     giveGrains.addEventListener('keydown', function (e) { if (e.key === 'Enter') give(); });
     giveBtn.addEventListener('click', give);
+    $('resetBtn').addEventListener('click', resetPlayer);
     Array.prototype.forEach.call(document.querySelectorAll('.give-quick [data-gold], .give-quick [data-grains]'), function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.gold) giveGold.value = (Number(giveGold.value) || 0) + Number(b.dataset.gold);
