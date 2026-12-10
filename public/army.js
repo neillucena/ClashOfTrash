@@ -152,6 +152,11 @@ window.createArmy = function (api) {
       });
     },
     /* ---- used by battles ---- */
+    /* Seconds one attack animation takes (matches the frame timing in drawUnit). */
+    attackPeriod: function (type) {
+      var img = imgs[type];
+      return img && img.naturalWidth && img.naturalHeight / (img.naturalWidth / 8) >= 24 ? 10 / 14 : 4 / 9;
+    },
     drawUnit: drawUnit,
     def: function (type) { return defs[type]; },
     sprite: function (type) { return imgs[type]; },

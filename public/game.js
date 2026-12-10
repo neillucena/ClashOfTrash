@@ -1487,7 +1487,7 @@
   function closeFound() { foundEl.hidden = true; foundOpp = null; }
   el('battleCancel').addEventListener('click', closeFound);
   foundEl.addEventListener('pointerdown', function (e) { if (e.target === foundEl) closeFound(); });
-  el('battleAttack').addEventListener('click', function () { if (foundOpp) startBattle(foundOpp); });
+  el('battleAttack').addEventListener('click', function () { window.Sfx.unlock(); if (foundOpp) startBattle(foundOpp); });
 
   /* ----- the fight ----- */
 
@@ -1586,6 +1586,7 @@
     if (!d.fired && now - d.shotAt >= CANNON_FUSE_MS) {
       d.fired = true;
       battle.shells.push({ from: d, dir: d.dir, to: d.aim, t: now });
+      window.Sfx.play('cannon');
     }
   }
 
@@ -1652,6 +1653,8 @@
       u.t += dt;
       if (footDist(u.x, u.y, t) <= u.range + 0.05) {
         u.path = []; u.moving = false; u.attacking = true;
+        var swing = Math.floor(u.t / army.attackPeriod(u.type)); // one sound per attack animation
+        if (swing !== u.swing) { u.swing = swing; window.Sfx.play(u.type); }
         t.hitT = now; // the building shakes while it is being hit
         if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + 1, y: t.y + 1, h: 36 }, t: now }); }
         u.dir = (Math.round(Math.atan2(((t.x + 1 - u.x) - (t.y + 1 - u.y)) * 2, (t.x + 1 - u.x) + (t.y + 1 - u.y)) / (Math.PI / 4)) + 8) % 8;
@@ -1792,6 +1795,7 @@
   }
 
   function exitBattle() {
+    window.Sfx.stopAll();
     resultEl.hidden = true;
     battle = null;
     document.body.classList.remove('battle');

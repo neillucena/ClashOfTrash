@@ -121,6 +121,10 @@ Training is blocked until a Bonfire is placed on the land (and while all Bonfire
 
 Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. Price and limit are `CANNON_PRICE` / `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
 
+## Sound effects
+
+During battles the Swordsman and Pikeman play a sound on each swing, and a Cannon plays one on each shot. Files are in `public/sounds/`; volume and how many may overlap are set at the top of `public/sfx.js`.
+
 ## Global chat and friends
 
 A **Global Chat** panel sits on the left of the page (tabs: Global Chat / Friends). Messages are shared live between all logged-in players through Supabase Realtime (300 characters max, 1 message per second). Click a player's name in the chat to start a friend request, or press **+ Add Friend** at the bottom and type a username. The **Friends** tab lists incoming requests (Accept / Decline), friends and sent requests.
