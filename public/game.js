@@ -313,13 +313,33 @@
     });
   }
 
+  var shopImgObserver = null;
+  function loadShopImg(im) {
+    if (!im || !im.dataset.src) return;
+    im.src = im.dataset.src;
+    im.removeAttribute('data-src');
+  }
+
   function openShop() {
     if (window.Tutorial && window.Tutorial.isActive() && window.Tutorial.step() !== '1b' && window.Tutorial.step() !== '2a') return;
     shopEl.hidden = false;
-    shopGrid.querySelectorAll('img[data-src]').forEach(function (im) { // load the building art on first open (lazy = only what scrolls into view)
-      im.src = im.dataset.src;
-      im.removeAttribute('data-src');
-    });
+    var imgs = shopGrid.querySelectorAll('img[data-src]');
+    if (imgs.length) {
+      if ('IntersectionObserver' in window) {
+        if (!shopImgObserver) {
+          shopImgObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+              if (!en.isIntersecting) return;
+              loadShopImg(en.target);
+              shopImgObserver.unobserve(en.target);
+            });
+          }, { root: shopGrid, rootMargin: '120px' });
+        }
+        imgs.forEach(function (im) { shopImgObserver.observe(im); });
+      } else {
+        imgs.forEach(loadShopImg);
+      }
+    }
     updateShop();
     if (window.Tutorial) window.Tutorial.onEvent('shopOpen');
   }

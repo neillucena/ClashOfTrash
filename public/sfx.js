@@ -18,7 +18,8 @@ window.Volume = (function () {
   });
   return {
     /* Calls f with the level now and after every change. */
-    watch: function (f) { listeners.push(f); f(level); }
+    watch: function (f) { listeners.push(f); f(level); },
+    get: function () { return level; }
   };
 })();
 
@@ -37,7 +38,7 @@ window.Sfx = (function () {
 
   /* Browsers only allow sound after a click, so call this from one (the Attack! button). */
   function unlock() {
-    if (!Ctx) return;
+    if (!Ctx || !window.Volume.get()) return;
     if (!ac) {
       ac = new Ctx();
       master = ac.createGain();
@@ -99,6 +100,7 @@ window.Music = (function () {
   window.Volume.watch(function (v) {
     level = v;
     Object.keys(tracks).forEach(function (name) { tune(tracks[name]); });
+    if (v > 0 && unlocked && !document.hidden) resume();
   });
 
   function track(name) {
@@ -115,7 +117,7 @@ window.Music = (function () {
 
   /* Does nothing before the first tap; after it, starts (or restarts) the current track. */
   function resume() {
-    if (!unlocked || document.hidden) return;
+    if (!unlocked || document.hidden || !level) return;
     var t = track(current);
     if (!t.paused) return;
     var p = t.play();
