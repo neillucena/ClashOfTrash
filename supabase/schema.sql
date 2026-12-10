@@ -221,6 +221,121 @@ $$;
 revoke all on function public.find_opponent() from public, anon;
 grant execute on function public.find_opponent() to authenticated;
 
+-- ===================== Admin panel =====================
+-- The admin page (/admin) does not use a service key. Instead it calls the SECURITY DEFINER
+-- functions below with the admin's own login; each one checks public.is_admin() first.
+--
+-- Make yourself an admin once (replace the email with the one you sign up with):
+--   insert into public.admins (user_id)
+--   select id from auth.users where email = 'you@example.com'
+--   on conflict do nothing;
+--
+-- The /admin page prints the exact statement with your user id if you are not an admin yet.
+
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.admins enable row level security;
+-- No policies on purpose: only the SECURITY DEFINER functions below (and the service role) can read it.
+
+create or replace function public.is_admin(uid uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins a where a.user_id = uid);
+$$;
+revoke all on function public.is_admin(uuid) from public, anon;
+grant execute on function public.is_admin(uuid) to authenticated;
+
+create table if not exists public.announcements (
+  id         bigint generated always as identity primary key,
+  user_id    uuid references auth.users (id) on delete set null,
+  username   text not null default 'Admin',
+  body       text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists announcements_created_at on public.announcements (created_at desc);
+
+alter table public.announcements enable row level security;
+drop policy if exists "announcements_read" on public.announcements;
+create policy "announcements_read" on public.announcements for select to authenticated using (true);
+-- No insert/update/delete policies: announcements can only be posted through admin_announce().
+
+do $$ begin
+  alter publication supabase_realtime add table public.announcements;
+exception when duplicate_object then null; end $$;
+
+-- Every player, newest activity first. search is matched against the chief name.
+create or replace function public.admin_list_players(search text default '')
+returns table (user_id uuid, username text, gold integer, grains integer, buildings integer, army integer, updated_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'Admins only' using errcode = 'P0001';
+  end if;
+  return query
+    select s.user_id,
+           coalesce(nullif(s.username, ''), 'Player'),
+           s.gold,
+           s.grains,
+           coalesce(case when jsonb_typeof(s.placed) = 'array' then jsonb_array_length(s.placed) else 0 end, 0),
+           coalesce(case when jsonb_typeof(s.inv -> '_army') = 'array' then jsonb_array_length(s.inv -> '_army') else 0 end, 0),
+           s.updated_at
+      from public.saves s
+     where coalesce(search, '') = '' or coalesce(s.username, '') ilike '%' || search || '%'
+     order by s.updated_at desc
+     limit 300;
+end $$;
+revoke all on function public.admin_list_players(text) from public, anon;
+grant execute on function public.admin_list_players(text) to authenticated;
+
+-- Add (or remove, with negative numbers) gold and grains for one player.
+create or replace function public.admin_grant(target uuid, add_gold integer default 0, add_grains integer default 0)
+returns table (user_id uuid, username text, gold integer, grains integer, updated_at timestamptz)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'Admins only' using errcode = 'P0001';
+  end if;
+  if target is null then
+    raise exception 'Pick a player first' using errcode = 'P0001';
+  end if;
+  update public.saves s
+     set gold   = greatest(0, s.gold   + coalesce(add_gold, 0)),
+         grains = greatest(0, s.grains + coalesce(add_grains, 0))
+   where s.user_id = target;
+  if not found then
+    raise exception 'No such player' using errcode = 'P0001';
+  end if;
+  return query
+    select s.user_id, coalesce(nullif(s.username, ''), 'Player'), s.gold, s.grains, s.updated_at
+      from public.saves s where s.user_id = target;
+end $$;
+revoke all on function public.admin_grant(uuid, integer, integer) from public, anon;
+grant execute on function public.admin_grant(uuid, integer, integer) to authenticated;
+
+-- Post a message that every online player sees in-game.
+create or replace function public.admin_announce(message text)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare
+  msg text := btrim(coalesce(message, ''));
+  uname text;
+  new_id bigint;
+begin
+  if not public.is_admin(auth.uid()) then
+    raise exception 'Admins only' using errcode = 'P0001';
+  end if;
+  if msg = '' then
+    raise exception 'Write a message first' using errcode = 'P0001';
+  end if;
+  select coalesce(nullif(p.username, ''), 'Admin') into uname
+    from public.profiles p where p.user_id = auth.uid();
+  insert into public.announcements (user_id, username, body)
+  values (auth.uid(), coalesce(uname, 'Admin'), left(msg, 500))
+  returning id into new_id;
+  return new_id;
+end $$;
+revoke all on function public.admin_announce(text) from public, anon;
+grant execute on function public.admin_announce(text) to authenticated;
+
 -- ===================== Optional: daily chat cleanup =====================
 -- Enable the pg_cron extension (Database > Extensions), then run once:
 --   select cron.schedule('prune-chat', '17 3 * * *', $$select public.prune_messages()$$);

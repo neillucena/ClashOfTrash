@@ -15,6 +15,7 @@
   var gate = document.getElementById('auth-gate');
   var whoEl = document.getElementById('who');
   var logoutBtn = document.getElementById('logoutBtn');
+  var adminLink = document.getElementById('adminLink');
   var toastEl = document.getElementById('toast');
 
   var cfg = null;
@@ -56,6 +57,7 @@
     var on = !!user;
     whoEl.hidden = !on;
     logoutBtn.hidden = !on;
+    if (adminLink) adminLink.hidden = true; // shown again below only for admin accounts
     if (on) whoEl.textContent = displayName();
     if (on && window.Game && window.Game.setName) window.Game.setName(displayName());
   }
@@ -185,6 +187,11 @@
           if (event === 'SIGNED_OUT') toLogin();
         });
         if (window.Chat) window.Chat.start(sb, user);
+        if (window.Announce) window.Announce.start(sb, user); // global messages from the admin panel
+        /* Show the admin-panel link only for admin accounts (see supabase/schema.sql). */
+        sb.rpc('is_admin', { uid: user.id }).then(function (r) {
+          if (adminLink && !r.error && r.data) adminLink.hidden = false;
+        }, function () { /* older database without the admin functions: no link */ });
         /* Battles: ask the database for another player's base (see find_opponent in supabase/schema.sql). */
         window.Game.findOpponent = function () {
           return sb.rpc('find_opponent').then(function (r) { return r.error || !r.data || !r.data.length ? null : r.data[0]; });

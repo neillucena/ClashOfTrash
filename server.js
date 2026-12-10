@@ -242,6 +242,7 @@ const sendPage = (name) => (req, res) => {
 };
 app.get(['/', '/index.html'], sendPage('index.html'));
 app.get('/login.html', sendPage('login.html'));
+app.get('/admin', sendPage('admin.html'));
 
 app.use('/images/assets', express.static(path.join(__dirname, 'images', 'assets'), assetOpts));
 app.use('/images/buildings', express.static(buildingsDir, assetOpts));

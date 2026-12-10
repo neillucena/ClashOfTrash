@@ -177,6 +177,33 @@ The game opens on `/login.html` (create account or log in) and redirects there w
 your account automatically (and still to localStorage). Without the env vars the
 game works exactly as before, locally.
 
+## Admin panel
+
+Open `/admin` (or the **Admin panel** button that admins see in the gear menu)
+and log in with an account from the `admins` table. The panel is backed by the
+`SECURITY DEFINER` functions in `supabase/schema.sql`, so no service key or extra
+environment variable is needed: every action checks `is_admin()` on the database.
+
+- **Players**: every save, newest activity first, with gold, grains, placed
+  buildings, army size and when they were last seen; search by chief name.
+- **Give resources**: add gold and grains, or take them away with negative
+  numbers. Players who are online see the new values after they reload.
+- **Global announcement**: every online player gets the message as a banner at
+  once. Players who were offline see the newest one once when they next load the
+  game (if it is less than two weeks old).
+
+Make the first admin in the Supabase SQL editor (replace the email):
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'you@example.com'
+on conflict do nothing;
+```
+
+Re-run `supabase/schema.sql` after updating: it creates `admins`,
+`announcements` and the `admin_list_players` / `admin_grant` /
+`admin_announce` functions.
+
 ## Troops and rally flags
 
 Each unit has its own training building (listed in `TRAIN` in `server.js`, with cost, time, army space and speed).
@@ -187,9 +214,9 @@ sprites in `public/images/units/`. You can own one of each training building.
 
 ## Building status overlays
 
-Every placed building shows an **HP bar** (`HP_DEFAULT`, `HP_TOWN_HALL`, `HP_BONFIRE` at the top of `public/game.js`; HP is saved with each building).
+Every placed building shows an **HP bar** (`HP_DEFAULT`, `HP_TOWN_HALL`, `HP_BONFIRE` at the top of `public/game.js`; HP is saved with each building) only for a moment after it is hit (`HIT_BAR_MS`).
 A **Bonfire** shows how many trained troops stand at it (e.g. `4/5`). A training building shows a **training progress bar** with the seconds left (and `x N` when more are queued).
-Each **Farm** pops up `+10 grains` every time it produces 10 (`FARM_POP_GRAINS`).
+Each **Farm** stacks `FARM_RATE` grains per second and shows the pile above it; tap the farm to collect.
 Training is blocked until a Bonfire is placed on the land (and while all Bonfires are full); the train button explains which.
 
 ## Battle stars
@@ -202,9 +229,9 @@ Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 
 
 ## Walls
 
-Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **50** (`WALL_PRICE` / `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
+Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **100** (`WALL_PRICE` / `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
 Placing: in Edit, **press on empty ground and drag** to lay a row (one wall per tile you sweep over, as many as you own in storage), or drag one from the storage tray for a single piece. Drag a placed wall to move it, or onto the tray to store it.
-In battle troops choose real buildings and walk around walls. If walls block every way in, they attack the nearest wall on their route. Troops cannot be dropped inside a walled area, and walls give no loot, XP or destruction %, as in Clash of Clans. A damaged wall shows a small HP bar during an attack. The practice base has a ring of 48 walls.
+In battle troops choose real buildings and walk around walls. If walls block every way in, they attack the nearest wall on their route. Troops can only be dropped outside the red line drawn around the opponent's base (`DEPLOY_MARGIN` in `public/game.js`), and walls give no loot, XP or destruction %, as in Clash of Clans. A damaged wall shows a small HP bar for a moment after it is hit. The practice base has a ring of 48 walls.
 
 ## Sound effects
 

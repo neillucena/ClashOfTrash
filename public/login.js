@@ -10,6 +10,13 @@
 
   function say(t, err) { msg.textContent = t || ''; msg.classList.toggle('err', !!err); }
 
+  /* Where to go after logging in: /admin passes ?next=/admin. Only same-site paths are allowed. */
+  function nextUrl() {
+    var next = '';
+    try { next = new URLSearchParams(location.search).get('next') || ''; } catch (e) { /* very old browser */ }
+    return next.charAt(0) === '/' && next.charAt(1) !== '/' && next.indexOf('\\') === -1 ? next : '/';
+  }
+
   function setMode(m) {
     mode = m;
     var signup = m === 'signup';
@@ -47,7 +54,7 @@
         say('Village founded! Confirm the link we emailed you, then log in.');
         return;
       }
-      location.replace('/');
+      location.replace(nextUrl());
     }).catch(function (err) {
       submit.disabled = false;
       say(String((err && err.message) || err), true);
@@ -62,7 +69,7 @@
         return;
       }
       sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
-      sb.auth.getSession().then(function (r) { if (r.data.session) location.replace('/'); });
+      sb.auth.getSession().then(function (r) { if (r.data.session) location.replace(nextUrl()); });
     })
     .catch(function () { say('Could not reach the server.', true); });
 

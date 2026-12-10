@@ -72,6 +72,7 @@
             <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
           </label>
           <span class="who" id="who" hidden></span>
+          <a class="btn small blue" id="adminLink" href="/admin" hidden>Admin panel</a>
           <button type="button" class="btn danger small" id="logoutBtn" hidden>Log out</button>
         </div>
       </div>
@@ -297,6 +298,16 @@
     </div>
   </div>
 
+  <!-- global announcement posted from the admin panel -->
+  <div class="announce" id="announce" hidden role="status" aria-live="polite">
+    <span class="announce-icon" aria-hidden="true">&#128227;</span>
+    <div class="announce-text">
+      <span class="announce-tag">Announcement <span id="announceWho" hidden></span></span>
+      <span id="announceBody"></span>
+    </div>
+    <button type="button" class="announce-x" id="announceClose" aria-label="Dismiss announcement">&#10005;</button>
+  </div>
+
   <div id="toast" role="status"></div>
   <img id="ghost" alt="" draggable="false">
 
@@ -310,6 +321,7 @@
   <script src="game.js" defer></script>
   <script src="zoom.js" defer></script>
   <script src="chat.js" defer></script>
+  <script src="announce.js" defer></script>
   <script src="ui.js" defer></script>
   <script src="auth.js" defer></script>
 </body>

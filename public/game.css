@@ -815,6 +815,57 @@ body.battle #trainPanel { display: none !important; }
 }
 #toast.show { opacity: 1; transform: none; }
 
+/* ---------- global announcement (admin panel) ---------- */
+
+.announce {
+  position: fixed;
+  z-index: 35;
+  left: 50%;
+  bottom: calc(88px + var(--safe-b));
+  width: min(640px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px 12px 14px;
+  color: var(--ink);
+  background: linear-gradient(var(--parch), var(--parch-2));
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--wood-300), 0 0 0 5px var(--wood-700), 0 12px 26px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.announce.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.announce-icon { flex: none; font-size: 22px; line-height: 1.1; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); }
+.announce-text { flex: 1; min-width: 0; max-height: min(38vh, 220px); overflow-y: auto; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.announce-tag {
+  display: block;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wood-700);
+}
+#announceWho { text-transform: none; letter-spacing: 0; color: var(--ink-soft); }
+#announceBody { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.announce-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0 0 2px;
+  font-size: 16px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: var(--stroke-sm);
+  background: linear-gradient(var(--red-hi), var(--red));
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.announce-x:hover { filter: brightness(1.1); }
+
 /* ---------- smaller screens ---------- */
 
 @media (max-width: 760px) {

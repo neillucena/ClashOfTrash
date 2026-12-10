@@ -79,6 +79,7 @@ body {
   font-size: 17px;
   line-height: 1;
   color: #fff;
+  text-decoration: none;
   text-shadow: var(--stroke-sm);
   background: linear-gradient(var(--hi), var(--mid) 55%, var(--mid));
   border: 2px solid var(--outline);
