@@ -231,6 +231,16 @@
     inv[id] = Math.max(0, (inv[id] || 0) + d);
     if (!inv[id]) delete inv[id];
   }
+  function addBuiltInv(id, d) {
+    builtInv[id] = Math.max(0, Math.min(inv[id] || 0, (builtInv[id] || 0) + d));
+    if (!builtInv[id]) delete builtInv[id];
+  }
+  function takeBuiltFlag(id) {
+    if (!(builtInv[id] > 0)) return false;
+    builtInv[id]--;
+    if (!builtInv[id]) delete builtInv[id];
+    return true;
+  }
 
   /* ---------- Player HUD: display name + experience bar ---------- */
 
@@ -530,6 +540,7 @@
   var images = {};       // id -> Image
   var masks = {};        // id -> ImageData (for click hit-testing)
   var inv = {};          // id -> number of paid-for buildings not placed yet
+  var builtInv = {};     // id -> how many in inv were already built before being stored in Edit mode
   var placed = [];       // [{uid, id, x, y}]
   var trees = [];        // [{x, y, v, cutAt?}] auto-grown scenery, 1x1 tile each
   var treeNextAt = 0;    // timestamp when the next tree will auto-grow
@@ -2244,29 +2255,49 @@
     if (!drag || e.pointerId !== drag.pointerId) return;
     update(e);
     if (drag.removing && drag.building) {
+      var wasBuilt = !isBuilding(drag.building);
       placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
       addInv(drag.id, 1); // back into storage (already paid for)
+      if (wasBuilt) addBuiltInv(drag.id, 1);
       if (drag.building.queue) gold += drag.building.queue.length * trainOf(drag.building).cost;
+      syncBuilders();
+      updateHud();
     } else if (drag.trail) {
       if (drag.trail.length >= 2) {
+        var builtTrail = 0, unbuiltTrail = 0;
         drag.trail.forEach(function (t) { // a single tap on the ground places nothing
+          var alreadyBuilt = takeBuiltFlag(drag.id);
+          if (!alreadyBuilt && needsBuilder(drag.id) && buildersFree() <= 0) return;
           var w = { uid: nextUid++, id: drag.id, x: t.x, y: t.y, hp: maxHp(drag.id) };
-          startBuild(w);
+          if (!alreadyBuilt) { startBuild(w); unbuiltTrail++; }
+          else builtTrail++;
           placed.push(w);
           addInv(drag.id, -1);
+          syncBuilders();
         });
-        toast('Building ' + drag.trail.length + ' walls (' + byId[drag.id].build + 's)');
+        if (unbuiltTrail) toast('Building ' + unbuiltTrail + ' walls (' + byId[drag.id].build + 's)');
+        else if (!builtTrail && needsBuilder(drag.id)) toast('No builder peasant available! Wait for construction or buy a Builder\'s Hut.');
+        updateHud();
       }
     } else if (drag.tile && drag.valid && !drag.trail) {
       if (drag.building) {
         drag.building.x = drag.tile.x;
         drag.building.y = drag.tile.y;
       } else {
-        var nb = { uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) };
-        startBuild(nb);
-        placed.push(nb);
-        addInv(drag.id, -1);
-        if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
+        var isAlreadyBuilt = (builtInv[drag.id] || 0) > 0;
+        if (!isAlreadyBuilt && needsBuilder(drag.id) && buildersFree() <= 0) {
+          toast('No builder peasant available! Wait for construction or buy a Builder\'s Hut.');
+        } else {
+          if (isAlreadyBuilt) takeBuiltFlag(drag.id);
+          var nb = { uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) };
+          if (!isAlreadyBuilt) startBuild(nb);
+          else if (isFarm(nb.id)) nb.grainAt = Date.now();
+          placed.push(nb);
+          addInv(drag.id, -1);
+          syncBuilders();
+          updateHud();
+          if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
+        }
       }
     }
     army.refresh();
@@ -2488,6 +2519,7 @@
     tutDone = false;
     autoSell = false;
     inv = {};
+    builtInv = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL }];
     trees = [];
@@ -2503,6 +2535,7 @@
   function snapshot() {
     var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map48: 1 }); // XP, trophies, tutorial & map version ride along in inv
     if (battleHistory.length) invOut._history = battleHistory.slice(0, 25);
+    if (Object.keys(builtInv).length) invOut._builtInv = Object.assign({}, builtInv);
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
@@ -2623,6 +2656,13 @@
           var n = Math.floor(Number(data.inv[id]));
           if (byId[id] && !byId[id].townHall && !byId[id].guildHall && n > 0) inv[id] = n;
         });
+        var bMap = data.inv._builtInv;
+        if (bMap && typeof bMap === 'object') {
+          Object.keys(bMap).forEach(function (id) {
+            var bn = Math.floor(Number(bMap[id]));
+            if (inv[id] && bn > 0) builtInv[id] = Math.min(inv[id], bn);
+          });
+        }
       }
       army.load(data.inv && data.inv._army);
     } catch (err) { newGame(); }
@@ -2667,6 +2707,7 @@
     visit: startVisit,
     notify: function (text) { toast(text); },
     onIncomingRaid: function (msg) { handleIncomingRaid(msg); },
+    onSpectatorCount: function (n) { updateSpectatorCount(n); },
     /* True once the Guild Hall is repaired and finished building (chat.js shows the Guild tab then). */
     guildHallReady: function () { return placed.some(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); }); },
     ready: false,
@@ -3043,6 +3084,7 @@
     el('battleTimer').textContent = '3:00';
     el('battleTimer').classList.remove('low', 'spectate', 'replay');
     el('battleTimer').classList.add('scout');
+    updateSpectatorCount(0);
     el('battleEnd').textContent = 'Return home';
     el('battleNextBase').hidden = false;
     el('battleNextBase').disabled = false;
@@ -3571,6 +3613,10 @@
   function exitBattle() {
     window.Sfx.stopAll();
     window.Music.play('base');
+    if (battle && battle.spectate && battle.live && window.Game && window.Game.setSpectating) {
+      window.Game.setSpectating(false);
+    }
+    updateSpectatorCount(0);
     resultEl.hidden = true;
     battle = null;
     document.body.classList.remove('battle');
@@ -3594,6 +3640,25 @@
   var spectateWatchBtn = document.getElementById('spectateWatchBtn');
   var spectateDismissBtn = document.getElementById('spectateDismissBtn');
   var incomingRaid = null;
+
+  var spectateCountEl = document.getElementById('battleSpectators');
+  var liveSpectators = 0;
+
+  function updateSpectatorCount(n) {
+    liveSpectators = Math.max(0, Number(n) || 0);
+    if (!spectateCountEl) return;
+    if (!battle || !battle.started || battle.bot || (battle.spectate && !battle.live)) {
+      spectateCountEl.hidden = true;
+      return;
+    }
+    var showN = battle.spectate && battle.live ? Math.max(1, liveSpectators) : liveSpectators;
+    if (showN <= 0) {
+      spectateCountEl.hidden = true;
+      return;
+    }
+    spectateCountEl.textContent = '\uD83D\uDC41 ' + showN + ' spectating';
+    spectateCountEl.hidden = false;
+  }
 
   function startSpectate(opts) {
     closeHistory(); closeShop(); closeMarket(); closeTreeConfirm(); closeRecruitModal();
@@ -3639,6 +3704,10 @@
     vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
     el('battleTimer').classList.remove('low', 'scout', 'spectate', 'replay');
     el('battleTimer').classList.add(opts.live ? 'spectate' : 'replay');
+    if (opts.live && window.Game && window.Game.setSpectating) {
+      window.Game.setSpectating(true, opts.raidId);
+    }
+    updateSpectatorCount(opts.live ? 1 : 0);
     updateScore();
     octx.clearRect(0, 0, W, H);
     if (opts.live && opts.events && opts.events.length) {

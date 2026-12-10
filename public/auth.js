@@ -221,23 +221,44 @@
         };
         /* Live raid spectating: subscribe to incoming attacks on this user's channel and emit outbound raid events. */
         var outRaidCh = null, outRaidTarget = null;
-        sb.channel('raid:' + user.id)
+        function countSpecs(ch) {
+          if (!ch || !ch.presenceState) return 0;
+          var st = ch.presenceState(), n = 0;
+          Object.keys(st).forEach(function (k) {
+            (st[k] || []).forEach(function (p) { if (p && p.spectating) n++; });
+          });
+          return n;
+        }
+        var myRaidCh = sb.channel('raid:' + user.id);
+        myRaidCh
           .on('broadcast', { event: 'raid' }, function (msg) {
             if (window.Game && window.Game.onIncomingRaid && msg && msg.payload) {
               window.Game.onIncomingRaid(msg.payload);
             }
           })
+          .on('presence', { event: 'sync' }, function () {
+            if (window.Game && window.Game.onSpectatorCount) window.Game.onSpectatorCount(countSpecs(myRaidCh));
+          })
           .subscribe();
         window.Game.myName = displayName;
+        window.Game.setSpectating = function (on, raidId) {
+          if (!myRaidCh) return;
+          if (on) myRaidCh.track({ spectating: raidId || true });
+          else myRaidCh.untrack();
+        };
         window.Game.emitRaid = function (defenderId, payload) {
           if (!sb || !defenderId) return;
           if (outRaidTarget !== defenderId) {
             if (outRaidCh) { try { sb.removeChannel(outRaidCh); } catch (e) {} }
             outRaidTarget = defenderId;
             outRaidCh = sb.channel('raid:' + defenderId);
-            outRaidCh.subscribe(function (status) {
-              if (status === 'SUBSCRIBED') outRaidCh.send({ type: 'broadcast', event: 'raid', payload: payload });
-            });
+            outRaidCh
+              .on('presence', { event: 'sync' }, function () {
+                if (window.Game && window.Game.onSpectatorCount) window.Game.onSpectatorCount(countSpecs(outRaidCh));
+              })
+              .subscribe(function (status) {
+                if (status === 'SUBSCRIBED') outRaidCh.send({ type: 'broadcast', event: 'raid', payload: payload });
+              });
             return;
           }
           if (outRaidCh) outRaidCh.send({ type: 'broadcast', event: 'raid', payload: payload });
