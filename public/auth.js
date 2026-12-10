@@ -31,6 +31,7 @@
   var epoch = null;        // saves.epoch as loaded (null on a database without that column)
   var hasTrophies = false; // true when saves.trophies column exists in the database
   var hasRankRpc = true;   // flipped to false once if find_opponent(my_trophies) is not in the DB yet
+  var hasHistoryRpc = true; // flipped to false once if battle_logs RPCs are not in the DB yet
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -217,6 +218,28 @@
             hasRankRpc = false;
             return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
           });
+        };
+        window.Game.recordBattle = function (entry) {
+          if (!hasHistoryRpc) return;
+          sb.rpc('record_battle', {
+            defender_id: entry.defender_id || null,
+            defender_name: entry.defender_name || 'Player',
+            defender_trophies: entry.defender_trophies || 0,
+            attacker_trophies: entry.attacker_trophies || 0,
+            is_bot: !!entry.is_bot,
+            stars: entry.stars || 0,
+            pct: entry.pct || 0,
+            gold_looted: entry.gold_looted || 0,
+            grains_looted: entry.grains_looted || 0,
+            trophy_delta: entry.trophy_delta || 0
+          }).then(function (r) { if (r.error) hasHistoryRpc = false; }, function () {});
+        };
+        window.Game.getBattleHistory = function () {
+          if (!hasHistoryRpc) return Promise.resolve(null);
+          return sb.rpc('get_battle_history', { lim: 30 }).then(function (r) {
+            if (r.error) { hasHistoryRpc = false; return null; }
+            return r.data || [];
+          }, function () { return null; });
         };
         if (window.Game.ready) hookGame();
         else window.Game.onReady = hookGame;

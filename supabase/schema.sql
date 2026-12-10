@@ -289,6 +289,104 @@ $$;
 revoke all on function public.find_opponent(integer) from public, anon;
 grant execute on function public.find_opponent(integer) to authenticated;
 
+-- ===================== Battle history (attacks & defenses) =====================
+create table if not exists public.battle_logs (
+  id                bigint generated always as identity primary key,
+  attacker_id       uuid not null references auth.users (id) on delete cascade,
+  attacker_name     text not null default 'Player',
+  attacker_trophies integer not null default 0,
+  defender_id       uuid references auth.users (id) on delete cascade,
+  defender_name     text not null default 'Player',
+  defender_trophies integer not null default 0,
+  is_bot            boolean not null default false,
+  stars             smallint not null check (stars between 0 and 3),
+  pct               smallint not null check (pct between 0 and 100),
+  gold_looted       integer not null default 0,
+  grains_looted     integer not null default 0,
+  trophy_delta      integer not null default 0,
+  created_at        timestamptz not null default now()
+);
+create index if not exists battle_logs_attacker on public.battle_logs (attacker_id, created_at desc);
+create index if not exists battle_logs_defender on public.battle_logs (defender_id, created_at desc);
+
+alter table public.battle_logs enable row level security;
+drop policy if exists "battle_logs_read_own" on public.battle_logs;
+create policy "battle_logs_read_own" on public.battle_logs for select to authenticated
+  using ((select auth.uid()) in (attacker_id, defender_id));
+
+create or replace function public.record_battle(
+  defender_id uuid,
+  defender_name text,
+  defender_trophies integer,
+  attacker_trophies integer,
+  is_bot boolean,
+  stars integer,
+  pct integer,
+  gold_looted integer,
+  grains_looted integer,
+  trophy_delta integer
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  aname text;
+begin
+  if auth.uid() is null then return; end if;
+  select coalesce(nullif(p.username, ''), 'Player') into aname
+    from public.profiles p where p.user_id = auth.uid();
+  insert into public.battle_logs (
+    attacker_id, attacker_name, attacker_trophies,
+    defender_id, defender_name, defender_trophies,
+    is_bot, stars, pct, gold_looted, grains_looted, trophy_delta
+  ) values (
+    auth.uid(), coalesce(aname, 'Player'), greatest(0, coalesce(attacker_trophies, 0)),
+    case when is_bot then null else defender_id end,
+    left(coalesce(nullif(btrim(defender_name), ''), 'Player'), 40),
+    greatest(0, coalesce(defender_trophies, 0)),
+    coalesce(is_bot, false),
+    least(3, greatest(0, coalesce(stars, 0))),
+    least(100, greatest(0, coalesce(pct, 0))),
+    greatest(0, coalesce(gold_looted, 0)),
+    greatest(0, coalesce(grains_looted, 0)),
+    coalesce(trophy_delta, 0)
+  );
+end $$;
+revoke all on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer) from public, anon;
+grant execute on function public.record_battle(uuid, text, integer, integer, boolean, integer, integer, integer, integer, integer) to authenticated;
+
+create or replace function public.get_battle_history(lim integer default 30)
+returns table (
+  id bigint,
+  kind text,
+  opponent_name text,
+  opponent_trophies integer,
+  is_bot boolean,
+  stars smallint,
+  pct smallint,
+  gold_looted integer,
+  grains_looted integer,
+  trophy_delta integer,
+  created_at timestamptz
+)
+language sql stable security definer set search_path = '' as $$
+  select b.id,
+         case when b.attacker_id = auth.uid() then 'attack' else 'defense' end as kind,
+         case when b.attacker_id = auth.uid() then b.defender_name else b.attacker_name end as opponent_name,
+         case when b.attacker_id = auth.uid() then b.defender_trophies else b.attacker_trophies end as opponent_trophies,
+         b.is_bot,
+         b.stars,
+         b.pct,
+         b.gold_looted,
+         b.grains_looted,
+         case when b.attacker_id = auth.uid() then b.trophy_delta else -b.trophy_delta end as trophy_delta,
+         b.created_at
+    from public.battle_logs b
+   where b.attacker_id = auth.uid() or b.defender_id = auth.uid()
+   order by b.created_at desc
+   limit least(50, greatest(1, coalesce(lim, 30)));
+$$;
+revoke all on function public.get_battle_history(integer) from public, anon;
+grant execute on function public.get_battle_history(integer) to authenticated;
+
 -- ===================== Admin panel =====================
 -- The admin page (/admin) does not use a service key. Instead it calls the SECURITY DEFINER
 -- functions below with the admin's own login; each one checks public.is_admin() first.

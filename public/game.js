@@ -524,6 +524,7 @@
   var grains = STARTING_GRAINS;
   var xp = 0;            // experience points (level is derived from this)
   var trophies = 0;      // ranking trophies (earned from battle stars)
+  var battleHistory = []; // local attack log fallback (last 25 entries)
   var tutDone = false;   // true once Seto's new-player tutorial is finished or skipped
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
@@ -2483,6 +2484,7 @@
     grains = STARTING_GRAINS;
     xp = 0;
     trophies = 0;
+    battleHistory = [];
     tutDone = false;
     autoSell = false;
     inv = {};
@@ -2500,6 +2502,7 @@
 
   function snapshot() {
     var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map64: 1 }); // XP, trophies, tutorial & map version ride along in inv
+    if (battleHistory.length) invOut._history = battleHistory.slice(0, 25);
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
@@ -2608,6 +2611,7 @@
       var savedTrophies = typeof data.trophies === 'number' ? data.trophies : (data.inv && typeof data.inv._trophies === 'number' ? data.inv._trophies : 0);
       if (savedTrophies > 0) trophies = Math.floor(savedTrophies);
       tutDone = !!(data.inv && data.inv._tutDone) || placed.some(function (b) { return isFarm(b.id); }) || grains > 0 || xp > 0;
+      battleHistory = (data.inv && Array.isArray(data.inv._history)) ? data.inv._history.slice(0, 25) : [];
       if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
@@ -2946,7 +2950,7 @@
       var base = row ? cleanBase(row.placed) : [];
       var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
       var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
-      var opp = sameRankPlayer ? { name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
+      var opp = sameRankPlayer ? { defenderId: row.user_id || null, name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
       startBattle(opp);
       if (reduceMotion) {
         battleStarting = false;
@@ -3009,7 +3013,7 @@
     var oppTrophies = typeof opp.trophies === 'number' ? opp.trophies : trophies;
     var oppRank = rankFor(oppTrophies);
     battle = {
-      name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, started: false, endsAt: 0, over: false,
+      defenderId: opp.defenderId || null, name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
@@ -3453,6 +3457,34 @@
     gold += loot;
     grains += lootGrains;
     var newRank = rankFor(trophies);
+    var histEntry = {
+      kind: 'attack',
+      opponent_name: b.name,
+      opponent_trophies: b.oppTrophies,
+      is_bot: !!b.bot,
+      stars: stars,
+      pct: pct,
+      gold_looted: loot,
+      grains_looted: lootGrains,
+      trophy_delta: actualDelta,
+      created_at: new Date().toISOString()
+    };
+    battleHistory.unshift(histEntry);
+    if (battleHistory.length > 25) battleHistory.length = 25;
+    if (window.Game && window.Game.recordBattle) {
+      window.Game.recordBattle({
+        defender_id: b.defenderId || null,
+        defender_name: b.name,
+        defender_trophies: b.oppTrophies,
+        attacker_trophies: trophies,
+        is_bot: !!b.bot,
+        stars: stars,
+        pct: pct,
+        gold_looted: loot,
+        grains_looted: lootGrains,
+        trophy_delta: actualDelta
+      });
+    }
     addXp(gainXp);
     updateHud();
     save(); updateShop();
@@ -3492,6 +3524,120 @@
     endBattle('You ended the battle.');
   });
   el('battleResultClose').addEventListener('click', function () { throughClouds(exitBattle); });
+
+  /* ---------- Battle history modal (attacks & defenses) ---------- */
+  var historyBtn = document.getElementById('historyBtn');
+  var historyModalEl = document.getElementById('historyModal');
+  var historyListEl = document.getElementById('historyList');
+  var historyTabsEl = document.getElementById('historyTabs');
+  var historyFilter = 'all';
+  var historyRows = [];
+
+  function fmtAgo(iso) {
+    var ms = Math.max(0, Date.now() - (Date.parse(iso) || Date.now()));
+    var s = Math.floor(ms / 1000);
+    if (s < 60) return 'Just now';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm ago';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + 'h ago';
+    return Math.floor(h / 24) + 'd ago';
+  }
+
+  function renderHistory() {
+    if (!historyListEl) return;
+    var items = historyRows.filter(function (r) {
+      return historyFilter === 'all' || r.kind === historyFilter;
+    });
+    historyListEl.innerHTML = '';
+    if (!items.length) {
+      var emp = document.createElement('div');
+      emp.className = 'history-empty';
+      emp.textContent = historyFilter === 'defense' ? 'No one has attacked your village yet.' : 'No battles recorded yet.';
+      historyListEl.appendChild(emp);
+      return;
+    }
+    items.forEach(function (r) {
+      var isDef = r.kind === 'defense';
+      var row = document.createElement('div');
+      row.className = 'history-row ' + (isDef ? 'def' : 'atk');
+
+      var kind = document.createElement('span');
+      kind.className = 'history-kind';
+      kind.textContent = isDef ? 'Defense' : 'Attack';
+      row.appendChild(kind);
+
+      var main = document.createElement('div');
+      main.className = 'history-main';
+      var who = document.createElement('div');
+      who.className = 'history-who';
+      var rk = rankFor(r.opponent_trophies);
+      who.innerHTML = rankIconHTML(rk.index);
+      var nm = document.createElement('span');
+      nm.textContent = (isDef ? 'From ' : 'vs ') + (r.opponent_name || 'Player');
+      who.appendChild(nm);
+      main.appendChild(who);
+
+      var sub = document.createElement('div');
+      sub.className = 'history-sub';
+      sub.textContent = r.pct + '% destroyed \u00b7 ' + (isDef ? 'Lost ' : '+') + Number(r.gold_looted || 0).toLocaleString() + 'g, ' + Number(r.grains_looted || 0).toLocaleString() + 'gr';
+      main.appendChild(sub);
+      row.appendChild(main);
+
+      var right = document.createElement('div');
+      right.className = 'history-right';
+      var starsEl = document.createElement('div');
+      starsEl.className = 'history-stars';
+      var stN = Math.max(0, Math.min(3, Number(r.stars) || 0));
+      starsEl.textContent = '\u2605'.repeat(stN) + '\u2606'.repeat(3 - stN);
+      right.appendChild(starsEl);
+
+      var tr = document.createElement('div');
+      var td = Number(r.trophy_delta) || 0;
+      tr.className = 'history-trophies ' + (td >= 0 ? 'pos' : 'neg');
+      tr.textContent = (td >= 0 ? '+' : '') + td + ' \uD83C\uDFC6';
+      right.appendChild(tr);
+
+      var age = document.createElement('div');
+      age.className = 'history-age';
+      age.textContent = fmtAgo(r.created_at);
+      right.appendChild(age);
+
+      row.appendChild(right);
+      historyListEl.appendChild(row);
+    });
+  }
+
+  function openHistory() {
+    if (window.Tutorial && window.Tutorial.isActive()) return;
+    if (battle || visit || !historyModalEl) return;
+    historyModalEl.hidden = false;
+    historyRows = battleHistory.slice();
+    renderHistory();
+    if (window.Game && window.Game.getBattleHistory) {
+      window.Game.getBattleHistory().then(function (rows) {
+        if (!rows || historyModalEl.hidden) return;
+        historyRows = rows;
+        renderHistory();
+      });
+    }
+  }
+  function closeHistory() { if (historyModalEl) historyModalEl.hidden = true; }
+  if (historyBtn) historyBtn.addEventListener('click', openHistory);
+  if (historyModalEl) {
+    el('historyClose').addEventListener('click', closeHistory);
+    historyModalEl.addEventListener('pointerdown', function (e) { if (e.target === historyModalEl) closeHistory(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !historyModalEl.hidden) closeHistory(); });
+  }
+  if (historyTabsEl) {
+    historyTabsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      historyFilter = btn.dataset.tab;
+      historyTabsEl.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      renderHistory();
+    });
+  }
 
   /* ---------- boot ---------- */
 

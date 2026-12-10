@@ -115,6 +115,15 @@
       </svg>
       <span class="lbl">Recruit</span>
     </button>
+    <button type="button" class="btn history-btn" id="historyBtn" title="Attack and defense history">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round">
+          <rect x="6" y="4" width="20" height="24" rx="3" fill="#f7e8c8"/>
+          <path d="M10 10h12M10 16h12M10 22h8" stroke="#6d431b" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <span class="lbl">History</span>
+    </button>
   </div>
 
   <!-- bottom-right: edit + shop -->
@@ -178,6 +187,22 @@
     <div class="train-actions">
       <button type="button" class="btn primary" id="trainBtn">Train</button>
       <button type="button" class="btn" id="trainClose">Close</button>
+    </div>
+  </div>
+
+  <!-- battle history -->
+  <div class="modal" id="historyModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="historyTitle" style="width:min(520px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="historyTitle">Battle History</h2>
+        <button type="button" class="btn close" id="historyClose" aria-label="Close history">&#10005;</button>
+      </div>
+      <div class="history-tabs" id="historyTabs">
+        <button type="button" class="btn small active" data-tab="all">All</button>
+        <button type="button" class="btn small" data-tab="attack">Attacks</button>
+        <button type="button" class="btn small" data-tab="defense">Defenses</button>
+      </div>
+      <div class="history-body" id="historyList"></div>
     </div>
   </div>
 
