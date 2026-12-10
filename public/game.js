@@ -3834,7 +3834,8 @@
       var starsEl = document.createElement('div');
       starsEl.className = 'history-stars';
       var stN = Math.max(0, Math.min(3, Number(r.stars) || 0));
-      starsEl.textContent = '\u2605'.repeat(stN) + '\u2606'.repeat(3 - stN);
+      starsEl.setAttribute('aria-label', stN + ' of 3 stars');
+      starsEl.innerHTML = [0, 1, 2].map(function (i) { return '<i' + (i < stN ? ' class="on"' : '') + '>\u2605</i>'; }).join('');
       right.appendChild(starsEl);
 
       var tr = document.createElement('div');

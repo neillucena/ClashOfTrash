@@ -1151,7 +1151,9 @@ body.battle #trainPanel { display: none !important; }
 }
 .history-sub { font-size: 12px; font-weight: 800; color: #5c3a14; margin-top: 2px; }
 .history-right { text-align: right; flex: none; }
-.history-stars { font-size: 15px; color: var(--gold); text-shadow: var(--stroke-sm); letter-spacing: 1px; }
+.history-stars { font-size: 16px; line-height: 1; letter-spacing: 1px; }
+.history-stars i { font-style: normal; color: rgba(40, 25, 10, 0.35); text-shadow: var(--stroke-sm); }
+.history-stars i.on { color: var(--gold); }
 .history-trophies { font-family: var(--display); font-size: 14px; }
 .history-trophies.pos { color: #2f8a22; }
 .history-trophies.neg { color: #c43728; }
