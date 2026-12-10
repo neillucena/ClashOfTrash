@@ -32,7 +32,7 @@
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 300;                  // hit points of a Cannon
-  var HP_WALL = 20000;                  // hit points of one wall piece (100x the old 200: walls hold up a whole attack)
+  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm

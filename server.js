@@ -128,7 +128,7 @@ const CANNON_MAX = 2;
    break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
 const WALL = 'wall.png';
 const WALL_PRICE = 50;
-const WALL_MAX = 50;
+const WALL_MAX = 100;
 
 /* Training buildings, by number in images/buildings. space = population used, time = seconds, speed = tiles/s. */
 const TRAIN = {};
