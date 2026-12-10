@@ -87,7 +87,7 @@ window.createArmy = function (api) {
      12-row sheets: row 0 idle, 1-4 walk, 5-8 attack, 11 dead.
      pose: 'attack' | 'dead' | undefined (idle/walk). alpha fades a dead unit out. */
   function drawUnit(c, type, x, y, dir, moving, t, pose, alpha) {
-    var img = imgs[type];
+    var img = sheet(type);
     if (!img || !img.naturalWidth) return;
     var f = img.naturalWidth / 8, rows = img.naturalHeight / f, big = rows >= 24, row;
     if (pose === 'dead') row = big ? 23 : 11;
@@ -101,17 +101,23 @@ window.createArmy = function (api) {
     c.restore();
   }
 
+  /* Unit sprites load on demand: only types the player has trained (or sends to battle) are downloaded. */
+  function sheet(type) {
+    if (imgs[type] || !defs[type]) return imgs[type];
+    var img = new Image();
+    img.onload = function () { api.redraw(); };
+    img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + type + '.png');
+    imgs[type] = img;
+    return img;
+  }
+
   function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }
 
   return {
     setDefs: function (catalog) {
       catalog.forEach(function (b) {
         if (!b.train) return;
-        defs[b.train.unit] = b.train;
-        var img = new Image();
-        img.onload = api.redraw;
-        img.src = '/images/units/' + b.train.unit + '.png';
-        imgs[b.train.unit] = img;
+        defs[b.train.unit] = b.train; // the sprite itself is fetched the first time it is drawn (see sheet())
       });
     },
     refresh: refresh,
@@ -154,12 +160,12 @@ window.createArmy = function (api) {
     /* ---- used by battles ---- */
     /* Seconds one attack animation takes (matches the frame timing in drawUnit). */
     attackPeriod: function (type) {
-      var img = imgs[type];
+      var img = sheet(type);
       return img && img.naturalWidth && img.naturalHeight / (img.naturalWidth / 8) >= 24 ? 10 / 14 : 4 / 9;
     },
     drawUnit: drawUnit,
     def: function (type) { return defs[type]; },
-    sprite: function (type) { return imgs[type]; },
+    sprite: function (type) { return sheet(type); },
     counts: function () { var o = {}; units.forEach(function (u) { o[u.type] = (o[u.type] || 0) + 1; }); return o; },
     /* Remove one trained unit of this type (it was sent to battle). Returns true if one was removed. */
     take: function (type) {

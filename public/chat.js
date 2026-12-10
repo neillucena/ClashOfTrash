@@ -228,7 +228,7 @@ window.Chat = (function () {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: 'from_user=eq.' + me.id }, soonRefresh)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'friend_requests' }, soonRefresh)
       .subscribe();
-    pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 120000);
+    pollTimer = setInterval(function () { if (!document.hidden) refreshFriends(); }, 300000);
   }
 
   setStatus('Log in to chat with other chiefs.');

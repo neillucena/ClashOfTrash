@@ -4,6 +4,7 @@ const express = require('express');
 const compression = require('compression');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -44,15 +45,51 @@ app.get('/api/config', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(CONFIG);
 });
+
+/* ---------- asset versions ----------
+   Every art/sound/script URL carries ?v=<hash of the file's contents>. A versioned URL can never change,
+   so browsers keep it for a year without asking again (no bandwidth, no 304 round trips); a new deploy
+   with a changed file gets a new hash and is fetched once. Unversioned URLs still work (they revalidate). */
+const publicDir = path.join(__dirname, 'public');
+const verCache = new Map();
+function fileVer(abs) {
+  let v = verCache.get(abs);
+  if (v) return v;
+  try { v = crypto.createHash('md5').update(fs.readFileSync(abs)).digest('hex').slice(0, 8); } catch (e) { return '0'; }
+  if (isProd) verCache.set(abs, v); // in development, edits show up on the next request
+  return v;
+}
+const withVer = (url, abs) => url + '?v=' + fileVer(abs);
+
+/* url -> hash for the art and sounds that the browser code builds URLs for (see window.assetUrl). */
+function assetVersions() {
+  const out = {};
+  const walk = (dir, urlBase) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) walk(abs, urlBase + e.name + '/');
+      else if (/\.(png|webp|gif|jpe?g|mp3)$/i.test(e.name)) out[urlBase + e.name] = fileVer(abs);
+    }
+  };
+  walk(path.join(publicDir, 'images'), '/images/');
+  walk(path.join(publicDir, 'sounds'), '/sounds/');
+  return out;
+}
+
 app.get('/config.js', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.type('application/javascript').send('window.__CONFIG__=' + JSON.stringify(CONFIG) + ';');
+  res.type('application/javascript').send(
+    'window.__CONFIG__=' + JSON.stringify(CONFIG) + ';' +
+    'window.__ASSETS__=' + JSON.stringify(assetVersions()) + ';' +
+    'window.assetUrl=function(p){var v=window.__ASSETS__[p];return v?p+"?v="+v:p};'
+  );
 });
 
 /* Self-hosted Supabase client (same origin, gzipped, cached) instead of a third-party CDN. */
 const SUPABASE_UMD = path.join(path.dirname(require.resolve('@supabase/supabase-js/package.json')), 'dist', 'umd', 'supabase.js');
+const SUPABASE_VER = require('@supabase/supabase-js/package.json').version;
 app.get('/vendor/supabase.js', (req, res) => {
-  res.set('Cache-Control', 'public, max-age=604800');
+  res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache');
   res.sendFile(SUPABASE_UMD);
 });
 
@@ -125,6 +162,7 @@ const buildSecondsOf = (file) => file === TOWN_HALL ? 0
 
 /* Art shown while a building is under construction (frames of public/images). Buildings without it get a generic site. */
 const BUILD_ART = { [BONFIRE]: ['/images/bonfire-build-1.png', '/images/bonfire-build-2.png'] };
+const buildArtUrls = (file) => (BUILD_ART[file] || []).map((u) => withVer(u, path.join(publicDir, u)));
 
 /* The image folders never change while the server runs, so both API answers are built once at startup
    instead of reading the disk on every request. */
@@ -132,7 +170,7 @@ function buildCurrency() {
   let icon = null;
   try {
     const f = fs.readdirSync(currencyDir).filter((x) => /\.(png|webp|jpe?g|gif|svg)$/i.test(x)).sort()[0];
-    if (f) icon = '/images/assets/currency/' + encodeURIComponent(f);
+    if (f) icon = withVer('/images/assets/currency/' + encodeURIComponent(f), path.join(currencyDir, f));
   } catch (e) { /* folder missing: client draws a default coin */ }
   return { icon };
 }
@@ -157,9 +195,9 @@ function buildCatalog() {
     maxOwned: file === WALL ? WALL_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
     build: buildSecondsOf(file), // seconds of construction after placing
-    buildArt: BUILD_ART[file] || null,
+    buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
-    src: '/images/buildings/' + encodeURIComponent(file)
+    src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }
 
@@ -172,20 +210,42 @@ app.get('/api/currency', (req, res) => { shortCache(res); res.json(CURRENCY); })
 app.get('/api/buildings', (req, res) => { shortCache(res); res.type('json').send(CATALOG_JSON); });
 
 /* ---------- static files ----------
-   Art and sounds rarely change: browsers keep them for a week.
-   HTML/JS/CSS are revalidated (ETag) so a new deploy shows up right away. */
-const assetOpts = { maxAge: '7d', etag: true };
+   A URL with ?v=<hash> is immutable: browsers keep it for a year. Without ?v the file is revalidated
+   (ETag, a tiny 304 when unchanged), so a new deploy always shows up right away. */
+function cacheHeaders(res) {
+  const versioned = res.req && res.req.query && res.req.query.v;
+  res.setHeader('Cache-Control', versioned ? 'public, max-age=31536000, immutable' : 'no-cache');
+}
+const assetOpts = { etag: true, cacheControl: false, setHeaders: cacheHeaders };
+
+/* The two pages are served from memory with ?v= added to their local scripts and stylesheets. */
+const htmlCache = {};
+function pageHtml(name) {
+  if (isProd && htmlCache[name]) return htmlCache[name];
+  const html = fs.readFileSync(path.join(publicDir, name), 'utf8').replace(
+    /(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"?#]+\.(?:js|css))(")/g,
+    (m, pre, url, post) => {
+      if (/^(?:[a-z]+:)?\/\//i.test(url) || url === '/config.js') return m; // external, or generated per request
+      if (url === '/vendor/supabase.js') return pre + url + '?v=' + SUPABASE_VER + post;
+      return pre + url + '?v=' + fileVer(path.join(publicDir, url.replace(/^\//, ''))) + post;
+    }
+  );
+  if (isProd) htmlCache[name] = html;
+  return html;
+}
+const sendPage = (name) => (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(pageHtml(name));
+};
+app.get(['/', '/index.html'], sendPage('index.html'));
+app.get('/login.html', sendPage('login.html'));
+
 app.use('/images/assets', express.static(path.join(__dirname, 'images', 'assets'), assetOpts));
 app.use('/images/buildings', express.static(buildingsDir, assetOpts));
-app.use('/images', express.static(path.join(__dirname, 'public', 'images'), assetOpts));
-app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d', immutable: true }));
-app.use('/sounds', express.static(path.join(__dirname, 'public', 'sounds'), assetOpts));
-app.use(express.static(path.join(__dirname, 'public'), {
-  etag: true,
-  setHeaders(res, file) {
-    if (/\.(html|js|css|json)$/i.test(file)) res.setHeader('Cache-Control', 'no-cache');
-  }
-}));
+app.use('/images', express.static(path.join(publicDir, 'images'), assetOpts));
+app.use('/fonts', express.static(path.join(publicDir, 'fonts'), { maxAge: '30d', immutable: true }));
+app.use('/sounds', express.static(path.join(publicDir, 'sounds'), assetOpts));
+app.use(express.static(publicDir, assetOpts));
 
 app.use((req, res) => res.status(404).type('text').send('Not found'));
 

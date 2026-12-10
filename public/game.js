@@ -91,7 +91,7 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
-  var GRAIN_ICON = '/images/grains.png?v=2'; // rice icon (public/images/grains.png)
+  var GRAIN_ICON = (window.assetUrl || function (p) { return p; })('/images/grains.png'); // rice icon (public/images/grains.png)
 
   function grainHTML() {
     return '<img class="coin" alt="" draggable="false" src="' + GRAIN_ICON + '">';
@@ -553,8 +553,14 @@
 
   /* Bonfire flames: 4 frames side by side, SPRITE_W each. */
   var FIRE_FRAMES = 4, FIRE_MS = 160;
-  var fireSheet = new Image(), fireFrame = 0;
-  fireSheet.src = '/images/bonfire-anim.png';
+  var fireSheet = null, fireFrame = 0;
+  /* Animation sheets are only fetched once a bonfire / cannon is actually drawn. */
+  function loadSheet(path) {
+    var im = new Image();
+    im.onload = queueArtRedraw;
+    im.src = (window.assetUrl || function (p) { return p; })(path);
+    return im;
+  }
   function isFire(id) { return !!(byId[id] && byId[id].troops); }
 
   setInterval(function () {
@@ -564,8 +570,7 @@
   }, FIRE_MS);
 
   /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
-  var cannonSheet = new Image();
-  cannonSheet.src = '/images/cannon-anim.png';
+  var cannonSheet = null;
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
 
@@ -595,10 +600,14 @@
   function drawSprite(c, id, x, y, alpha, pose) {
     if (isWall(id)) { drawWall(c, x, y, alpha); return; }
     var img = getArt(id), sx = 0, sy = 0;
-    if (pose && isCannon(id) && cannonSheet.complete && cannonSheet.naturalWidth) {
-      img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H;
+    if (isCannon(id)) {
+      if (!cannonSheet) cannonSheet = loadSheet('/images/cannon-anim.png');
+      if (pose && cannonSheet.complete && cannonSheet.naturalWidth) { img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
     }
-    if (isFire(id) && fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
+    if (isFire(id)) {
+      if (!fireSheet) fireSheet = loadSheet('/images/bonfire-anim.png');
+      if (fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
+    }
     if (!img || !img.complete || !img.naturalWidth) return;
     var o = spriteOrigin(x, y, id), k = scaleOf(id);
     c.save();

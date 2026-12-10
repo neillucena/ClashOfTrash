@@ -26,10 +26,11 @@ window.Volume = (function () {
 window.Sfx = (function () {
   'use strict';
   /* skip = silent seconds at the start of the file; max = how many copies may sound at once */
+  var asset = window.assetUrl || function (p) { return p; }; // adds ?v=<hash> so browsers can cache the file for good
   var SOUNDS = {
-    cannon:    { src: '/sounds/canon_fire.mp3',     volume: 0.6, skip: 0,   max: 2 },
-    pikeman:   { src: '/sounds/pikeman_bash.mp3',   volume: 0.45, skip: 0.1, max: 3 },
-    swordsMan: { src: '/sounds/swordman_slash.mp3', volume: 0.45, skip: 0,   max: 3 }
+    cannon:    { src: asset('/sounds/canon_fire.mp3'),     volume: 0.6, skip: 0,   max: 2 },
+    pikeman:   { src: asset('/sounds/pikeman_bash.mp3'),   volume: 0.45, skip: 0.1, max: 3 },
+    swordsMan: { src: asset('/sounds/swordman_slash.mp3'), volume: 0.45, skip: 0,   max: 3 }
   };
   var Ctx = window.AudioContext || window.webkitAudioContext;
   var ac = null, master = null;
@@ -84,9 +85,10 @@ window.Sfx = (function () {
 window.Music = (function () {
   'use strict';
   var VOLUME = 0.25; // kept low so the attack sounds stay audible
+  var asset = window.assetUrl || function (p) { return p; };
   var FILES = {
-    base:   '/sounds/base_background.mp3',
-    attack: '/sounds/attack_background.mp3'
+    base:   asset('/sounds/base_background.mp3'),
+    attack: asset('/sounds/attack_background.mp3')
   };
   var tracks = {};      // name -> Audio, created on demand
   var level = 1;        // master volume from the slider
