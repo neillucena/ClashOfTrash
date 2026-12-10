@@ -64,6 +64,36 @@ grain your Farms make into gold at the market rate (`GRAINS_PER_GOLD` in
 `public/game.js`). The setting is saved with the game and also sells what the
 Farms produced while the game was closed.
 
+## Construction
+
+When you place a **new** building from the sidebar it becomes a building site and only starts working
+when its timer ends (moving a building you already own does not restart anything). An orange bar above the
+site shows the time left, and tapping it shows the countdown. While a site is open:
+
+- Farms do not make grains, Houses do not add population, Bonfires do not hold troops, Cannons and
+  training buildings are not part of your defence or usable yet.
+- The Bonfire uses its own two stage art (`public/images/bonfire-build-1.png` marked ground and stakes,
+  `bonfire-build-2.png` stone ring and logs, fading into the finished fire). Every other building gets a
+  generic site: dirt plot, corner stakes with rope, and the real sprite rising out of the ground.
+- The timer is saved with the base (browser and cloud), keeps running while the game is closed, and a
+  Farm that finishes while you are away starts producing only from that moment.
+- Other players who attack you do not see buildings that are still under construction.
+- Taking a site back into storage cancels its progress.
+
+Durations (seconds) live at the top of `server.js` in `BUILD_TIME`, `TRAIN_BUILD_TIME` and `BUILD_DEFAULT`
+and are sent to the game as `build` in `/api/buildings`; the Shop shows each building's build time.
+
+| Building | Time | Building | Time |
+| -------- | ---- | -------- | ---- |
+| Wall | 3 s | Archery Lodge | 1 m 15 s |
+| Bonfire | 20 s | Guard Tower, Courier Post | 1 m 30 s |
+| Farm | 30 s | Mage Sanctum | 2 m |
+| Peasant Lodge | 30 s | Witch Garden | 2 m 30 s |
+| House | 45 s | Frost Baths, Stable | 3 m |
+| Gold Guild | 45 s | Hero Gate | 5 m |
+| Cannon | 1 m | Barracks | 1 m |
+| Town Hall | instant | Any other building | 20 s |
+
 ## Houses and population
 
 A new game starts with **5 population** (`START_POP`); the cap is **20**

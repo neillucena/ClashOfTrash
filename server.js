@@ -110,6 +110,22 @@ const TRAIN = {};
   TRAIN[`isometricroomtileset (${n}).png`] = { building, unit, name, cost, time, space, speed };
 });
 
+/* Construction time in seconds: how long a new building stays "under construction" after it is placed.
+   Bigger / stronger buildings take longer. Edit freely. The Town Hall (placed at the start) is built instantly. */
+const BUILD_DEFAULT = 20;
+const BUILD_TIME = { [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60 };
+const TRAIN_BUILD_TIME = {
+  'Peasant Lodge': 30, 'Gold Guild': 45, 'Barracks': 60, 'Archery Lodge': 75, 'Guard Tower': 90, 'Courier Post': 90,
+  'Mage Sanctum': 120, 'Witch Garden': 150, 'Frost Baths': 180, 'Stable': 180, 'Hero Gate': 300
+};
+const buildSecondsOf = (file) => file === TOWN_HALL ? 0
+  : BUILD_TIME[file] != null ? BUILD_TIME[file]
+  : TRAIN[file] && TRAIN_BUILD_TIME[TRAIN[file].building] != null ? TRAIN_BUILD_TIME[TRAIN[file].building]
+  : BUILD_DEFAULT;
+
+/* Art shown while a building is under construction (frames of public/images). Buildings without it get a generic site. */
+const BUILD_ART = { [BONFIRE]: ['/images/bonfire-build-1.png', '/images/bonfire-build-2.png'] };
+
 /* The image folders never change while the server runs, so both API answers are built once at startup
    instead of reading the disk on every request. */
 function buildCurrency() {
@@ -140,6 +156,8 @@ function buildCatalog() {
     pop: file === HOUSE ? HOUSE_POP : 0,
     maxOwned: file === WALL ? WALL_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : TRAIN[file] ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
+    build: buildSecondsOf(file), // seconds of construction after placing
+    buildArt: BUILD_ART[file] || null,
     train: TRAIN[file] || null,
     src: '/images/buildings/' + encodeURIComponent(file)
   }));

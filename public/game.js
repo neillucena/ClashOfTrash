@@ -203,10 +203,11 @@
       el.className = 'shop-item';
       el.dataset.id = b.id;
       el.innerHTML = '<img alt="" draggable="false" loading="lazy"><div class="name"></div><div class="owned"></div>' +
-        '<div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
+        '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').src = b.src;
       el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
+      el.querySelector('.build-time').textContent = b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = coinHTML() + b.price.toLocaleString();
       shopGrid.appendChild(el);
     });
@@ -242,7 +243,7 @@
 
   function population() {
     var p = START_POP;
-    placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop) p += byId[b.id].pop; });
+    placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop && isBuilt(b)) p += byId[b.id].pop; });
     return Math.min(MAX_POP, p);
   }
 
@@ -258,7 +259,7 @@
   /* ---------- Town Hall market: sell grains for gold ---------- */
 
   function farmCount() {
-    return placed.filter(function (b) { return byId[b.id] && byId[b.id].farm; }).length;
+    return placed.filter(function (b) { return byId[b.id] && byId[b.id].farm && isBuilt(b); }).length;
   }
 
   function marketAmount() {
@@ -389,8 +390,27 @@
   var nextUid = 1;
   var drag = null;
 
+  /* ---------- construction: a newly placed building is a building site until its timer ends ---------- */
+
+  function isBuilding(b) { return !!(b && b.buildEnd && b.buildEnd > Date.now()); }   // still under construction
+  function isBuilt(b) { return !isBuilding(b); }
+  function buildLeft(b) { return Math.max(0, b.buildEnd - Date.now()); }              // ms remaining
+  function buildProgress(b) {
+    var total = b.buildEnd - b.buildStart;
+    return total > 0 ? clamp(1 - buildLeft(b) / total, 0, 1) : 1;
+  }
+  function startBuild(b) {                                                            // seconds come from the catalog (server.js)
+    var secs = byId[b.id] && byId[b.id].build;
+    if (secs > 0) { b.buildStart = Date.now(); b.buildEnd = b.buildStart + secs * 1000; }
+  }
+  function fmtLeft(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's';
+  }
+  var siteArt = {};      // id -> [stage 1 Image, stage 2 Image] (only buildings with their own construction art)
+
   var army = window.createArmy({
-    placed: function () { return placed; },
+    placed: function () { return placed.filter(isBuilt); }, // unfinished buildings do not hold or train troops
     byId: function (id) { return byId[id]; },
     blocked: function () { return occupied(); },
     redraw: function () { drawBuildings(); }
@@ -405,7 +425,7 @@
   }
 
   /* Troops the placed bonfires can hold, and how many are already used (ready + training). */
-  function campRoom() { return placed.reduce(function (n, b) { return n + ((byId[b.id] && byId[b.id].troops) || 0); }, 0); }
+  function campRoom() { return placed.reduce(function (n, b) { return n + (byId[b.id] && isBuilt(b) ? byId[b.id].troops || 0 : 0); }, 0); }
   function campUsed() { return placed.reduce(function (n, b) { return n + (b.queue ? b.queue.length : 0); }, army.total()); }
   function canTrain(t) { return !!t && gold >= t.cost && usedSpace() + t.space <= population() && campUsed() < campRoom(); }
 
@@ -445,10 +465,17 @@
 
   /* Finish trained units (also those completed while the game was closed). */
   setInterval(function () {
-    var now = Date.now(), done = 0;
+    var now = Date.now(), done = 0, finished = [];
     placed.forEach(function (b) {
+      if (b.buildEnd && b.buildEnd <= now) { delete b.buildStart; delete b.buildEnd; finished.push(b); } // construction is over
       while (b.queue && b.queue.length && b.queue[0] <= now) { b.queue.shift(); army.spawn(b); done++; }
     });
+    if (finished.length) {
+      army.refresh(); save(); updateShop(); drawBuildings();
+      var solid = finished.filter(function (b) { return !isWall(b.id); });
+      if (solid.length === 1) toast(byId[solid[0].id].name + ' is ready!');
+      else if (solid.length > 1) toast(solid.length + ' buildings are ready!');
+    }
     if (done) { save(); drawBuildings(); }
     updatePanel();
   }, 500);
@@ -867,14 +894,142 @@
     c.fillText(text, cx, y);
   }
 
+  /* ---------- building sites ---------- */
+
+  /* Corners of a footprint on screen: top, right, bottom, left. */
+  function siteCorners(b) {
+    var n = sizeOf(b.id);
+    return [G.tileCenter(b.x - 0.5, b.y - 0.5), G.tileCenter(b.x + n - 0.5, b.y - 0.5),
+            G.tileCenter(b.x + n - 0.5, b.y + n - 0.5), G.tileCenter(b.x - 0.5, b.y + n - 0.5)];
+  }
+
+  /* Point inside the footprint: u runs top -> right, v runs top -> left (both 0..1). */
+  function sitePoint(q, u, v) {
+    return { x: q[0].cx + u * (q[1].cx - q[0].cx) + v * (q[3].cx - q[0].cx),
+             y: q[0].cy + u * (q[1].cy - q[0].cy) + v * (q[3].cy - q[0].cy) };
+  }
+
+  /* Little dust clouds rising from the site while the workers are busy. */
+  function drawDust(c, b, now) {
+    var m = (sizeOf(b.id) - 1) / 2, ctr = G.tileCenter(b.x + m, b.y + m), spread = 10 + sizeOf(b.id) * 8;
+    c.save();
+    for (var i = 0; i < 3; i++) {
+      var ph = ((now / 1100) + i / 3) % 1;
+      c.globalAlpha = (1 - ph) * 0.55;
+      c.fillStyle = '#e3d4b0';
+      c.beginPath();
+      c.arc(ctr.cx + (i - 1) * spread, ctr.cy - 4 - ph * 26, 3 + ph * 6, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function drawSite(c, b) {
+    var now = Date.now(), p = buildProgress(b), n = sizeOf(b.id);
+    var art = siteArt[b.id], ready = function (im) { return im && im.complete && im.naturalWidth; };
+    var o = spriteOrigin(b.x, b.y, b.id), k = scaleOf(b.id);
+
+    if (art && ready(art[0]) && ready(art[1])) { // own construction art: marked ground, then the stone ring and logs
+      c.save();
+      c.imageSmoothingEnabled = false;
+      c.drawImage(art[0], 0, 0, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * k, SPRITE_H * k);
+      var fade = clamp((p - 0.4) / 0.2, 0, 1);
+      if (fade > 0) {
+        c.globalAlpha = fade;
+        c.drawImage(art[1], 0, 0, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * k, SPRITE_H * k);
+      }
+      c.restore();
+      drawDust(c, b, now);
+      return;
+    }
+
+    /* Generic site: dirt plot, corner stakes with rope, the real building rising out of the ground. */
+    var q = siteCorners(b), mid = sitePoint(q, 0.5, 0.5), shrink = 0.93;
+    c.save();
+    c.beginPath();
+    q.forEach(function (pt, i) {
+      var x = mid.x + (pt.cx - mid.x) * shrink, y = mid.y + (pt.cy - mid.y) * shrink;
+      if (i) c.lineTo(x, y); else c.moveTo(x, y);
+    });
+    c.closePath();
+    c.fillStyle = '#6e4d2f';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#4a3320';
+    c.stroke();
+    for (var i = 0; i < 7 * n; i++) { // fixed pseudo-random pebbles and soil flecks (stable per tile)
+      var h = Math.sin((b.x * 12.9898 + b.y * 78.233 + i * 37.719)) * 43758.5453, u = 0.1 + 0.8 * (h - Math.floor(h));
+      var h2 = Math.sin((b.y * 12.9898 + b.x * 78.233 + i * 19.123)) * 24634.6345, v = 0.1 + 0.8 * (h2 - Math.floor(h2));
+      var pt = sitePoint(q, u, v);
+      c.fillStyle = i % 3 ? '#5a3e26' : '#8a6a47';
+      c.fillRect(pt.x, pt.y, 3, 2);
+    }
+    c.restore();
+
+    if (!isWall(b.id)) { // the real sprite is revealed from the ground up as the timer runs
+      var img = images[b.id], rev = clamp((p - 0.15) / 0.85, 0, 1);
+      if (img && img.complete && img.naturalWidth && rev > 0) {
+        var hgt = SPRITE_H * k, top = o.y + hgt * (1 - rev);
+        c.save();
+        c.beginPath();
+        c.rect(o.x - 2, top, SPRITE_W * k + 4, o.y + hgt - top + 2);
+        c.clip();
+        c.imageSmoothingEnabled = false;
+        c.globalAlpha = 0.6 + 0.4 * rev;
+        c.drawImage(img, o.x, o.y, SPRITE_W * k, hgt);
+        c.restore();
+        if (rev < 1) { // glowing scaffold line at the edge of the finished part
+          c.save();
+          c.strokeStyle = 'rgba(255,214,120,0.9)';
+          c.lineWidth = 2;
+          c.setLineDash([8, 5]);
+          c.beginPath();
+          c.moveTo(o.x + SPRITE_W * k * 0.12, top);
+          c.lineTo(o.x + SPRITE_W * k * 0.88, top);
+          c.stroke();
+          c.restore();
+        }
+      }
+    }
+
+    var stake = n === 1 ? 12 : 20; // stakes at the four corners joined by a rope
+    c.save();
+    var tops = q.map(function (pt) {
+      var x = mid.x + (pt.cx - mid.x) * 0.9, y = mid.y + (pt.cy - mid.y) * 0.9;
+      c.strokeStyle = '#8a5a2b';
+      c.lineWidth = 3;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - stake); c.stroke();
+      return { x: x, y: y - stake };
+    });
+    c.strokeStyle = '#eadfb4';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    tops.forEach(function (t, i) { if (i) c.lineTo(t.x, t.y); else c.moveTo(t.x, t.y); });
+    c.closePath();
+    c.stroke();
+    c.restore();
+    drawDust(c, b, now);
+  }
+
+  /* Orange progress bar with the time left, shown above a building site. */
+  function drawBuildBar(c, b) {
+    var n = sizeOf(b.id), m = (n - 1) / 2, ctr = G.tileCenter(b.x + m, b.y + m);
+    var y = ctr.cy - (n === 1 ? 36 : n === 2 ? 58 : 86);
+    c.save();
+    bar(c, ctr.cx, y, 64, 11, buildProgress(b), '#f0a43a', fmtLeft(buildLeft(b)));
+    if (n > 1) label(c, 'Building', ctr.cx, y - 14, '#ffe3a0', 16);
+    c.restore();
+  }
+
   /* Troops standing at this Bonfire (fires fill in placed order, like army.js). */
   function campTroops(b) {
     var cap = byId[b.id].troops, idx = 0, i = 0;
-    placed.forEach(function (p) { if (isFire(p.id)) { if (p === b) idx = i; i++; } });
+    placed.forEach(function (p) { if (isFire(p.id) && isBuilt(p)) { if (p === b) idx = i; i++; } });
     return { n: Math.max(0, Math.min(cap, army.total() - idx * cap)), cap: cap };
   }
 
   function drawStatus(c, b) {
+    if (!battle && isBuilding(b)) { drawBuildBar(c, b); return; }
     if (isWall(b.id)) { // walls stay clean: a small bar appears only on a damaged wall during an attack
       var wmax = maxHp(b.id), whp = hpOf(b);
       if (!battle || whp >= wmax) return;
@@ -898,7 +1053,7 @@
       bar(c, cx, y, 64, 11, 1 - left / total, '#4fa8ff', Math.ceil(left / 1000) + 's' + (b.queue.length > 1 ? ' \u00b7 x' + b.queue.length : ''));
       y -= 4;
     }
-    if (isFire(b.id) && !battle) {
+    if (isFire(b.id) && !battle && isBuilt(b)) {
       var k = campTroops(b);
       label(c, k.n + '/' + k.cap, cx, y - 12, k.n >= k.cap ? '#ff9a5a' : '#ffd95a', 20);
     }
@@ -930,7 +1085,7 @@
   }
 
   function needsAnim() {
-    return floaters.length > 0 || placed.some(function (b) { return b.queue && b.queue.length; });
+    return floaters.length > 0 || placed.some(function (b) { return (b.queue && b.queue.length) || isBuilding(b); });
   }
 
   /* Tile gridlines over the grassland, shown in Edit Base. */
@@ -978,7 +1133,7 @@
     sortedDrawables().forEach(function (d) {
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
-        drawSprite(ctx, d.b.id, d.b.x, d.b.y);
+        if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y);
       } else if (d.draw) {
         d.draw(ctx);
       } else {
@@ -1168,17 +1323,25 @@
       addInv(drag.id, 1); // back into storage (already paid for)
       if (drag.building.queue) gold += drag.building.queue.length * trainOf(drag.building).cost;
     } else if (drag.trail) {
-      if (drag.trail.length >= 2) drag.trail.forEach(function (t) { // a single tap on the ground places nothing
-        placed.push({ uid: nextUid++, id: drag.id, x: t.x, y: t.y, hp: maxHp(drag.id) });
-        addInv(drag.id, -1);
-      });
+      if (drag.trail.length >= 2) {
+        drag.trail.forEach(function (t) { // a single tap on the ground places nothing
+          var w = { uid: nextUid++, id: drag.id, x: t.x, y: t.y, hp: maxHp(drag.id) };
+          startBuild(w);
+          placed.push(w);
+          addInv(drag.id, -1);
+        });
+        toast('Building ' + drag.trail.length + ' walls (' + byId[drag.id].build + 's)');
+      }
     } else if (drag.tile && drag.valid && !drag.trail) {
       if (drag.building) {
         drag.building.x = drag.tile.x;
         drag.building.y = drag.tile.y;
       } else {
-        placed.push({ uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) });
+        var nb = { uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) };
+        startBuild(nb);
+        placed.push(nb);
         addInv(drag.id, -1);
+        if (nb.buildEnd) toast('Construction started: ' + byId[nb.id].name + ' (' + fmtLeft(nb.buildEnd - nb.buildStart) + ')');
       }
     }
     army.refresh();
@@ -1230,7 +1393,7 @@
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
-    if (isWall(b.id)) return;
+    if (isWall(b.id) || isBuilding(b)) return;
     var img = images[b.id];
     if (!img || !img.naturalWidth || isFire(b.id)) return; // a tinted still would freeze the flames
     tintCanvas.width = img.naturalWidth;
@@ -1255,6 +1418,11 @@
     if (drag) return;
     var p = toCanvas(e);
     var hb = buildingAt(p);
+    if (!editing && hb && isBuilding(hb)) {
+      if (selected) selectBuilding(null);
+      toast(byId[hb.id].name + ' is under construction: ' + fmtLeft(buildLeft(hb)) + ' left');
+      return;
+    }
     if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
     if (selected) selectBuilding(null);
     if (!hb) {
@@ -1374,7 +1542,11 @@
       grains: grains,
       savedAt: Date.now(),
       inv: invOut,
-      placed: placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, queue: b.queue, hp: Math.ceil(hpOf(b)) }; })
+      placed: placed.map(function (b) {
+        var o = { id: b.id, x: b.x, y: b.y, queue: b.queue, hp: Math.ceil(hpOf(b)) };
+        if (isBuilding(b)) { o.buildStart = b.buildStart; o.buildEnd = b.buildEnd; } // construction timer survives reloads and the cloud
+        return o;
+      })
     };
   }
 
@@ -1391,9 +1563,16 @@
       trees = []; // the save below lists exactly which trees are standing
       placed = [];
       data.placed.forEach(function (b) {
-        if (byId[b.id] && canPlace(b.id, b.x, b.y)) placed.push({ uid: nextUid++, id: b.id, x: b.x, y: b.y,
+        if (!(byId[b.id] && canPlace(b.id, b.x, b.y))) return;
+        var nb = { uid: nextUid++, id: b.id, x: b.x, y: b.y,
           hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
-          queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined });
+          queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
+        var be = Number(b.buildEnd), bs = Number(b.buildStart);
+        if (be > 0 && byId[b.id].build > 0) {
+          if (be > Date.now()) { nb.buildEnd = be; nb.buildStart = bs > 0 && bs < be ? bs : be - byId[b.id].build * 1000; } // still being built
+          else nb._builtAt = be; // finished while the game was closed
+        }
+        placed.push(nb);
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
         placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL });
@@ -1428,8 +1607,11 @@
       if (typeof data.grains === 'number' && data.grains >= 0) grains = data.grains;
       /* Catch up on the time that passed since this save (refresh, closed tab, offline). */
       if (typeof data.savedAt === 'number' && data.savedAt > 0) {
-        var secs = Math.max(0, (Date.now() - data.savedAt) / 1000);
-        grains += farmCount() * FARM_RATE * secs;
+        placed.forEach(function (b) { // a Farm only produces from the moment it was finished
+          if (!(byId[b.id] && byId[b.id].farm) || isBuilding(b)) return;
+          var from = Math.max(data.savedAt, b._builtAt || 0);
+          grains += FARM_RATE * Math.max(0, (Date.now() - from) / 1000);
+        });
       }
       lastTick = Date.now();
       autoSell = !!(data.inv && data.inv._autoSell);
@@ -1581,6 +1763,7 @@
     (Array.isArray(placedList) ? placedList : []).forEach(function (b) {
       var x = Math.floor(Number(b && b.x)), y = Math.floor(Number(b && b.y));
       if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + sizeOf(b.id) > SIZE || y + sizeOf(b.id) > SIZE) return;
+      if (Number(b.buildEnd) > Date.now()) return; // still under construction: not part of the defence yet
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
       for (var ex = 0; ex < n; ex++) for (var ey = 0; ey < n; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
@@ -2042,7 +2225,14 @@
         };
         img.src = b.src;
         images[b.id] = img;
-
+        if (b.buildArt) { // construction stages (not needed to start the game, they just redraw when ready)
+          siteArt[b.id] = b.buildArt.map(function (src) {
+            var im = new Image();
+            im.onload = function () { if (placed.length) drawBuildings(); };
+            im.src = src;
+            return im;
+          });
+        }
       });
       army.setDefs(list);
       buildShop();
