@@ -1000,8 +1000,11 @@
   }
 
   function stepBuilders(dt) {
-    if (!builders.length) return false;
-    var active = false;
+    if (!builders.length) {
+      if (window.Sfx && window.Sfx.setBuilding) window.Sfx.setBuilding(false);
+      return false;
+    }
+    var active = false, anyWorking = false;
     var byUid = {};
     placed.forEach(function (b) { byUid[b.uid] = b; });
     builders.forEach(function (p) {
@@ -1026,6 +1029,7 @@
         p.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
       } else if (job) {
         active = true;
+        anyWorking = true;
         p.moving = false;
         p.working = true;
         var cx = job.x + sizeOf(job.id) / 2 - p.x;
@@ -1046,6 +1050,7 @@
         active = true; // trigger one final redraw so he disappears cleanly
       }
     });
+    if (window.Sfx && window.Sfx.setBuilding) window.Sfx.setBuilding(anyWorking && !battle && !visit);
     return active;
   }
 
@@ -3052,6 +3057,7 @@
   /* ----- the fight ----- */
 
   function startBattle(opp) {
+    if (window.Sfx && window.Sfx.setBuilding) window.Sfx.setBuilding(false);
     closeFound();
     closeShop(); closeMarket(); closeTreeConfirm();
     cancelPlacement(true);
@@ -3416,6 +3422,7 @@
   }
 
   function showVisit(name, placedList) {
+    if (window.Sfx && window.Sfx.setBuilding) window.Sfx.setBuilding(false);
     closeFound(); closeShop(); closeMarket(); closeTreeConfirm();
     cancelPlacement(true);
     setEditing(false);
@@ -3569,7 +3576,6 @@
       grains_looted: lootGrains,
       trophy_delta: actualDelta,
       events: b.events || [],
-      defender_placed: b.oppPlaced || [],
       created_at: new Date().toISOString()
     };
     battleHistory.unshift(histEntry);
@@ -3585,9 +3591,7 @@
         pct: pct,
         gold_looted: loot,
         grains_looted: lootGrains,
-        trophy_delta: actualDelta,
-        events: b.events || [],
-        defender_placed: b.oppPlaced || []
+        trophy_delta: actualDelta
       });
     }
     addXp(gainXp);
@@ -3661,6 +3665,7 @@
   }
 
   function startSpectate(opts) {
+    if (window.Sfx && window.Sfx.setBuilding) window.Sfx.setBuilding(false);
     closeHistory(); closeShop(); closeMarket(); closeTreeConfirm(); closeRecruitModal();
     cancelPlacement(true);
     setEditing(false);
@@ -3848,25 +3853,6 @@
       age.className = 'history-age';
       age.textContent = fmtAgo(r.created_at);
       right.appendChild(age);
-
-      if (Array.isArray(r.events) && r.events.length) {
-        var watchBtn = document.createElement('button');
-        watchBtn.type = 'button';
-        watchBtn.className = 'btn small blue history-watch';
-        watchBtn.textContent = 'Watch';
-        watchBtn.addEventListener('click', function () {
-          throughClouds(function () {
-            startSpectate({
-              live: false,
-              title: (isDef ? r.opponent_name + ' vs You' : 'You vs ' + r.opponent_name),
-              opponentTrophies: r.opponent_trophies || 0,
-              placed: (Array.isArray(r.defender_placed) && r.defender_placed.length) ? r.defender_placed : (isDef ? placed : []),
-              events: r.events
-            });
-          });
-        });
-        right.appendChild(watchBtn);
-      }
 
       row.appendChild(right);
       historyListEl.appendChild(row);

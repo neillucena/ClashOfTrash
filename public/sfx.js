@@ -74,9 +74,44 @@ window.Sfx = (function () {
     Object.keys(SOUNDS).forEach(function (name) {
       (SOUNDS[name].playing || []).splice(0).forEach(function (node) { node.stop(); });
     });
+    setBuilding(false);
   }
 
-  return { unlock: unlock, play: play, stopAll: stopAll };
+  /* Builder hammer loop: loaded on demand only when a peasant is actively constructing at home. */
+  var buildAudio = null, buildActive = false, buildVol = 1, buildUnlocked = false;
+  function syncBuildAudio() {
+    if (!buildActive || document.hidden || !buildVol || !buildUnlocked) {
+      if (buildAudio && !buildAudio.paused) buildAudio.pause();
+      return;
+    }
+    if (!buildAudio) {
+      buildAudio = new Audio();
+      buildAudio.loop = true;
+      buildAudio.src = asset('/sounds/builder_hammer.mp3');
+    }
+    buildAudio.volume = 0.55 * buildVol;
+    if (buildAudio.paused) {
+      var p = buildAudio.play();
+      if (p) p.catch(function () {});
+    }
+  }
+  function setBuilding(on) {
+    on = !!on;
+    if (on === buildActive) return;
+    buildActive = on;
+    if (!on && buildAudio) {
+      buildAudio.pause();
+      try { buildAudio.currentTime = 0; } catch (e) {}
+    } else {
+      syncBuildAudio();
+    }
+  }
+  window.Volume.watch(function (v) { buildVol = v; syncBuildAudio(); });
+  window.addEventListener('pointerdown', function () { buildUnlocked = true; syncBuildAudio(); }, true);
+  window.addEventListener('keydown', function () { buildUnlocked = true; syncBuildAudio(); }, true);
+  document.addEventListener('visibilitychange', syncBuildAudio);
+
+  return { unlock: unlock, play: play, stopAll: stopAll, setBuilding: setBuilding };
 })();
 
 /* Background music: one looping track for the home base, one for attacking.
