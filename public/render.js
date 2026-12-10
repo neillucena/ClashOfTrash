@@ -20,7 +20,7 @@
   var SHOW_GRID = false;
 
   var PALETTE = {
-    grass: ['#7e9a2c', '#79972a', '#749228'],
+    grass: ['#5eac41', '#5ba93e', '#58a63b'],
     soilLeft: '#6d4f2f',
     soilRight: '#7d5c38'
   };
@@ -63,7 +63,65 @@
   }
 
   function drawSlab(ctx) {
-    /* Grass base under every tile, so seams never show between tiles. */
+    var topY = OY - TH / 2;
+    var midY = OY + ((SIZE - 1) * TH) / 2;
+    var botY = OY + (SIZE - 1) * TH + TH / 2;
+    var leftX = OX - MAP_W / 2;
+    var rightX = OX + MAP_W / 2;
+    var oy = DEPTH + 12;
+
+    /* Soft shadow under the floating land. */
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(OX, topY + oy);
+    ctx.lineTo(rightX, midY + oy);
+    ctx.lineTo(rightX, midY + DEPTH + oy);
+    ctx.lineTo(OX, botY + DEPTH + oy);
+    ctx.lineTo(leftX, midY + DEPTH + oy);
+    ctx.lineTo(leftX, midY + oy);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(0,0,0,0.20)';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 26;
+    ctx.fill();
+    ctx.restore();
+
+    /* Left soil face. */
+    ctx.beginPath();
+    ctx.moveTo(leftX, midY);
+    ctx.lineTo(OX, botY);
+    ctx.lineTo(OX, botY + DEPTH);
+    ctx.lineTo(leftX, midY + DEPTH);
+    ctx.closePath();
+    ctx.fillStyle = PALETTE.soilLeft;
+    ctx.fill();
+
+    /* Right soil face. */
+    ctx.beginPath();
+    ctx.moveTo(rightX, midY);
+    ctx.lineTo(OX, botY);
+    ctx.lineTo(OX, botY + DEPTH);
+    ctx.lineTo(rightX, midY + DEPTH);
+    ctx.closePath();
+    ctx.fillStyle = PALETTE.soilRight;
+    ctx.fill();
+
+    /* Soil strata. */
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 2;
+    for (var i = 1; i < 3; i++) {
+      var t = (DEPTH / 3) * i;
+      ctx.beginPath();
+      ctx.moveTo(leftX + 2, midY + t);
+      ctx.lineTo(OX, botY + t);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rightX - 2, midY + t);
+      ctx.lineTo(OX, botY + t);
+      ctx.stroke();
+    }
+
+    /* Grass base under every tile, so seams never show the page background. */
     mapDiamondPath(ctx);
     ctx.fillStyle = PALETTE.grass[1];
     ctx.fill();
@@ -86,7 +144,7 @@
     for (var i = 0; i < 4; i++) {
       var px = Math.round(c.cx + (hash(x * 7 + i, y * 11 - i, seed + 3) - 0.5) * (TW - 18));
       var py = Math.round(c.cy + (hash(x * 13 - i, y * 5 + i, seed + 7) - 0.5) * (TH - 10));
-      ctx.fillStyle = i % 2 ? 'rgba(84,112,26,0.28)' : 'rgba(148,178,62,0.25)';
+      ctx.fillStyle = i % 2 ? 'rgba(64,127,42,0.28)' : 'rgba(124,196,90,0.25)';
       ctx.fillRect(px, py, 2, 2);
     }
     ctx.restore();
@@ -136,22 +194,12 @@
         drawTile(bctx, state.map, x, s - x);
       }
     }
+    mapDiamondPath(bctx);
+    bctx.strokeStyle = 'rgba(32,70,24,0.5)';
+    bctx.lineWidth = 2;
+    bctx.stroke();
     drawLight(bctx);
     if (SHOW_GRID) drawGrid(bctx);
-    /* Feather the outer border of the meadow so it blends seamlessly into the surrounding forest clearing. */
-    bctx.save();
-    bctx.globalCompositeOperation = 'destination-in';
-    bctx.beginPath();
-    bctx.moveTo(OX, OY - TH / 2 + 14);
-    bctx.lineTo(OX + MAP_W / 2 - 28, OY + ((SIZE - 1) * TH) / 2);
-    bctx.lineTo(OX, OY + (SIZE - 1) * TH + TH / 2 - 14);
-    bctx.lineTo(OX - MAP_W / 2 + 28, OY + ((SIZE - 1) * TH) / 2);
-    bctx.closePath();
-    bctx.fillStyle = '#000';
-    bctx.shadowColor = '#000';
-    bctx.shadowBlur = 28;
-    bctx.fill();
-    bctx.restore();
   }
 
   /* Screen point -> tile. Returns null outside the land. */

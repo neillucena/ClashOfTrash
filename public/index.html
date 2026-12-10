@@ -21,7 +21,6 @@
   <!-- the village -->
   <div class="viewport" id="viewport">
     <div class="canvas-wrap" id="canvasWrap">
-      <div class="map-bg" aria-hidden="true"></div>
       <canvas id="map" aria-label="Your village, a 32 by 32 tile grassland"></canvas>
       <canvas id="buildings"></canvas>
       <canvas id="overlay"></canvas>
@@ -181,18 +180,25 @@
     </div>
   </div>
 
-  <!-- fast recruit -->
+  <!-- fast recruit (Clash-style Train Troops) -->
   <div class="modal" id="recruitModal" hidden>
-    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="recruitTitle" style="width:min(640px,100%)">
-      <div class="panel-head modal-head">
-        <h2 id="recruitTitle">Fast Recruit</h2>
+    <div class="modal-card panel coc-recruit" role="dialog" aria-modal="true" aria-labelledby="recruitTitle">
+      <div class="coc-tabs">
+        <div class="coc-tab active" id="recruitTitle">Train Troops</div>
+        <div class="coc-tab-spacer"></div>
         <div class="res gold-res" title="Gold"><span id="recruitGold">0</span><span id="recruitCoin"></span></div>
-        <div class="res pop" title="Army capacity"><span id="recruitPop">0 / 0</span></div>
-        <button type="button" class="btn close" id="recruitClose" aria-label="Close recruit">&#10005;</button>
+        <button type="button" class="btn danger small coc-close" id="recruitClose" aria-label="Close recruit">&#10005;</button>
       </div>
-      <div class="recruit-body">
-        <div class="recruit-queue" id="recruitQueue"></div>
-        <div class="recruit-grid" id="recruitGrid"></div>
+      <div class="coc-body">
+        <div class="coc-bar">
+          <span class="coc-cap" id="recruitPop">0 / 0</span>
+          <span class="coc-time" id="recruitTime">0s</span>
+        </div>
+        <div class="coc-queue-row">
+          <div class="coc-queue" id="recruitQueue"></div>
+          <button type="button" class="btn danger small coc-trash" id="recruitClear" title="Cancel all training troops" aria-label="Clear training queue">&#128465;</button>
+        </div>
+        <div class="coc-grid" id="recruitGrid"></div>
       </div>
     </div>
   </div>

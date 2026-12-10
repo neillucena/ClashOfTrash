@@ -104,10 +104,9 @@
 
   var GRAIN_ICON = (window.assetUrl || function (p) { return p; })('/images/grains.png'); // rice icon (public/images/grains.png)
   var RANK_SHEET = (window.assetUrl || function (p) { return p; })('/images/ranks.png'); // compressed 10-rank shield sprite sheet
-  var BG_FOREST = (window.assetUrl || function (p) { return p; })('/images/bg-forest.jpg');
   (function injectRankSheetCss() {
     var st = document.createElement('style');
-    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}.map-bg{background-image:url("' + BG_FOREST + '")}';
+    st.textContent = '.rank-ico{background-image:url("' + RANK_SHEET + '")}';
     document.head.appendChild(st);
   })();
 
@@ -384,7 +383,7 @@
     return Math.min(MAX_POP, p);
   }
 
-  function updatePop() { popEl.textContent = army.total() + ' / ' + population(); } // trained troops / cap
+  function updatePop() { popEl.textContent = campUsed() + ' / ' + population(); } // ready + queued troops / cap
 
   /* How many of a building the player owns in total (placed + waiting in the sidebar). */
   function ownedTotal(id) {
@@ -610,7 +609,7 @@
     el('trainTitle').textContent = byId[selected.id].name;
     el('trainInfo').textContent = t.name + ': ' + army.count(t.unit) + ' ready' +
       (q.length ? ', ' + q.length + ' training (next in ' + Math.max(0, Math.ceil((q[0] - Date.now()) / 1000)) + 's)' : '') +
-      '. Population ' + army.total() + ' / ' + population() +
+      '. Population ' + campUsed() + ' / ' + population() +
       (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
     el('trainBtn').textContent = !campRoom() ? 'Place a Bonfire to train'
       : campUsed() >= campRoom() ? 'Bonfire full'
@@ -636,7 +635,7 @@
     gold -= t.cost;
     var q = selected.queue || (selected.queue = []);
     q.push(Math.max(Date.now(), q[q.length - 1] || 0) + t.time * 1000);
-    save(); updateShop(); updatePanel();
+    save(); updateShop(); updatePop(); updatePanel();
   });
   el('trainClose').addEventListener('click', function () { selectBuilding(null); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && selected) selectBuilding(null); });
@@ -663,7 +662,30 @@
     gold -= t.cost;
     var q = trainer.queue || (trainer.queue = []);
     q.push(Math.max(Date.now(), q[q.length - 1] || 0) + t.time * 1000);
-    save(); updateShop(); updatePanel(); renderRecruitModal();
+    save(); updateShop(); updatePop(); updatePanel(); renderRecruitModal();
+  }
+
+  function cancelOneOn(trainer) {
+    if (!trainer || !trainer.queue || !trainer.queue.length) return;
+    var t = trainOf(trainer);
+    trainer.queue.pop();
+    if (t) gold += t.cost;
+    save(); updateShop(); updatePop(); updatePanel(); renderRecruitModal();
+  }
+
+  function clearAllQueues() {
+    var refunded = 0;
+    placed.forEach(function (b) {
+      if (b.queue && b.queue.length) {
+        var t = trainOf(b);
+        if (t) refunded += b.queue.length * t.cost;
+        b.queue = [];
+      }
+    });
+    if (!refunded) return;
+    gold += refunded;
+    save(); updateShop(); updatePop(); updatePanel(); renderRecruitModal();
+    toast('Cancelled training (+' + refunded.toLocaleString() + ' gold refunded)');
   }
 
   function renderRecruitModal() {
@@ -672,17 +694,61 @@
     var cap = Math.min(population(), campRoom());
     el('recruitPop').textContent = campUsed() + ' / ' + cap;
 
-    var qCount = 0, nextLeft = 1e9;
-    var now = Date.now();
+    var now = Date.now(), maxRem = 0;
+    var qEntries = [];
     placed.forEach(function (b) {
       if (b.queue && b.queue.length) {
-        qCount += b.queue.length;
-        nextLeft = Math.min(nextLeft, Math.max(0, Math.ceil((b.queue[0] - now) / 1000)));
+        var t = trainOf(b);
+        var rem = Math.max(0, Math.ceil((b.queue[b.queue.length - 1] - now) / 1000));
+        if (rem > maxRem) maxRem = rem;
+        qEntries.push({ b: b, t: t, count: b.queue.length, nextSec: Math.max(0, Math.ceil((b.queue[0] - now) / 1000)) });
       }
     });
-    if (!campRoom()) recruitQueueEl.textContent = 'Place a Bonfire on your village to hold trained troops.';
-    else if (qCount) recruitQueueEl.textContent = 'Training: ' + qCount + ' troop' + (qCount === 1 ? '' : 's') + ' (next ready in ' + nextLeft + 's) \u00b7 Bonfire spots ' + campUsed() + ' / ' + campRoom();
-    else recruitQueueEl.textContent = 'No troops in training \u00b7 Bonfire spots ' + campUsed() + ' / ' + campRoom() + ' \u00b7 Pop ' + army.total() + ' / ' + population();
+    el('recruitTime').textContent = maxRem + 's';
+    var clearBtn = el('recruitClear');
+    if (clearBtn) clearBtn.disabled = !qEntries.length;
+
+    recruitQueueEl.innerHTML = '';
+    if (!qEntries.length) {
+      var emp = document.createElement('span');
+      emp.className = 'coc-queue-empty';
+      emp.textContent = campRoom() ? 'Tap a troop below to start training' : 'Place a Bonfire on your village to train troops';
+      recruitQueueEl.appendChild(emp);
+    } else {
+      qEntries.forEach(function (qe) {
+        var qi = document.createElement('div');
+        qi.className = 'coc-q-item';
+        var cv = document.createElement('canvas');
+        cv.width = cv.height = 46;
+        var img = army.sprite(qe.t.unit);
+        if (img && img.naturalWidth) {
+          var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+          cx.imageSmoothingEnabled = false;
+          cx.drawImage(img, 0, 0, f, f, 0, 0, 46, 46);
+        }
+        qi.appendChild(cv);
+
+        var qty = document.createElement('span');
+        qty.className = 'coc-q-qty';
+        qty.textContent = qe.count + 'x';
+        qi.appendChild(qty);
+
+        var tmr = document.createElement('span');
+        tmr.className = 'coc-q-timer';
+        tmr.textContent = qe.nextSec + 's';
+        qi.appendChild(tmr);
+
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'coc-q-rm';
+        rm.textContent = '\u2212';
+        rm.title = 'Cancel 1 ' + qe.t.name;
+        rm.addEventListener('click', function () { cancelOneOn(qe.b); });
+        qi.appendChild(rm);
+
+        recruitQueueEl.appendChild(qi);
+      });
+    }
 
     var trainers = catalog.filter(function (b) { return !!b.train; });
     trainers.sort(function (a, b) {
@@ -696,55 +762,51 @@
       var t = b.train;
       var trainer = unlockedTrainerFor(b.id);
       var unlocked = !!trainer;
-      var card = document.createElement('div');
-      card.className = 'recruit-card' + (unlocked ? '' : ' locked');
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'coc-tile' + (unlocked ? '' : ' locked');
+      tile.disabled = !unlocked || !canTrain(t);
+      tile.title = unlocked ? (t.name + ' \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's') : ('Requires ' + b.name);
+
+      var readyN = army.count(t.unit);
+      if (readyN > 0) {
+        var rBadge = document.createElement('span');
+        rBadge.className = 'coc-tile-ready';
+        rBadge.textContent = readyN;
+        tile.appendChild(rBadge);
+      }
+
+      if (!unlocked) {
+        var lk = document.createElement('span');
+        lk.className = 'coc-tile-lock';
+        lk.textContent = '\uD83D\uDD12';
+        tile.appendChild(lk);
+      }
 
       var cv = document.createElement('canvas');
-      cv.width = cv.height = 52;
+      cv.width = cv.height = 54;
       var img = army.sprite(t.unit);
       if (img && img.naturalWidth) {
         var f = img.naturalWidth / 8, cx = cv.getContext('2d');
         cx.imageSmoothingEnabled = false;
-        cx.drawImage(img, 0, 0, f, f, 0, 0, 52, 52);
+        cx.drawImage(img, 0, 0, f, f, 0, 0, 54, 54);
       }
-      card.appendChild(cv);
+      tile.appendChild(cv);
 
-      var nameEl = document.createElement('div');
-      nameEl.className = 'recruit-name';
-      nameEl.textContent = t.name;
-      card.appendChild(nameEl);
+      var nm = document.createElement('span');
+      nm.className = 'coc-tile-name';
+      nm.textContent = t.name;
+      tile.appendChild(nm);
 
-      var qLen = trainer && trainer.queue ? trainer.queue.length : 0;
-      var readyN = army.count(t.unit);
-      var metaEl = document.createElement('div');
-      metaEl.className = 'recruit-meta';
+      var costEl = document.createElement('span');
+      costEl.className = 'coc-tile-cost';
+      costEl.textContent = unlocked ? (t.cost + 'g') : b.name;
+      tile.appendChild(costEl);
+
       if (unlocked) {
-        metaEl.textContent = 'Ready: ' + readyN + (qLen ? ' (+' + qLen + ')' : '') + ' \u00b7 ' + t.time + 's';
-      } else {
-        metaEl.textContent = 'Cost: ' + t.cost + 'g \u00b7 ' + t.time + 's';
+        tile.addEventListener('click', function () { trainUnitOn(trainer, t); });
       }
-      card.appendChild(metaEl);
-
-      if (!unlocked) {
-        var lockEl = document.createElement('div');
-        lockEl.className = 'recruit-lock';
-        lockEl.textContent = 'Build ' + b.name + ' to unlock';
-        card.appendChild(lockEl);
-      }
-
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn small' + (unlocked ? ' primary' : '');
-      if (!unlocked) {
-        btn.textContent = 'Locked';
-        btn.disabled = true;
-      } else {
-        btn.textContent = 'Train (' + t.cost + 'g)';
-        btn.disabled = !canTrain(t);
-        btn.addEventListener('click', function () { trainUnitOn(trainer, t); });
-      }
-      card.appendChild(btn);
-      recruitGridEl.appendChild(card);
+      recruitGridEl.appendChild(tile);
     });
   }
 
@@ -756,6 +818,7 @@
   }
   function closeRecruitModal() { if (recruitModalEl) recruitModalEl.hidden = true; }
   if (recruitBtn) recruitBtn.addEventListener('click', openRecruitModal);
+  if (el('recruitClear')) el('recruitClear').addEventListener('click', clearAllQueues);
   if (recruitModalEl) {
     el('recruitClose').addEventListener('click', closeRecruitModal);
     recruitModalEl.addEventListener('pointerdown', function (e) { if (e.target === recruitModalEl) closeRecruitModal(); });
@@ -2804,8 +2867,8 @@
     var lootEl = el('battleLoot');
     if (lootEl) {
       if (up) {
-        lootEl.innerHTML = '<div class="res gold-res" title="Available gold"><span>' + up.gold.toLocaleString() + '</span>' + coinHTML() + '</div>' +
-          '<div class="res grains" title="Available grains"><span>' + up.grains.toLocaleString() + '</span>' + grainHTML() + '</div>';
+        lootEl.innerHTML = '<div class="res gold-res" title="Available gold">' + coinHTML() + '<span>' + up.gold.toLocaleString() + '</span></div>' +
+          '<div class="res grains" title="Available grains">' + grainHTML() + '<span>' + up.grains.toLocaleString() + '</span></div>';
         lootEl.hidden = false;
       } else {
         lootEl.hidden = true;
