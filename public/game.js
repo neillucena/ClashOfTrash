@@ -33,7 +33,7 @@
   var HP_DEFAULT = 500;                 // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
-  var HP_CANNON = 300;                  // hit points of a Cannon
+  var HP_CANNON = 800;                 // hit points of a Cannon
   var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
@@ -2009,6 +2009,8 @@
 
   function buildingAt(p) {
     var list = sortedBuildings();
+    /* Pixel-accurate pass first: a tall sprite can cover ground outside its own footprint,
+       so the visible art wins over whichever footprint happens to be underneath the cursor. */
     for (var i = list.length - 1; i >= 0; i--) {
       var b = list[i];
       if (isWall(b.id)) { if (wallHit(b, p)) return b; continue; }
@@ -2019,6 +2021,15 @@
       var wa = b.wrecked ? wreckArt(b.id) : null;
       var m = wa ? wa.mask : maskFor(b.id);
       if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
+    }
+    /* Fall back to the footprint. Isometric art leaves transparent gaps on its own tiles
+       (especially the front corner of a Farm), and clicking any of those tiles must still
+       pick up that building instead of behaving like empty ground. */
+    var t = G.pickTile(p.x, p.y);
+    if (!t) return null;
+    for (var j = list.length - 1; j >= 0; j--) {
+      var fb = list[j], fn = sizeOf(fb.id);
+      if (t.x >= fb.x && t.x < fb.x + fn && t.y >= fb.y && t.y < fb.y + fn) return fb;
     }
     return null;
   }
@@ -2343,7 +2354,7 @@
     }
     if (e.button !== 0 || drag || !editing) return;
     var p = toCanvas(e);
-    var b = buildingAt(p);
+    var b = buildingAt(p) || farmBadgeAt(p);
     if (!b) {
       /* Empty ground with walls in storage: dragging lays a row of walls. */
       var stock = catalog.filter(function (c) { return c.wall && inv[c.id] > 0; })[0];
@@ -2455,7 +2466,7 @@
     if (drag || pend) return;
     var p = toCanvas(e);
     var badgeFarm = !editing ? farmBadgeAt(p) : null;
-    var hb = buildingAt(p);
+    var hb = buildingAt(p) || (editing ? farmBadgeAt(p) : null);
     var tree = hb || badgeFarm ? null : treeAtPoint(p);
 
     if (!editing) {
