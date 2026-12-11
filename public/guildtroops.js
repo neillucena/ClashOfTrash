@@ -1,5 +1,6 @@
 /* Guild troops: ask your guild for troops, donate your own trained troops, and keep the donated ones
-   (up to 10 population, separate from your own army) until you deploy them in battle.
+   (up to 10 population, separate from your own army) in your Guild Hall. They come out to defend your
+   village when someone attacks it, and you can also deploy them in your own attacks.
    Needs supabase/guild_troops.sql; the database enforces the rules. */
 window.GuildTroops = (function () {
   'use strict';
@@ -71,6 +72,19 @@ window.GuildTroops = (function () {
 
   function refresh() { loadReserve(); loadRequests(); }
 
+  /* For an attacker: the troops waiting in another player's Guild Hall, as [{id, unit}]. Never fails. */
+  function defendersOf(userId) {
+    if (!sb || !userId) return Promise.resolve([]);
+    return Promise.resolve(sb.rpc('guild_hall_troops', { target: userId }))
+      .then(function (r) { return r && !r.error && Array.isArray(r.data) ? r.data : []; }, function () { return []; });
+  }
+
+  /* For an attacker: the defenders that were killed are gone from that player's Guild Hall. */
+  function spendDefenders(userId, ids) {
+    if (!sb || !userId || !ids || !ids.length) return;
+    Promise.resolve(sb.rpc('spend_guild_defenders', { target: userId, troop_ids: ids })).catch(function () {});
+  }
+
   function call(name, args) {
     if (busy) return;
     busy = true; error = ''; paint();
@@ -124,7 +138,7 @@ window.GuildTroops = (function () {
       head.appendChild(request);
     }
     box.appendChild(head);
-    if (list.length) box.appendChild(h('div', 'chat-note', list.join(', ')));
+    if (list.length) box.appendChild(h('div', 'chat-note', list.join(', ') + ' \u2014 waiting in your Guild Hall to defend your village.'));
 
     var army = window.Game.armyCounts();
     requests.forEach(function (q) {
@@ -175,5 +189,6 @@ window.GuildTroops = (function () {
     loadReserve();
   }
 
-  return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use };
+  return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use,
+    defendersOf: defendersOf, spendDefenders: spendDefenders };
 })();

@@ -2760,11 +2760,30 @@
 
   function armyChanged() { save(); updatePop(); updateShop(); drawBuildings(); }
 
-  /* What can be deployed: your own troops by type, plus donated guild troops as 'guild:<type>'. */
+  /* What can be deployed: your own troops by type, plus one 'guild' banner that drops every donated troop at once. */
+  function guildReady() { return window.GuildTroops ? window.GuildTroops.counts() : {}; }
   function trayCounts() {
-    var c = army.counts(), g = window.GuildTroops ? window.GuildTroops.counts() : {};
-    Object.keys(g).forEach(function (t) { c['guild:' + t] = g[t]; });
+    var c = army.counts(), g = guildReady();
+    var n = Object.keys(g).reduce(function (s, t) { return s + g[t]; }, 0);
+    if (n) c.guild = n;
     return c;
+  }
+
+  /* The Guild Hall banner: a pole with a red and gold flag, planted where the guild troops are dropped. */
+  function drawBanner(c, cx, cy, s, a) {
+    c.save();
+    c.globalAlpha = a == null ? 1 : a;
+    c.translate(cx, cy); c.scale(s, s);
+    c.fillStyle = 'rgba(0,0,0,0.3)';
+    c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6b4423'; c.fillRect(-1.5, -52, 3, 52);          // pole
+    c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(0, -53, 3, 0, Math.PI * 2); c.fill(); // gold knob
+    c.beginPath(); c.moveTo(1.5, -49); c.lineTo(27, -49); c.lineTo(27, -27); c.lineTo(14, -21); c.lineTo(1.5, -27); c.closePath();
+    c.fillStyle = '#c62828'; c.fill();
+    c.lineWidth = 2; c.strokeStyle = '#f2c14e'; c.stroke();
+    c.fillStyle = '#f2c14e';                                       // little shield on the flag
+    c.beginPath(); c.moveTo(9, -44); c.lineTo(20, -44); c.lineTo(20, -36); c.lineTo(14.5, -31); c.lineTo(9, -36); c.closePath(); c.fill();
+    c.restore();
   }
 
   /* ---------- battles: search an opponent, deploy trained units, 3 minutes to attack ---------- */
@@ -3032,15 +3051,21 @@
       var oppTrophies = row && typeof row.trophies === 'number' ? Math.max(0, Math.floor(row.trophies)) : -1;
       var sameRankPlayer = base.length && oppTrophies >= 0 && rankFor(oppTrophies).index === myRank.index;
       var opp = sameRankPlayer ? { defenderId: row.user_id || null, name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
-      startBattle(opp);
-      if (reduceMotion) {
-        battleStarting = false;
-      } else {
-        setTimeout(function () {
-          wipeEl.classList.remove('in');
-          setTimeout(function () { wipeEl.hidden = true; battleStarting = false; }, 700);
-        }, 340);
-      }
+      /* A real player's Guild Hall may hold donated troops that come out to defend. */
+      var askGuild = !opp.bot && opp.defenderId && window.GuildTroops && window.GuildTroops.defendersOf
+        ? window.GuildTroops.defendersOf(opp.defenderId) : Promise.resolve([]);
+      return askGuild.then(function (list) {
+        opp.guild = list;
+        startBattle(opp);
+        if (reduceMotion) {
+          battleStarting = false;
+        } else {
+          setTimeout(function () {
+            wipeEl.classList.remove('in');
+            setTimeout(function () { wipeEl.hidden = true; battleStarting = false; }, 700);
+          }, 340);
+        }
+      });
     });
   }
 
@@ -3110,6 +3135,7 @@
     battle.totalHp = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : b.max); }, 0);
     battle.deploy = deployBounds();      // red line around the base (drawn on the grass)
     battle.zone = deployZone(battle.deploy); // where troops may be dropped: outside the red line
+    setupGuild(opp.guild);               // donated troops waiting in the defender's Guild Hall
     document.body.classList.add('battle');
     window.Music.play('attack');
     hudEl.hidden = false; trayEl.hidden = false;
@@ -3153,15 +3179,22 @@
       card.className = 'unit-card' + (t === battle.sel ? ' on' : '');
       var cv = document.createElement('canvas');
       cv.width = cv.height = 44;
-      var unit = t.replace('guild:', '');
-      var img = army.sprite(unit);
-      if (img && img.naturalWidth) {
-        var f = img.naturalWidth / 8, cx = cv.getContext('2d');
-        cx.imageSmoothingEnabled = false;
-        cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
-      }
       var label = document.createElement('span');
-      label.textContent = (army.def(unit) ? army.def(unit).name : unit) + (unit === t ? '' : ' (Guild)') + ' x' + c[t];
+      if (t === 'guild') {
+        drawBanner(cv.getContext('2d'), 16, 42, 0.75);
+        var g = guildReady();
+        label.textContent = 'Guild Hall x' + c[t];
+        card.title = Object.keys(g).map(function (u) { return (army.def(u) ? army.def(u).name : u) + ' x' + g[u]; }).join(', ');
+        card.classList.add('guild-banner-card');
+      } else {
+        var img = army.sprite(t);
+        if (img && img.naturalWidth) {
+          var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+          cx.imageSmoothingEnabled = false;
+          cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
+        }
+        label.textContent = (army.def(t) ? army.def(t).name : t) + ' x' + c[t];
+      }
       card.appendChild(cv); card.appendChild(label);
       card.addEventListener('click', function () { battle.sel = t; renderTray(); });
       trayEl.appendChild(card);
@@ -3183,10 +3216,27 @@
     if (!c[battle.sel]) { renderTray(); c = trayCounts(); if (!c[battle.sel]) return; }
     if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
     if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('You cannot deploy troops inside the red area.'); return; }
-    var type = battle.sel.replace('guild:', '');
-    if (!(type === battle.sel ? army.take(type) : window.GuildTroops.use(type))) return;
+    var spawned = []; // [{type, x, y}] dropped by this tap
+    if (battle.sel === 'guild') {
+      /* The Guild Hall banner: every donated troop pops out around the spot where it is planted. */
+      var g = guildReady(), i = 0;
+      Object.keys(g).forEach(function (t) {
+        for (var k = 0; k < g[t]; k++) {
+          if (!window.GuildTroops.use(t)) continue;
+          var ang = i * 2.4, r = i ? 0.25 + 0.2 * Math.sqrt(i) : 0;
+          spawned.push({ type: t, x: tile.x + Math.cos(ang) * r, y: tile.y + Math.sin(ang) * r });
+          i++;
+        }
+      });
+      if (!spawned.length) return;
+      battle.banner = { x: tile.x, y: tile.y, t: Date.now() };
+      toast('Guild Hall troops deployed!');
+    } else {
+      if (!army.take(battle.sel)) return;
+      spawned.push({ type: battle.sel, x: tile.x, y: tile.y });
+    }
     updatePop();
-    spawnBattleUnit(type, tile.x, tile.y);
+    spawned.forEach(function (s) { spawnBattleUnit(s.type, s.x, s.y); });
     if (!battle.started) {
       battle.started = true;
       battle.startWall = Date.now();
@@ -3201,22 +3251,29 @@
           attackerName: (window.Game.myName && window.Game.myName()) || hudNameEl.textContent || 'Player',
           attackerTrophies: trophies,
           endsAt: battle.endsAt,
-          placed: battle.oppPlaced
+          placed: battle.oppPlaced,
+          guild: battle.guild ? battle.guild.queue.map(function (t) { return { unit: t.unit }; }) : []
         });
       }
     }
-    var ev = { type: type, x: tile.x, y: tile.y, ms: Math.max(0, Date.now() - battle.startWall) };
-    battle.events.push(ev);
-    if (!battle.bot && battle.defenderId && window.Game && window.Game.emitRaid) {
-      window.Game.emitRaid(battle.defenderId, {
-        kind: 'deploy',
-        raidId: battle.raidId,
-        type: type,
-        x: tile.x,
-        y: tile.y,
-        ms: ev.ms
-      });
+    var live = !battle.bot && battle.defenderId && window.Game && window.Game.emitRaid;
+    if (battle.banner && battle.sel === 'guild' && live) {
+      window.Game.emitRaid(battle.defenderId, { kind: 'banner', raidId: battle.raidId, x: tile.x, y: tile.y });
     }
+    spawned.forEach(function (s) {
+      var ev = { type: s.type, x: s.x, y: s.y, ms: Math.max(0, Date.now() - battle.startWall) };
+      battle.events.push(ev);
+      if (live) {
+        window.Game.emitRaid(battle.defenderId, {
+          kind: 'deploy',
+          raidId: battle.raidId,
+          type: s.type,
+          x: s.x,
+          y: s.y,
+          ms: ev.ms
+        });
+      }
+    });
     save(); updateShop();
     renderTray();
   }
@@ -3224,6 +3281,120 @@
   function destroyedPct() {
     var left = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : Math.max(0, b.hp)); }, 0);
     return Math.round((1 - left / (battle.totalHp || 1)) * 100);
+  }
+
+  /* ----- Guild Hall defenders: donated troops wait inside and come out when attackers get close ----- */
+
+  var GUILD_ALERT = 6;        // tiles from the Guild Hall centre at which its troops come out
+  var GUILD_RELEASE_MS = 350; // one troop leaves the hall this often
+  var GUILD_REPATH_MS = 500;  // defenders chase moving targets, so they plan their route again this often
+
+  /* list: [{id, unit}] from the defender's Guild Hall (ids are missing when spectating). */
+  function setupGuild(list) {
+    battle.guild = null;
+    var hall = battle.blds.filter(function (b) { return isGuildHall(b.id); })[0];
+    var queue = (Array.isArray(list) ? list : []).filter(function (t) { return t && army.def(t.unit); });
+    if (!hall || !queue.length) return;
+    battle.guild = { hall: hall, queue: queue.slice(0, 10), units: [], out: false, nextAt: 0 };
+  }
+
+  function guildUnits() { return battle.guild ? battle.guild.units : []; }
+
+  /* Nearest living unit of `list` within `reach` tiles of `u`, or null. */
+  function nearestFoe(u, list, reach) {
+    var best = null, bd = reach;
+    list.forEach(function (f) {
+      if (f.hp <= 0) return;
+      var d = Math.hypot(f.x - u.x, f.y - u.y);
+      if (d <= bd) { bd = d; best = f; }
+    });
+    return best;
+  }
+
+  /* One troop fighting another troop (attackers vs Guild Hall defenders, both ways). */
+  function hitUnit(a, foe, dt, now) {
+    a.path = null; a.moving = false; a.attacking = true;
+    var swing = Math.floor(a.t / (army.attackPeriod(a.type) / ATTACK_SLOW));
+    if (swing !== a.swing) { a.swing = swing; window.Sfx.play(a.type); }
+    var dx = foe.x - a.x, dy = foe.y - a.y;
+    if (dx || dy) a.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+    foe.hp -= a.dps * dt;
+    if (foe.hp <= 0) { foe.hp = 0; if (!foe.diedAt) foe.diedAt = now; }
+    if (a.range > 2) {
+      if (now - a.fxT > 450) {
+        a.fxT = now;
+        var shot = { a: { x: a.x, y: a.y, h: 30 }, b: { x: foe.x, y: foe.y, h: 30 }, t: now, c: a.guild ? '#ffd36a' : '#9fe0ff' };
+        if (a.type === 'arcer') { shot.k = 'arrow'; shot.life = 230; }
+        battle.fx.push(shot);
+      }
+    } else if (now - a.fxT > 380) {
+      a.fxT = now;
+      battle.fx.push({ k: 'spark', b: { x: foe.x, y: foe.y, h: 36 }, t: now });
+    }
+  }
+
+  /* A free tile right next to a building (spiralling outwards if it is boxed in). */
+  function tileNextTo(bld, g) {
+    var n = sizeOf(bld.id), x1 = bld.x + n - 1, y1 = bld.y + n - 1;
+    for (var r = 1; r < 8; r++) {
+      var opts = [];
+      for (var x = bld.x - r; x <= x1 + r; x++) {
+        for (var y = bld.y - r; y <= y1 + r; y++) {
+          if (x < 0 || y < 0 || x >= SIZE || y >= SIZE || g[x + ',' + y]) continue;
+          if (Math.max(bld.x - x, x - x1, bld.y - y, y - y1) === r) opts.push({ x: x, y: y });
+        }
+      }
+      if (opts.length) return opts[Math.floor(Math.random() * opts.length)];
+    }
+    return { x: bld.x, y: bld.y };
+  }
+
+  function guildStep(dt, g, now) {
+    var gd = battle.guild;
+    if (!gd) return;
+    var attackers = battle.units.filter(function (u) { return u.hp > 0; });
+    var hall = gd.hall, cx = hall.x + midOf(hall), cy = hall.y + midOf(hall);
+
+    /* The hall opens when an attacker comes close, or when it is destroyed. */
+    if (!gd.out && (hall.hp <= 0 || attackers.some(function (u) { return Math.hypot(u.x - cx, u.y - cy) <= GUILD_ALERT; }))) {
+      gd.out = true;
+      gd.nextAt = now;
+      toast(battle.spectate ? 'Your Guild Hall troops are coming out to defend!' : 'Guild Hall troops are coming out to defend!');
+    }
+    if (gd.out && gd.queue.length && now >= gd.nextAt) {
+      var t = gd.queue.shift(), st = unitStats(t.unit), at = tileNextTo(hall, g);
+      gd.units.push({ guild: true, id: t.id || null, type: t.unit, x: at.x, y: at.y, dir: 0, path: null, pathAt: 0, t: 0,
+        hp: st.hp, max: st.hp, dps: st.dps, range: st.range, speed: st.speed, moving: false, attacking: false, fxT: 0 });
+      gd.nextAt = now + GUILD_RELEASE_MS;
+    }
+
+    gd.units.forEach(function (d) {
+      if (d.hp <= 0) return;
+      d.t += dt;
+      var foe = nearestFoe(d, attackers, 1e9);
+      if (!foe) { d.moving = false; d.attacking = false; d.path = null; return; } // nobody left to fight: stand guard
+      if (Math.hypot(foe.x - d.x, foe.y - d.y) <= d.range + 0.05) { hitUnit(d, foe, dt, now); return; }
+
+      if (d.foe !== foe || !d.path || now - d.pathAt > GUILD_REPATH_MS) {
+        d.foe = foe; d.pathAt = now;
+        d.path = bfs(g, { x: Math.round(d.x), y: Math.round(d.y) }, function (x, y) { return Math.hypot(x - foe.x, y - foe.y) <= d.range; }) || [];
+      }
+      var left = d.speed * dt;
+      d.attacking = false; d.moving = true;
+      while (left > 0 && d.path.length) {
+        var n = d.path[0], dx = n.x - d.x, dy = n.y - d.y, dist = Math.hypot(dx, dy);
+        if (dist > 0) d.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+        if (dist <= left) { d.x = n.x; d.y = n.y; d.path.shift(); left -= dist; }
+        else { d.x += dx / dist * left; d.y += dy / dist * left; left = 0; }
+      }
+      if (left > 0) { // no route (or already at its end): close in on a straight line
+        var sx = foe.x - d.x, sy = foe.y - d.y, sd = Math.hypot(sx, sy), step = Math.min(left, Math.max(0, sd - d.range * 0.9));
+        if (sd > 0 && step > 0) {
+          d.dir = (Math.round(Math.atan2((sx - sy) * 2, sx + sy) / (Math.PI / 4)) + 8) % 8;
+          d.x += sx / sd * step; d.y += sy / sd * step;
+        }
+      }
+    });
   }
 
   /* Sheet row that faces from the cannon towards a unit, judged by where the unit is on screen. */
@@ -3340,6 +3511,9 @@
     var g = battleGrid();
 
     liveUnits.forEach(function (u) {
+      /* A Guild Hall defender within reach is fought before any building. */
+      var foe = nearestFoe(u, guildUnits(), u.range + 0.6);
+      if (foe) { u.t += dt; u.target = null; hitUnit(u, foe, dt, now); return; }
       if (!u.goal || u.goal.hp <= 0) { // the building this unit wants to destroy
         var best = null, bd = 1e9;
         targets.forEach(function (t) { var d = footDist(u.x, u.y, t); if (d < bd) { bd = d; best = t; } });
@@ -3392,6 +3566,8 @@
         else { u.x += dx / d * left; u.y += dy / d * left; left = 0; }
       }
     });
+
+    guildStep(dt, g, now);
 
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
@@ -3508,7 +3684,14 @@
       } });
     });
     var nowD = Date.now();
-    battle.units.forEach(function (u) {
+    if (battle.banner) { // pops up when planted, then stays for the rest of the battle
+      var bn = battle.banner, grow = Math.min(1, (nowD - bn.t) / 250);
+      list.push({ x: bn.x, y: bn.y, draw: function (c) {
+        var p = G.tileCenter(bn.x, bn.y);
+        drawBanner(c, p.cx, p.cy, 0.4 + 0.6 * grow + (grow < 1 ? 0 : 0.08 * Math.max(0, 1 - (nowD - bn.t - 250) / 200)));
+      } });
+    }
+    battle.units.concat(guildUnits()).forEach(function (u) {
       if (u.hp <= 0) { // fallen units lie there for a moment, then fade out
         var age = nowD - (u.diedAt || 0);
         if (!u.diedAt || age > 1600) return;
@@ -3519,7 +3702,7 @@
         army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, u.t, u.attacking ? 'attack' : null);
         var p = G.tileCenter(u.x, u.y);
         c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(p.cx - 15, p.cy - 62, 30, 6);
-        c.fillStyle = '#5fd35a'; c.fillRect(p.cx - 14, p.cy - 61, 28 * Math.max(0, u.hp / u.max), 4);
+        c.fillStyle = u.guild ? '#ff7a4d' : '#5fd35a'; c.fillRect(p.cx - 14, p.cy - 61, 28 * Math.max(0, u.hp / u.max), 4); // Guild Hall defenders: orange bar
       } });
     });
     list.sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; });
@@ -3614,6 +3797,12 @@
       resultEl.hidden = false;
       return;
     }
+    /* Guild Hall defenders that died are gone from the defender's hall; the rest go back inside. */
+    var guildAll = b.guild ? b.guild.units.length + b.guild.queue.length : 0;
+    var guildLost = b.guild ? b.guild.units.filter(function (u) { return u.hp <= 0; }) : [];
+    if (!b.bot && b.defenderId && guildLost.length && window.GuildTroops && window.GuildTroops.spendDefenders) {
+      window.GuildTroops.spendDefenders(b.defenderId, guildLost.map(function (u) { return u.id; }).filter(Boolean));
+    }
     if (!b.bot && b.defenderId && window.Game && window.Game.emitRaid) {
       window.Game.emitRaid(b.defenderId, { kind: 'end', raidId: b.raidId, reason: reason });
     }
@@ -3671,7 +3860,8 @@
       'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.<br>' +
       trophyLine +
       (b.stash ? '<br>(Up to ' + Math.round(BATTLE_LOOT_SHARE * 100) + '% of ' + b.name + '\'s gold and grains, scaled by how much you destroyed.)' : '') + '<br>' +
-      'Units used: <b>' + b.used + '</b> (they were removed from your army).';
+      'Units used: <b>' + b.used + '</b> (they were removed from your army).' +
+      (guildAll ? '<br>Guild Hall defenders defeated: <b>' + guildLost.length + ' of ' + guildAll + '</b>.' : '');
     resultEl.hidden = false;
   }
 
@@ -3758,6 +3948,8 @@
     battle.totalHp = battle.blds.reduce(function (n, b) { return n + (b.wall ? 0 : b.max); }, 0);
     battle.deploy = deployBounds();
     battle.zone = deployZone(battle.deploy);
+    setupGuild(opts.guild);
+    if (opts.banner) battle.banner = { x: opts.banner.x, y: opts.banner.y, t: 0 };
     document.body.classList.add('battle');
     window.Music.play('attack');
     hudEl.hidden = false;
@@ -3791,6 +3983,7 @@
         attackerTrophies: msg.attackerTrophies || 0,
         endsAt: msg.endsAt || (Date.now() + BATTLE_MS),
         placed: Array.isArray(msg.placed) ? msg.placed : [],
+        guild: Array.isArray(msg.guild) ? msg.guild : [],
         events: [],
         ended: false
       };
@@ -3802,6 +3995,11 @@
       incomingRaid.events.push({ type: msg.type, x: msg.x, y: msg.y, ms: msg.ms || 0 });
       if (battle && battle.spectate && battle.live && battle.raidId === msg.raidId) {
         spawnBattleUnit(msg.type, msg.x, msg.y);
+      }
+    } else if (msg.kind === 'banner' && incomingRaid && incomingRaid.raidId === msg.raidId) {
+      incomingRaid.banner = { x: msg.x, y: msg.y };
+      if (battle && battle.spectate && battle.live && battle.raidId === msg.raidId) {
+        battle.banner = { x: msg.x, y: msg.y, t: Date.now() };
       }
     } else if (msg.kind === 'end' && incomingRaid && incomingRaid.raidId === msg.raidId) {
       incomingRaid.ended = true;
@@ -3824,6 +4022,8 @@
           title: raid.attackerName,
           opponentTrophies: raid.attackerTrophies,
           placed: raid.placed,
+          guild: raid.guild,
+          banner: raid.banner,
           events: raid.events,
           endsAt: raid.endsAt
         });

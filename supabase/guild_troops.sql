@@ -120,10 +120,40 @@ begin
   return true;
 end $$;
 
+-- The troops waiting in a player's Guild Hall, for the attacker's battle (they come out to defend).
+create or replace function public.guild_hall_troops(target uuid) returns table (id bigint, unit text)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.unit from public.guild_reserve r where r.user_id = target order by r.id
+$$;
+
+-- Guild Hall defenders that were killed in a battle against this player. Survivors stay in the hall.
+create or replace function public.spend_guild_defenders(target uuid, troop_ids bigint[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  n int;
+begin
+  if uid is null then raise exception 'Log in first'; end if;
+  if target = uid then raise exception 'You cannot attack yourself'; end if;
+  if coalesce(array_length(troop_ids, 1), 0) > 10 then raise exception 'Too many troops'; end if;
+  perform 1 from public.guild_troop_requests q where q.user_id = target for update;
+  delete from public.guild_reserve r where r.user_id = target and r.id = any(troop_ids);
+  get diagnostics n = row_count;
+  if n > 0 then
+    update public.guild_troop_requests
+      set filled = (select coalesce(sum(r.space), 0) from public.guild_reserve r where r.user_id = target),
+          updated_at = now()
+      where user_id = target;
+  end if;
+  return n;
+end $$;
+
 revoke all on function public.request_guild_troops(), public.cancel_guild_request(),
-  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint) from public, anon;
+  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
+  public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) from public, anon;
 grant execute on function public.request_guild_troops(), public.cancel_guild_request(),
-  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint) to authenticated;
+  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
+  public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) to authenticated;
 
 -- Live updates in the Guild chat tab.
 do $$
