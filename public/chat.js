@@ -133,6 +133,7 @@ window.Chat = (function () {
     logEl.hidden = which !== 'global';
     friendsPane.hidden = which !== 'friends';
     guildPane.hidden = which !== 'guild';
+    if (window.GuildTroops) window.GuildTroops.setVisible(which === 'guild');
     paintForm();
     if (which === 'friends') refreshFriends();
     else if (which === 'guild') { setGuildUnread(0); refreshGuild(); guildPane.scrollTop = guildPane.scrollHeight; }
@@ -185,6 +186,7 @@ window.Chat = (function () {
     if ((guild && guild.id) === (g && g.id)) { guild = g; paintGuild(); return; }
     if (guildSub) { sb.removeChannel(guildSub); guildSub = null; }
     guild = g;
+    if (window.GuildTroops) window.GuildTroops.setGuild(g); // troop requests sit above the guild chat
     guildLog.textContent = '';
     guildSeen = {};
     setGuildUnread(0);

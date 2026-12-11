@@ -131,6 +131,8 @@ window.createArmy = function (api) {
       add(api.byId(b.id).train.unit, d.x, d.y);
       refresh();
     },
+    /* Put a trained troop back (a guild donation that did not go through). */
+    give: function (type) { add(type, 14, 18); refresh(); },
     save: function () { return units.map(function (u) { return u.type; }); },
     total: function () { return units.length; },
     spaceOf: function (type) { return (defs[type] && defs[type].space) || 1; },

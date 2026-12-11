@@ -2724,6 +2724,11 @@
   window.Game = {
     visit: startVisit,
     notify: function (text) { toast(text); },
+    /* Used by guildtroops.js: what can be donated, and moving one troop out of (or back into) the army. */
+    armyCounts: function () { return army.counts(); },
+    troopInfo: function (type) { var d = army.def(type); return { name: d ? d.name : type, space: army.spaceOf(type) }; },
+    takeTroop: function (type) { if (battle || !army.take(type)) return false; armyChanged(); return true; },
+    returnTroop: function (type) { army.give(type); armyChanged(); },
     onIncomingRaid: function (msg) { handleIncomingRaid(msg); },
     onSpectatorCount: function (n) { updateSpectatorCount(n); },
     /* True once the Guild Hall is repaired and finished building (chat.js shows the Guild tab then). */
@@ -2752,6 +2757,15 @@
     }
   };
 
+
+  function armyChanged() { save(); updatePop(); updateShop(); drawBuildings(); }
+
+  /* What can be deployed: your own troops by type, plus donated guild troops as 'guild:<type>'. */
+  function trayCounts() {
+    var c = army.counts(), g = window.GuildTroops ? window.GuildTroops.counts() : {};
+    Object.keys(g).forEach(function (t) { c['guild:' + t] = g[t]; });
+    return c;
+  }
 
   /* ---------- battles: search an opponent, deploy trained units, 3 minutes to attack ---------- */
 
@@ -2993,7 +3007,7 @@
   function searchWithClouds() {
     if (battleStarting) return;
     if (battle && battle.started) return;
-    if (!army.total()) { toast('Train some troops first. You need units to attack.'); return; }
+    if (!Object.keys(trayCounts()).length) { toast('Train some troops first. You need units to attack.'); return; }
     window.Sfx.unlock();
     var nextBaseBtn = el('battleNextBase');
     if (nextBaseBtn) nextBaseBtn.disabled = true;
@@ -3129,7 +3143,7 @@
 
   function renderTray() {
     if (!battle) return;
-    var c = army.counts(), types = Object.keys(c);
+    var c = trayCounts(), types = Object.keys(c);
     trayEl.innerHTML = '';
     if (!types.length) { trayEl.textContent = 'No troops left to deploy'; return; }
     if (!c[battle.sel]) battle.sel = types[0];
@@ -3139,14 +3153,15 @@
       card.className = 'unit-card' + (t === battle.sel ? ' on' : '');
       var cv = document.createElement('canvas');
       cv.width = cv.height = 44;
-      var img = army.sprite(t);
+      var unit = t.replace('guild:', '');
+      var img = army.sprite(unit);
       if (img && img.naturalWidth) {
         var f = img.naturalWidth / 8, cx = cv.getContext('2d');
         cx.imageSmoothingEnabled = false;
         cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
       }
       var label = document.createElement('span');
-      label.textContent = (army.def(t) ? army.def(t).name : t) + ' x' + c[t];
+      label.textContent = (army.def(unit) ? army.def(unit).name : unit) + (unit === t ? '' : ' (Guild)') + ' x' + c[t];
       card.appendChild(cv); card.appendChild(label);
       card.addEventListener('click', function () { battle.sel = t; renderTray(); });
       trayEl.appendChild(card);
@@ -3164,12 +3179,12 @@
   /* Deploy the selected unit on a free tile. The unit is removed from your army for good. */
   function deploy(tile) {
     if (!battle || battle.over || battle.spectate || !tile) return;
-    var c = army.counts();
-    if (!c[battle.sel]) { renderTray(); if (!c[battle.sel]) return; }
+    var c = trayCounts();
+    if (!c[battle.sel]) { renderTray(); c = trayCounts(); if (!c[battle.sel]) return; }
     if (battleGrid()[tile.x + ',' + tile.y]) { toast('Deploy on open ground, not on a building'); return; }
     if (battle.zone && !battle.zone[tile.x + ',' + tile.y]) { toast('You cannot deploy troops inside the red area.'); return; }
-    var type = battle.sel;
-    if (!army.take(type)) return;
+    var type = battle.sel.replace('guild:', '');
+    if (!(type === battle.sel ? army.take(type) : window.GuildTroops.use(type))) return;
     updatePop();
     spawnBattleUnit(type, tile.x, tile.y);
     if (!battle.started) {
@@ -3320,7 +3335,7 @@
     var targets = alive.filter(function (x) { return !x.wall; }); // troops only choose real buildings; walls are broken when they block the way
     if (!targets.length) { endBattle('Base destroyed!'); return; }
     var liveUnits = b.units.filter(function (u) { return u.hp > 0; });
-    var canEndNoUnits = !b.spectate ? !Object.keys(army.counts()).length : (!b.live && (!b.replayQueue || !b.replayQueue.length));
+    var canEndNoUnits = !b.spectate ? !Object.keys(trayCounts()).length : (!b.live && (!b.replayQueue || !b.replayQueue.length));
     if (b.units.length && !liveUnits.length && canEndNoUnits) { endBattle('All troops were defeated.'); return; }
     var g = battleGrid();
 

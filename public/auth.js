@@ -307,6 +307,7 @@
           if (session) token = session.access_token;
           if (event === 'SIGNED_OUT' && !kicked) toLogin();
         });
+        if (window.GuildTroops) window.GuildTroops.start(sb, user); // guild troop requests and donations
         if (window.Chat) window.Chat.start(sb, user);
         if (window.Guild) window.Guild.start(sb, user); // Guild Hall: create / join a guild
         if (window.Announce) window.Announce.start(sb, user); // global messages from the admin panel

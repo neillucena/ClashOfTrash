@@ -1,0 +1,133 @@
+-- Guild troop requests and donations.
+-- Run in the Supabase SQL Editor AFTER the Guilds section of schema.sql (it uses public.my_guild()).
+-- Safe to run again.
+
+create table if not exists public.guild_troop_requests (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  guild_id   text not null,
+  username   text not null,
+  filled     int not null default 0,        -- population already in this player's guild reserve
+  open       boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+-- One row per donated troop that has not been used in battle yet.
+create table if not exists public.guild_reserve (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  unit       text not null,
+  space      int not null,
+  donor_name text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists guild_reserve_user on public.guild_reserve (user_id);
+
+alter table public.guild_troop_requests enable row level security;
+alter table public.guild_reserve enable row level security;
+
+drop policy if exists "troop requests: guild members read" on public.guild_troop_requests;
+create policy "troop requests: guild members read" on public.guild_troop_requests
+  for select to authenticated
+  using (user_id = (select auth.uid())
+         or guild_id = (select g.guild_id::text from public.my_guild() g limit 1));
+
+drop policy if exists "guild reserve: owner reads" on public.guild_reserve;
+create policy "guild reserve: owner reads" on public.guild_reserve
+  for select to authenticated using (user_id = (select auth.uid()));
+
+-- All writes go through the functions below.
+revoke all on public.guild_troop_requests, public.guild_reserve from anon, authenticated;
+grant select on public.guild_troop_requests, public.guild_reserve to authenticated;
+
+-- Population per troop. Keep in step with TRAIN in server.js.
+create or replace function public.guild_troop_space(p_unit text) returns int
+language sql immutable as $$
+  select case p_unit
+    when 'peasantGold' then 1 when 'swordsMan' then 1 when 'arcer' then 1
+    when 'pikeman' then 2 when 'fastFreddy' then 1 when 'mage' then 3
+    when 'witch' then 4 when 'frozenFranky' then 10 when 'horseMan' then 3
+    when 'invincible' then 5
+  end
+$$;
+
+create or replace function public.request_guild_troops() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  gid text;
+  uname text;
+  used int;
+begin
+  select g.guild_id::text, g.username::text into gid, uname from public.my_guild() g where g.user_id = uid;
+  if gid is null then raise exception 'Join a guild first'; end if;
+  select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = uid;
+  if used >= 10 then raise exception 'Your guild troops are already full'; end if;
+  insert into public.guild_troop_requests (user_id, guild_id, username, filled, open, updated_at)
+  values (uid, gid, uname, used, true, now())
+  on conflict (user_id) do update
+    set guild_id = excluded.guild_id, username = excluded.username,
+        filled = excluded.filled, open = true, updated_at = now();
+end $$;
+
+create or replace function public.cancel_guild_request() returns void
+language sql security definer set search_path = public as $$
+  update public.guild_troop_requests set open = false, updated_at = now() where user_id = auth.uid()
+$$;
+
+-- Give one troop to a guild member who is asking. Limit: 10 population in their reserve.
+create or replace function public.donate_guild_troop(target uuid, p_unit text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  sp int := public.guild_troop_space(p_unit);
+  gid text;
+  uname text;
+  used int;
+begin
+  if uid is null then raise exception 'Log in first'; end if;
+  if target = uid then raise exception 'You cannot donate to yourself'; end if;
+  if sp is null then raise exception 'That troop cannot be donated'; end if;
+  select g.guild_id::text, g.username::text into gid, uname from public.my_guild() g where g.user_id = uid;
+  if gid is null then raise exception 'Join a guild first'; end if;
+  if not exists (select 1 from public.my_guild() g where g.user_id = target) then
+    raise exception 'That player is not in your guild';
+  end if;
+  -- the row lock makes two donors take turns, so the limit cannot be overshot
+  perform 1 from public.guild_troop_requests q
+    where q.user_id = target and q.guild_id = gid and q.open for update;
+  if not found then raise exception 'That request is closed'; end if;
+  select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = target;
+  if used + sp > 10 then raise exception 'Not enough room for that troop'; end if;
+  insert into public.guild_reserve (user_id, unit, space, donor_name) values (target, p_unit, sp, uname);
+  update public.guild_troop_requests
+    set filled = used + sp, open = (used + sp < 10), updated_at = now()
+    where user_id = target;
+end $$;
+
+-- A donated troop was deployed in battle.
+create or replace function public.use_guild_troop(troop_id bigint) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+begin
+  perform 1 from public.guild_troop_requests q where q.user_id = uid for update;
+  delete from public.guild_reserve r where r.id = troop_id and r.user_id = uid;
+  if not found then return false; end if;
+  update public.guild_troop_requests
+    set filled = (select coalesce(sum(r.space), 0) from public.guild_reserve r where r.user_id = uid),
+        updated_at = now()
+    where user_id = uid;
+  return true;
+end $$;
+
+revoke all on function public.request_guild_troops(), public.cancel_guild_request(),
+  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint) from public, anon;
+grant execute on function public.request_guild_troops(), public.cancel_guild_request(),
+  public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint) to authenticated;
+
+-- Live updates in the Guild chat tab.
+do $$
+begin
+  alter publication supabase_realtime add table public.guild_troop_requests;
+exception when duplicate_object then null;
+end $$;

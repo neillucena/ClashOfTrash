@@ -1,0 +1,179 @@
+/* Guild troops: ask your guild for troops, donate your own trained troops, and keep the donated ones
+   (up to 10 population, separate from your own army) until you deploy them in battle.
+   Needs supabase/guild_troops.sql; the database enforces the rules. */
+window.GuildTroops = (function () {
+  'use strict';
+
+  var MAX = 10;
+  var SETUP = 'Troop requests are not set up yet. Run supabase/guild_troops.sql.';
+  var box = document.getElementById('guildTroops');
+  var sb = null, me = null, guild = null, sub = null, mine = null;
+  var visible = false, busy = false, error = '';
+  var reserve = [];   // [{id, unit, donor_name}] donated to me, not used yet
+  var used = {};      // reserve ids deployed in battle (the server may not have caught up)
+  var requests = [];  // open requests in my guild
+  var ask = 0, askReserve = 0;
+
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(text, cls, onClick) {
+    var b = h('button', 'btn small' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button';
+    b.disabled = busy;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function msgOf(err) {
+    var m = (err && err.message) || 'Something went wrong. Try again.';
+    return /does not exist|Could not find/i.test(m) ? SETUP : m;
+  }
+
+  function ready() { return reserve.filter(function (t) { return !used[t.id]; }); }
+  function counts() {
+    var o = {};
+    ready().forEach(function (t) { o[t.unit] = (o[t.unit] || 0) + 1; });
+    return o;
+  }
+  function filled() {
+    return ready().reduce(function (n, t) { return n + window.Game.troopInfo(t.unit).space; }, 0);
+  }
+
+  function loadReserve() {
+    if (!sb) return;
+    var n = ++askReserve;
+    sb.from('guild_reserve').select('id, unit, donor_name').order('id').then(function (r) {
+      if (n !== askReserve || r.error) return;
+      reserve = r.data || [];
+      paint();
+    });
+  }
+
+  /* Open requests from people who are still in the guild. */
+  function loadRequests() {
+    if (!sb || !guild) return;
+    var n = ++ask, gid = guild.id;
+    Promise.all([
+      sb.from('guild_troop_requests').select('user_id, username, filled').eq('guild_id', String(gid)).eq('open', true).order('updated_at'),
+      sb.rpc('my_guild')
+    ]).then(function (res) {
+      if (n !== ask || !guild || guild.id !== gid) return;
+      if (res[0].error) { error = msgOf(res[0].error); paint(); return; }
+      var members = {};
+      (res[1].data || []).forEach(function (m) { members[m.user_id] = true; });
+      requests = (res[0].data || []).filter(function (q) { return members[q.user_id]; });
+      paint();
+    });
+  }
+
+  function refresh() { loadReserve(); loadRequests(); }
+
+  function call(name, args) {
+    if (busy) return;
+    busy = true; error = ''; paint();
+    sb.rpc(name, args).then(function (r) {
+      busy = false;
+      if (r.error) error = msgOf(r.error);
+      paint(); refresh();
+    }, function () { busy = false; error = 'Could not reach the server. Try again.'; paint(); });
+  }
+
+  /* The troop leaves my army first, and comes back if the server says no. */
+  function donate(target, unit) {
+    if (busy || !window.Game.takeTroop(unit)) return;
+    busy = true; error = ''; paint();
+    function failed(text) { window.Game.returnTroop(unit); busy = false; error = text; paint(); refresh(); }
+    sb.rpc('donate_guild_troop', { target: target, p_unit: unit }).then(function (r) {
+      if (r.error) { failed(msgOf(r.error)); return; }
+      busy = false;
+      window.Game.notify('Donated 1 ' + window.Game.troopInfo(unit).name);
+      paint(); refresh();
+    }, function () { failed('Could not reach the server. Try again.'); });
+  }
+
+  /* Deploy one donated troop of this type. Returns false when there is none. */
+  function use(unit) {
+    var t = ready().filter(function (x) { return x.unit === unit; })[0];
+    if (!t || !sb) return false;
+    used[t.id] = true;
+    sb.rpc('use_guild_troop', { troop_id: t.id }).then(function (r) {
+      if (r.error) delete used[t.id];
+      refresh();
+    }, function () { delete used[t.id]; });
+    paint();
+    return true;
+  }
+
+  function paint() {
+    box.hidden = !visible || !guild;
+    if (box.hidden) return;
+    box.innerHTML = '';
+
+    var have = counts(), total = filled();
+    var list = Object.keys(have).map(function (u) { return window.Game.troopInfo(u).name + ' x' + have[u]; });
+    var asking = requests.some(function (q) { return q.user_id === me.id; });
+    var head = h('div', 'friend-row');
+    head.appendChild(h('span', '', 'Guild troops ' + total + '/' + MAX));
+    if (asking) head.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
+    else {
+      var request = btn(total >= MAX ? 'Full' : 'Request troops', 'primary', function () { call('request_guild_troops'); });
+      if (total >= MAX) request.disabled = true;
+      head.appendChild(request);
+    }
+    box.appendChild(head);
+    if (list.length) box.appendChild(h('div', 'chat-note', list.join(', ')));
+
+    var army = window.Game.armyCounts();
+    requests.forEach(function (q) {
+      var own = q.user_id === me.id;
+      var card = h('div', 'troop-request');
+      card.appendChild(h('div', '', (own ? 'You are' : q.username + ' is') + ' asking for troops (' + q.filled + '/' + MAX + ')'));
+      if (!own) {
+        var row = h('div', 'troop-give');
+        Object.keys(army).forEach(function (unit) {
+          var info = window.Game.troopInfo(unit);
+          if (q.filled + info.space > MAX) return;
+          row.appendChild(btn('Give ' + info.name + ' (' + info.space + ') x' + army[unit], 'blue', function () { donate(q.user_id, unit); }));
+        });
+        if (!row.children.length) row.appendChild(h('span', 'chat-note', Object.keys(army).length ? 'Your troops are too big for the space left.' : 'Train troops to donate.'));
+        card.appendChild(row);
+      }
+      box.appendChild(card);
+    });
+    if (error) box.appendChild(h('div', 'guild-error', error));
+  }
+
+  /* chat.js tells us which guild the player is in, and when the Guild tab is showing. */
+  function setGuild(g) {
+    if ((guild && guild.id) === (g && g.id)) return;
+    if (sub) { sb.removeChannel(sub); sub = null; }
+    guild = g; requests = []; error = ''; ask++;
+    paint();
+    if (!g || !sb) return;
+    sub = sb.channel('guild-troops-' + g.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guild_troop_requests', filter: 'guild_id=eq.' + g.id }, loadRequests)
+      .subscribe();
+    refresh();
+  }
+
+  function setVisible(on) {
+    visible = on;
+    paint();
+    if (on) refresh();
+  }
+
+  /* Called by auth.js after login. Donations are watched even while the chat is closed. */
+  function start(client, user) {
+    if (mine) return;
+    sb = client; me = user;
+    mine = sb.channel('my-guild-troops-' + me.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guild_troop_requests', filter: 'user_id=eq.' + me.id }, loadReserve)
+      .subscribe();
+    loadReserve();
+  }
+
+  return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use };
+})();
