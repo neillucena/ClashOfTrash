@@ -41,9 +41,7 @@
   var HIT_BAR_MS = 1800;                // HP bars stay hidden until the building is hit, then linger this long
 
   var canvas = document.getElementById('buildings');
-  canvas.width = W;
-  canvas.height = H;
-  var ctx = canvas.getContext('2d');
+  var ctx = G.sizeCanvas(canvas);
 
   var palette = document.getElementById('palette');
   var sidebar = document.getElementById('sidebar');
@@ -887,16 +885,19 @@
     if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
   }, 500);
 
-  var lastFrame = 0, animTs = 0;
+  var lastFrame = 0, animTs = 0, drawTs = 0;
+  var DRAW_MS = G.lowEnd ? 30 : 0;   // low-end: redraw at most about 30 times a second (the game still steps every frame)
+  var ANIM_MS = G.lowEnd ? 125 : 80; // timers, progress bars and dust
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
-    if (battle) { battleStep(dt); if (shopEl.hidden) drawBuildings(); requestAnimationFrame(frame); return; }
+    if (battle) { battleStep(dt); if (shopEl.hidden && ts - drawTs >= DRAW_MS) { drawTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; }
     if (visit) { if (ts - animTs > 120) { animTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; } // flames keep moving
     var moved = army.step(dt);
     var bMoved = stepBuilders(dt);
     if (pend) positionPlaceBar();
-    if (shopEl.hidden && (moved || bMoved || pendDirty || (needsAnim() && ts - animTs > 80))) { animTs = ts; pendDirty = false; drawBuildings(); }
+    if (moved || bMoved) pendDirty = true; // kept until drawn, so a skipped frame is never lost
+    if (shopEl.hidden && ts - drawTs >= DRAW_MS && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -934,7 +935,7 @@
   setInterval(function () {
     if (document.hidden || !placed.some(function (b) { return isFire(b.id); })) return;
     fireFrame = (fireFrame + 1) % FIRE_FRAMES;
-    if (shopEl.hidden) drawBuildings();
+    pendDirty = true; // the frame loop draws it, so flames never cause a second redraw
   }, FIRE_MS);
 
   /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
@@ -2464,6 +2465,7 @@
     if (visit) return;
     if (battle) { battleHover(e); return; }
     if (drag || pend) return;
+    if (G.lowEnd && e.pointerType === 'touch') return; // a finger has no hover: skip the hit tests and highlight
     var p = toCanvas(e);
     var badgeFarm = !editing ? farmBadgeAt(p) : null;
     var hb = buildingAt(p) || (editing ? farmBadgeAt(p) : null);
@@ -3294,9 +3296,13 @@
     box.setAttribute('aria-label', n + ' of 3 stars');
   }
 
+  var shownScore = '';
   function updateScore() {
-    el('battleDestroy').textContent = destroyedPct() + '% destroyed';
-    showStars('battleStars', starCount());
+    var pct = destroyedPct(), stars = starCount(), key = pct + '/' + stars;
+    if (key === shownScore) return; // runs every frame in battle: only touch the page when it changes
+    shownScore = key;
+    el('battleDestroy').textContent = pct + '% destroyed';
+    showStars('battleStars', stars);
   }
 
   function battleStep(dt) {
@@ -3393,7 +3399,8 @@
     b.fx = b.fx.filter(function (f) { return now - f.t < (f.life || 180); });
     if (b.started) {
       var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
-      el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
+      var clock = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
+      if (el('battleTimer').textContent !== clock) el('battleTimer').textContent = clock;
       el('battleTimer').classList.toggle('low', secs <= 10);
     }
     updateScore();

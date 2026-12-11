@@ -19,6 +19,23 @@
 
   var SHOW_GRID = false;
 
+  /* Low-end phones draw the three map canvases at a smaller size (about 60% fewer pixels) and redraw less often.
+     Add ?perf=low or ?perf=high to the address to force a mode (remembered); ?perf=auto goes back to detection. */
+  var LOW = (function () {
+    var forced = (/[?&]perf=(low|high|auto)/.exec(location.search) || [])[1];
+    try {
+      if (forced) localStorage.setItem('clashoftrash.perf', forced);
+      else forced = localStorage.getItem('clashoftrash.perf');
+    } catch (e) { /* storage blocked: detect every time */ }
+    if (forced === 'low') return true;
+    if (forced === 'high') return false;
+    var touch = !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency; // deviceMemory is missing on iOS
+    return touch && ((!!mem && mem <= 4) || (!!cores && cores <= 4));
+  })();
+  var RES = LOW ? 0.625 : 1; // backing pixels per drawing unit
+  if (LOW) document.documentElement.classList.add('low-end');
+
   var PALETTE = {
     grass: ['#5eac41', '#5ba93e', '#58a63b'],
     soilLeft: '#6d4f2f',
@@ -218,12 +235,16 @@
 
   var base = document.getElementById('map');
   var overlay = document.getElementById('overlay');
-  base.width = W;
-  base.height = H;
-  overlay.width = W;
-  overlay.height = H;
-  var bctx = base.getContext('2d');
-  var octx = overlay.getContext('2d');
+  /* All drawing code keeps using W x H coordinates; the context transform shrinks it onto the canvas. */
+  function sizeCanvas(cv) {
+    cv.width = Math.round(W * RES);
+    cv.height = Math.round(H * RES);
+    var c = cv.getContext('2d');
+    c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    return c;
+  }
+  var bctx = sizeCanvas(base);
+  var octx = sizeCanvas(overlay);
 
   function load(seed) {
     state.map = Grassland.generateGrassland(seed >>> 0, SIZE);
@@ -236,6 +257,7 @@
   window.IsoMap = {
     SIZE: SIZE, TW: TW, TH: TH, W: W, H: H,
     overlay: overlay, octx: octx,
+    lowEnd: LOW, sizeCanvas: sizeCanvas,
     tileCenter: tileCenter,
     diamondPath: diamondPath,
     pickTile: pickTile
