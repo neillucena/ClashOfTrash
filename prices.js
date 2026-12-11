@@ -14,6 +14,7 @@ module.exports = {
   'House':         { gold: 1000,  grains: 200 },
   'Bonfire':       { gold: 1200,  grains: 300 },
   'Cannon':        { gold: 1500,  grains: 500 },
+  'Archer Tower':  { gold: 1500,  grains: 500 },
   'Wall':          { gold: 100,   grains: 100 },
   "Builder's Hut": { gold: 500,   grains: 0 },
   'Bank':          { gold: 925,  grains: 450 },

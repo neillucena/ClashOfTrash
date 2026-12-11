@@ -35,8 +35,13 @@
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
   var HP_BONFIRE = 300;                 // hit points of a Bonfire
   var HP_CANNON = 800;                 // hit points of a Cannon
+  var HP_ARCHER_TOWER = 800;            // hit points of an Archer Tower
   var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
+  var ARCHER_TOWER_RANGE = 7;           // attack radius of an Archer Tower, in tiles from its centre
+  var ARCHER_TOWER_DAMAGE = 12;         // damage of one arrow
+  var ARCHER_TOWER_RELOAD_MS = 800;     // time between arrows
+  var ARCHER_TOWER_SHOT_H = 95;         // height (canvas px) the arrows leave from: the archer platform at the top
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm
   var HIT_BAR_MS = 1800;                // HP bars stay hidden until the building is hit, then linger this long
@@ -335,7 +340,7 @@
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '') + (b.archerTower ? ' (shoots arrows)' : '');
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
@@ -933,13 +938,20 @@
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+  /* Height of a building's art in source pixels. Most art is SPRITE_H tall; taller art (the Archer Tower)
+     keeps the same 302px width and bottom edge and simply reaches higher. */
+  function artH(id) {
+    var im = images[id];
+    return im && im.naturalHeight > SPRITE_H ? im.naturalHeight : SPRITE_H;
+  }
+
   /* Screen position of the sprite's top-left for a footprint anchored at (x, y). */
   function spriteOrigin(x, y, id) {
     var n = sizeOf(id), k = scaleOf(id);
     var c = G.tileCenter(x + n - 1, y + n - 1); // front-most tile
     return {
       x: c.cx - (SPRITE_W * k) / 2,
-      y: c.cy + TH / 2 - SPRITE_H * k
+      y: c.cy + TH / 2 - artH(id) * k
     };
   }
 
@@ -964,6 +976,9 @@
   /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
   var cannonSheet = null;
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
+  function isArcherTower(id) { return !!(byId[id] && byId[id].archerTower); }
+  /* Attack radius shown in Edit Base for defences that have one (0 = none). */
+  function rangeOf(id) { return isCannon(id) ? CANNON_RANGE : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
   function isFarm(id) { return !!(byId[id] && byId[id].farm); }
   function isGuildHall(id) { return !!(byId[id] && byId[id].guildHall); }
@@ -1097,7 +1112,7 @@
   function isFunctional(b) {
     if (!b) return false;
     if (typeof b.functional === 'boolean') return b.functional;
-    return !!(b.townHall || b.farm || b.house || b.cannon || b.wall || b.train || b.troops || b.bank);
+    return !!(b.townHall || b.farm || b.house || b.cannon || b.archerTower || b.wall || b.train || b.troops || b.bank);
   }
 
   /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
@@ -1139,7 +1154,8 @@
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, sx, sy, SPRITE_W, SPRITE_H, o.x, o.y, SPRITE_W * k, SPRITE_H * k);
+    var sh = img === images[id] ? artH(id) : SPRITE_H; // animation sheets keep the standard frame height
+    c.drawImage(img, sx, sy, SPRITE_W, sh, o.x, o.y, SPRITE_W * k, sh * k);
     c.restore();
   }
 
@@ -1565,7 +1581,7 @@
 
   function maxHp(id) {
     var d = byId[id];
-    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : isWall(id) ? HP_WALL : HP_DEFAULT;
+    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : isArcherTower(id) ? HP_ARCHER_TOWER : isWall(id) ? HP_WALL : HP_DEFAULT;
   }
   function hpOf(b) { return b.hp == null ? maxHp(b.id) : Math.max(0, Math.min(maxHp(b.id), b.hp)); }
 
@@ -1701,7 +1717,7 @@
     if (!isWall(b.id)) { // the real sprite is revealed from the ground up as the timer runs
       var img = getArt(b.id), rev = clamp((p - 0.15) / 0.85, 0, 1);
       if (img && img.complete && img.naturalWidth && rev > 0) {
-        var hgt = SPRITE_H * k, top = o.y + hgt * (1 - rev);
+        var hgt = artH(b.id) * k, top = o.y + hgt * (1 - rev);
         c.save();
         c.beginPath();
         c.rect(o.x - 2, top, SPRITE_W * k + 4, o.y + hgt - top + 2);
@@ -1920,7 +1936,7 @@
 
   /* Attack radius of a Cannon anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen. */
   function drawRange(c, id, x, y) {
-    var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = CANNON_RANGE * Math.SQRT2;
+    var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = rangeOf(id) * Math.SQRT2;
     c.save();
     c.beginPath();
     c.ellipse(p.cx, p.cy, r * TW / 2, r * TH / 2, 0, 0, Math.PI * 2);
@@ -1941,7 +1957,7 @@
     if (editing || pend) {
       drawGridLines(ctx);
       placed.forEach(function (b) {
-        if (isCannon(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y);
+        if (rangeOf(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y);
       });
     }
     sortedDrawables().forEach(function (d) {
@@ -2002,7 +2018,7 @@
       footprint(octx, drag.id, drag.tile.x, drag.tile.y,
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
-      if (isCannon(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
+      if (rangeOf(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
       if (drag.building && drag.building.wrecked) { octx.save(); octx.globalAlpha = ok ? 0.9 : 0.55; drawWreck(octx, { id: drag.id, x: drag.tile.x, y: drag.tile.y }); octx.restore(); }
       else drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
     } else if (hover) {
@@ -2041,7 +2057,7 @@
       var o = spriteOrigin(b.x, b.y, b.id);
       var u = Math.floor((p.x - o.x) / scaleOf(b.id));
       var v = Math.floor((p.y - o.y) / scaleOf(b.id));
-      if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) continue;
+      if (u < 0 || v < 0 || u >= SPRITE_W || v >= artH(b.id)) continue;
       var wa = b.wrecked ? wreckArt(b.id) : null;
       var m = wa ? wa.mask : maskFor(b.id);
       if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
@@ -2068,7 +2084,7 @@
   function drawPending(c) {
     var ok = pend.valid;
     footprint(c, pend.id, pend.x, pend.y, ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)', ok ? 'rgba(200,255,200,0.95)' : 'rgba(255,170,160,0.95)');
-    if (isCannon(pend.id)) drawRange(c, pend.id, pend.x, pend.y);
+    if (rangeOf(pend.id)) drawRange(c, pend.id, pend.x, pend.y);
     drawSprite(c, pend.id, pend.x, pend.y, ok ? 0.95 : 0.6);
   }
 
@@ -2162,7 +2178,7 @@
     if (t && t.x >= pend.x && t.x < pend.x + n && t.y >= pend.y && t.y < pend.y + n) return true;
     var o = spriteOrigin(pend.x, pend.y, pend.id), k = scaleOf(pend.id);
     var u = Math.floor((p.x - o.x) / k), v = Math.floor((p.y - o.y) / k);
-    if (u < 0 || v < 0 || u >= SPRITE_W || v >= SPRITE_H) return false;
+    if (u < 0 || v < 0 || u >= SPRITE_W || v >= artH(pend.id)) return false;
     var m = maskFor(pend.id);
     return !!m && m.data[(v * m.width + u) * 4 + 3] > 20;
   }
@@ -2402,7 +2418,7 @@
   function highlightBuilding(b) {
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
-    if (isCannon(b.id)) drawRange(octx, b.id, b.x, b.y);
+    if (rangeOf(b.id)) drawRange(octx, b.id, b.x, b.y);
     if (isWall(b.id) || isBuilding(b)) return;
     var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(b.id);
     var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
@@ -2418,7 +2434,7 @@
     var o = spriteOrigin(b.x, b.y, b.id);
     octx.save();
     octx.imageSmoothingEnabled = false;
-    octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * scaleOf(b.id), SPRITE_H * scaleOf(b.id));
+    octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * scaleOf(b.id), ih * scaleOf(b.id));
     octx.restore();
   }
 
@@ -2949,6 +2965,7 @@
     var lodge = find(function (b) { return b.train && b.train.building === 'Archery Lodge'; });
     var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
     var cannon = find(function (b) { return b.cannon; });
+    var archerTower = find(function (b) { return b.archerTower; });
     var wall = find(function (b) { return b.wall; });
 
     var list = [], taken = {};
@@ -2995,6 +3012,8 @@
     var numHouses = tier <= 3 ? 2 : tier <= 7 ? 3 : 4;
 
     for (var c = 0; c < numCannons; c++) putNear(cannon, 4, 7, 80);
+    var numArcherTowers = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
+    for (var at = 0; at < numArcherTowers; at++) putNear(archerTower, 4, 8, 80);
     for (var tw = 0; tw < numTowers; tw++) putNear(tower, 5, 9, 80);
     for (var ld = 0; ld < numLodges; ld++) putNear(lodge, 5, 9, 80);
     putNear(rax, 6, 11, 80);
@@ -3154,7 +3173,7 @@
       blds: opp.placed.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
-          cannon: isCannon(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+          cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
     };
@@ -3452,6 +3471,28 @@
     }
   }
 
+  /* Archer Tower: keeps one target while it is alive and in range, and fires an arrow (the Archer's arrow
+     art and sound) every ARCHER_TOWER_RELOAD_MS. */
+  function archerTowerStep(d, units, now) {
+    var cx = d.x + midOf(d), cy = d.y + midOf(d);
+    var inRange = function (u) { return u.hp > 0 && Math.hypot(u.x - cx, u.y - cy) <= ARCHER_TOWER_RANGE; };
+    if (!d.aim || !inRange(d.aim)) {
+      var bd = 1e9;
+      d.aim = null;
+      units.forEach(function (u) {
+        var dist = Math.hypot(u.x - cx, u.y - cy);
+        if (inRange(u) && dist < bd) { bd = dist; d.aim = u; }
+      });
+    }
+    if (!d.aim || now - d.shotAt < ARCHER_TOWER_RELOAD_MS) return;
+    d.shotAt = now;
+    var u = d.aim;
+    battle.fx.push({ k: 'arrow', a: { x: cx, y: cy, h: ARCHER_TOWER_SHOT_H }, b: { x: u.x, y: u.y, h: 30 }, t: now, life: 260 });
+    window.Sfx.play('arcer');
+    u.hp -= ARCHER_TOWER_DAMAGE;
+    if (u.hp <= 0) { u.hp = 0; if (!u.diedAt) u.diedAt = now; }
+  }
+
   /* Cannonballs follow their target and do their damage when they arrive. */
   function shellStep(now) {
     battle.shells = battle.shells.filter(function (s) {
@@ -3599,6 +3640,7 @@
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
       if (d.cannon) { cannonStep(d, liveUnits, now); return; }
+      if (d.archer) { archerTowerStep(d, liveUnits, now); return; }
       if (!d.dps) return;
       var best = null, bd = 1e9;
       liveUnits.forEach(function (u) {
@@ -3969,7 +4011,7 @@
       blds: base.map(function (b) {
         var max = maxHp(b.id);
         return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
-          cannon: isCannon(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+          cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
     };

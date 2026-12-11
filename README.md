@@ -263,6 +263,10 @@ Each attack earns up to 3 stars, shown live in the battle bar and on the result 
 
 Buy a **Cannon** in the Shop (500 gold, at most **2**, **300 HP**, covers **2 x 2** tiles; other buildings cover 3 x 3). When a base with Cannons is attacked, each one picks the nearest troop within its attack radius (**8 tiles**, `CANNON_RANGE` in `public/game.js`), turns to face it (four isometric directions) and fires a cannonball. It stays on that troop until it dies or walks out of range. The price is in `prices.js` and the limit is `CANNON_MAX` in `server.js`; health, damage and reload are `HP_CANNON` / `CANNON_DAMAGE` / `CANNON_RELOAD_MS` in `public/game.js`. The radius shows as a dashed circle in Edit Base (which also shows tile gridlines) and when you point at a Cannon. The practice base has two Cannons. Art: `images/buildings/cannon.png` and `public/images/cannon-anim.png`.
 
+## Archer Towers
+
+Buy an **Archer Tower** in the Shop (same price as the Cannon, **1,500 gold + 500 grains**, at most **2**, **800 HP**, covers **2 x 2** tiles, 1 minute to build). In battle it locks onto the nearest troop within **7 tiles** and fires an arrow every **0.8 s** for **12 damage**, using the Archer's arrow art (`images/units/arrow.png`) and attack sound (`archer_sfx.mp3`). Its range shows as a dashed circle in Edit Base, like the Cannon's. Price is in `prices.js`, the limit is `ARCHER_TOWER_MAX` in `server.js`, and health, range, damage and reload are `HP_ARCHER_TOWER` / `ARCHER_TOWER_RANGE` / `ARCHER_TOWER_DAMAGE` / `ARCHER_TOWER_RELOAD_MS` in `public/game.js`. Art: `images/buildings/archer-tower.png` (302 px wide like all building art, but taller than 256 px: the renderer keeps the bottom edge on the footprint and lets tall art reach higher). Practice bases from rank 3 have one, from rank 7 two.
+
 ## Walls
 
 Buy **Walls** in the Shop (level 1, wood): **50 gold** each, **1 x 1** tile, at most **100** (price in `prices.js`, `WALL_MAX` in `server.js`, `HP_WALL` = 200 in `public/game.js`). **Buy x10** adds ten at once. Walls join up with their neighbours into a fence (drawn in `public/wall.js`, icon `images/buildings/wall.png`).
