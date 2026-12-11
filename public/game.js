@@ -31,12 +31,12 @@
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: Math.floor((SIZE - FOOT) / 2), y: Math.floor((SIZE - FOOT) / 2) }; // centre of the field
   var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
-  var HP_DEFAULT = 1000;                // hit points of a normal building
+  var HP_DEFAULT = 500;                 // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
-  var HP_BONFIRE = 600;                 // hit points of a Bonfire
-  var HP_CANNON = 1600;                // hit points of a Cannon
-  var HP_ARCHER_TOWER = 1600;           // hit points of an Archer Tower
-  var HP_WALL = 400;                    // hit points of one level 1 wall piece (wood)
+  var HP_BONFIRE = 300;                 // hit points of a Bonfire
+  var HP_CANNON = 800;                 // hit points of a Cannon
+  var HP_ARCHER_TOWER = 800;            // hit points of an Archer Tower
+  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var ARCHER_TOWER_RANGE = 7;           // attack radius of an Archer Tower, in tiles from its centre
   var ARCHER_TOWER_DAMAGE = 12;         // damage of one arrow
@@ -2666,7 +2666,7 @@
         var by = Math.floor(Number(b && b.y)) + shiftY;
         if (!(byId[b.id] && canPlace(b.id, bx, by))) return;
         var nb = { uid: nextUid++, id: b.id, x: bx, y: by,
-          hp: maxHp(b.id), // always load at full health (saves made before the HP boost hold the old, smaller numbers)
+          hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
         if (isGuildHall(b.id) && b.wrecked) nb.wrecked = true;
         var be = Number(b.buildEnd), bs = Number(b.buildStart);
@@ -3063,7 +3063,7 @@
     var wall = find(function (b) { return b.wall; });
     var bonfire = find(function (b) { return b.troops > 0; }); // the Bonfire building (bonfire.png)
 
-    var list = [], taken = {};
+    var list = [], taken = {}, owned = {}; // owned: how many of each building the bot has placed (the player's limits apply to bots too)
     function fits(b, x, y) {
       if (!b) return false;
       var n = sizeOf(b.id);
@@ -3075,6 +3075,8 @@
     }
     function put(b, x, y) {
       if (!fits(b, x, y)) return false;
+      if (b.maxOwned > 0 && (owned[b.id] || 0) >= b.maxOwned) return false; // same limit as a player (Guard Tower 1, Cannon 4, Wall 150 ...)
+      owned[b.id] = (owned[b.id] || 0) + 1;
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++)
         for (var dy = 0; dy < n; dy++)
