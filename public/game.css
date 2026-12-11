@@ -268,18 +268,19 @@ body.ready #loading { opacity: 0; pointer-events: none; }
   position: fixed;
   z-index: 30;
   left: 0;
-  top: calc(118px + var(--safe-t));
-  bottom: calc(150px + var(--safe-b));
-  width: min(340px, 86vw);
+  top: 0;
+  bottom: 0;                                   /* full height, like Clash of Clans: covers the HUD on that side */
+  width: calc(min(340px, 86vw) + var(--safe-l));
+  padding-left: var(--safe-l);                 /* keep text clear of a notch */
   display: flex;
   flex-direction: column;
-  border-left: 0;
-  border-radius: 0 16px 16px 0;
+  border-width: 0 3px 0 0;
+  border-radius: 0;
   transform: translateX(-100%);
   transition: transform 0.22s ease;
 }
 body.chat-open .chat { transform: none; }
-.chat-inner { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; border-radius: 0 13px 13px 0; }
+.chat-inner { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 
 .chat-toggle {
   position: absolute;
@@ -312,7 +313,7 @@ body.chat-open .chat-toggle svg { transform: scaleX(-1); }
   border-radius: 11px;
 }
 
-.chat-tabs { display: flex; gap: 6px; padding: 10px 10px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
+.chat-tabs { display: flex; gap: 6px; padding: calc(10px + var(--safe-t)) 10px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
 .chat-tabs button {
   flex: 1;
   position: relative;
@@ -340,7 +341,7 @@ body.chat-open .chat-toggle svg { transform: scaleX(-1); }
 #chatStatus:empty { display: none; }
 #chatForm { display: flex; gap: 6px; padding: 10px; border-top: 2px solid rgba(74, 44, 18, 0.25); }
 #chatForm .field, #addFriendRow .field { padding: 8px 10px; font-size: 14px; }
-.chat-foot { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 12px; }
+.chat-foot { display: flex; flex-direction: column; gap: 6px; padding: 0 10px calc(12px + var(--safe-b)); }
 #addFriendRow { display: flex; gap: 6px; }
 .chat-note { font-size: 13px; color: var(--ink-soft); line-height: 1.45; }
 .chat-note:empty { display: none; }
@@ -1363,7 +1364,6 @@ body.in-tutorial #shopGrid .shop-item:not(.tut-pulse) {
   .edit-btn svg { width: 24px; height: 24px; }
   .zoom-ctl { top: auto; bottom: calc(120px + var(--safe-b)); transform: none; }
   .zoom-ctl #zoomReset { display: none; }
-  .chat { top: calc(100px + var(--safe-t)); bottom: calc(118px + var(--safe-b)); }
   #trainPanel { width: calc(100vw - 24px); bottom: calc(118px + var(--safe-b)); }
   .sidebar { right: calc(14px + var(--safe-r)); bottom: calc(110px + var(--safe-b)); height: 140px; }
   .sidebar-head { width: 104px; padding: 10px; }
@@ -1478,7 +1478,13 @@ body.visiting #trainPanel { display: none !important; }
   .zoom-ctl { right: calc(8px + var(--safe-r)); gap: 4px; }
   .zoom-ctl .btn { width: 34px; min-height: 30px; font-size: 17px; }
   .zoom-ctl #zoomReset { font-size: 10px; }
-  .chat { top: calc(56px + var(--safe-t)); bottom: calc(88px + var(--safe-b)); width: min(320px, 60vw); }
+  .chat { width: calc(min(320px, 60vw) + var(--safe-l)); }
+  /* tighter rows so more messages fit on a short screen */
+  .chat-tabs { padding-top: calc(5px + var(--safe-t)); }
+  #chatLog, #friendsPane, #guildPane { padding: 6px 8px; }
+  #chatForm { padding: 6px 8px; }
+  .chat-foot { gap: 4px; padding: 0 8px calc(6px + var(--safe-b)); }
+  #guildTroops { max-height: 38%; padding: 6px 8px 0; }
   .chat-toggle { width: 34px; height: 52px; font-size: 10px; }
   .chat-toggle svg { width: 18px; height: 18px; }
 
