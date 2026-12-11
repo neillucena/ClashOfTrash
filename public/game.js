@@ -611,6 +611,28 @@
       if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
     });
   }
+  /* The Bonfire art (images/buildings/bonfire.png) is larger than the standard 302 x 256 frame and its grass slab is
+     not a 2:1 diamond. This shrinks it onto a 302 x 256 frame so its slab sits on the 3 x 3 tiles, with the bottom
+     corner of the slab on the bottom corner of the footprint. All the numbers are pixels of the source picture. */
+  var FIRE_ART_SCALE = 0.55;                 // source -> frame size
+  var FIRE_ART_ANCHOR = { x: 319, y: 387 };  // source point (slab bottom corner, nudged to the slab's middle) ...
+  var FIRE_ART_AT = { x: 151, y: 256 };      // ... that lands here in the frame (bottom middle)
+  function fitFireArt(src, target) {
+    var raw = new Image();
+    raw.onload = function () {
+      var cv = document.createElement('canvas');
+      cv.width = SPRITE_W; cv.height = SPRITE_H;
+      var c = cv.getContext('2d');
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(raw, FIRE_ART_AT.x - FIRE_ART_ANCHOR.x * FIRE_ART_SCALE, FIRE_ART_AT.y - FIRE_ART_ANCHOR.y * FIRE_ART_SCALE,
+        raw.naturalWidth * FIRE_ART_SCALE, raw.naturalHeight * FIRE_ART_SCALE);
+      try { target.src = cv.toDataURL('image/png'); } catch (e) { target.src = src; }
+    };
+    raw.onerror = function () { target.src = src; };
+    raw.src = src;
+  }
+
   function getArt(id) {
     var img = images[id];
     if (img) return img;
@@ -618,7 +640,7 @@
     if (!b) return null;
     img = new Image();
     img.onload = queueArtRedraw;
-    img.src = b.src;
+    if (b.troops > 0) fitFireArt(b.src, img); else img.src = b.src; // the Bonfire art is resized to the standard frame first
     images[id] = img;
     if (b.buildArt && !siteArt[id]) { // construction stages, only for buildings that are being built
       siteArt[id] = b.buildArt.map(function (src) {
@@ -955,10 +977,7 @@
     };
   }
 
-  /* Bonfire flames: 4 frames side by side, SPRITE_W each. */
-  var FIRE_FRAMES = 4, FIRE_MS = 160;
-  var fireSheet = null, fireFrame = 0;
-  /* Animation sheets are only fetched once a bonfire / cannon is actually drawn. */
+  /* Animation sheets are only fetched once a cannon is actually drawn. */
   function loadSheet(path) {
     var im = new Image();
     im.onload = queueArtRedraw;
@@ -966,12 +985,6 @@
     return im;
   }
   function isFire(id) { return !!(byId[id] && byId[id].troops); }
-
-  setInterval(function () {
-    if (document.hidden || !placed.some(function (b) { return isFire(b.id); })) return;
-    fireFrame = (fireFrame + 1) % FIRE_FRAMES;
-    pendDirty = true; // the frame loop draws it, so flames never cause a second redraw
-  }, FIRE_MS);
 
   /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
   var cannonSheet = null;
@@ -1144,10 +1157,6 @@
     if (isCannon(id)) {
       if (!cannonSheet) cannonSheet = loadSheet('/images/cannon-anim.png');
       if (pose && cannonSheet.complete && cannonSheet.naturalWidth) { img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
-    }
-    if (isFire(id)) {
-      if (!fireSheet) fireSheet = loadSheet('/images/bonfire-anim.png');
-      if (fireSheet.complete && fireSheet.naturalWidth) { img = fireSheet; sx = fireFrame * SPRITE_W; }
     }
     if (!img || !img.complete || !img.naturalWidth) return;
     var o = spriteOrigin(x, y, id), k = scaleOf(id);
@@ -2726,7 +2735,92 @@
         }
       }
       army.load(data.inv && data.inv._army);
+      offlineRaids(Number(data.savedAt)); // bots raid the village if the player was away for an hour or more
     } catch (err) { newGame(); }
+  }
+
+  /* ---------- offline raids: a bot attacks the village while the player is away ---------- */
+
+  var OFFLINE_RAID_MS = 60 * 60 * 1000; // one raid for every full hour the player was away
+  var OFFLINE_RAID_MAX = 3;             // at most this many raids per absence
+  var OFFLINE_LOOT_SHARE = 0.3;         // a bot takes up to this share of stored gold and grains per raid (reached at 90% destroyed)
+  var OFFLINE_TROPHIES = [10, -20, -40, -60]; // trophies gained or lost by stars the bot earned (0 stars = you held them off)
+  var offlineReportTimer = null;
+
+  /* How strong the village is against a raid: defences count most, ordinary buildings and walls a little. */
+  function defenceScore() {
+    var s = 0, walls = 0;
+    placed.forEach(function (b) {
+      var d = byId[b.id];
+      if (!d || !isBuilt(b) || b.wrecked) return;
+      if (d.cannon || d.archerTower) s += 3;
+      else if (d.train && d.train.building === 'Guard Tower') s += 2;
+      else if (d.train && d.train.building === 'Archery Lodge') s += 1.5;
+      else if (d.townHall) s += 1;
+      else if (d.wall) walls++;
+      else s += 0.2;
+    });
+    return s + Math.min(4, walls * 0.03);
+  }
+
+  function offlineRaids(savedAt) {
+    if (!tutDone || !(savedAt > 0)) return; // new players are left alone until the tutorial is done
+    var raids = Math.min(OFFLINE_RAID_MAX, Math.floor((Date.now() - savedAt) / OFFLINE_RAID_MS));
+    if (raids < 1) return;
+    var report = { raids: [], gold: 0, grains: 0, trophies: 0 };
+    for (var i = 0; i < raids; i++) {
+      var tier = rankFor(trophies).level; // the bots get stronger as the player ranks up
+      var power = 8 + tier * 2.5;
+      var pct = clamp(Math.round(100 * power / (power + defenceScore()) + (Math.random() * 20 - 10)), 5, 90);
+      var stars = (pct >= 50 ? 1 : 0) + (pct >= 70 ? 1 : 0); // 70% or more takes the Town Hall
+      var k = OFFLINE_LOOT_SHARE * pct / 100;
+      var lostGold = Math.floor(gold * k), lostGrains = Math.floor(grains * k);
+      gold -= lostGold; grains -= lostGrains;
+      var before = trophies;
+      trophies = Math.max(0, trophies + OFFLINE_TROPHIES[stars]);
+      var delta = trophies - before;
+      var name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+      battleHistory.unshift({
+        kind: 'defense', opponent_name: name, opponent_trophies: Math.max(0, before + Math.floor(Math.random() * 200) - 100),
+        is_bot: true, stars: stars, pct: pct, gold_looted: lostGold, grains_looted: lostGrains, trophy_delta: delta,
+        created_at: new Date(savedAt + (i + 1) * OFFLINE_RAID_MS).toISOString()
+      });
+      report.raids.push({ name: name, pct: pct, stars: stars });
+      report.gold += lostGold; report.grains += lostGrains; report.trophies += delta;
+    }
+    if (battleHistory.length > 25) battleHistory.length = 25;
+    clearTimeout(offlineReportTimer);
+    offlineReportTimer = setTimeout(function () { showOfflineReport(report); save(); }, 1200); // save so a reload cannot repeat the raid
+  }
+
+  function showOfflineReport(r) {
+    var old = document.getElementById('offlineRaidModal');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'offlineRaidModal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;';
+    var card = document.createElement('div');
+    card.style.cssText = 'max-width:340px;width:100%;background:#2b2118;color:#fff;border:3px solid #f2c14e;border-radius:14px;padding:18px;text-align:center;font-family:' + FONT + ';';
+    var held = r.raids.every(function (x) { return x.stars === 0; });
+    var h = document.createElement('div');
+    h.style.cssText = 'font-size:22px;margin-bottom:8px;color:#f2c14e;';
+    h.textContent = held ? 'You held them off!' : 'Your village was raided!';
+    var body = document.createElement('div');
+    body.style.cssText = 'font-size:15px;line-height:1.5;';
+    var lines = ['While you were away, ' + r.raids.length + (r.raids.length === 1 ? ' bot raid' : ' bot raids') + ' hit your village:'];
+    r.raids.forEach(function (x) { lines.push(x.name + ': ' + x.pct + '% destroyed, ' + x.stars + (x.stars === 1 ? ' star' : ' stars')); });
+    lines.push('Lost: ' + r.gold.toLocaleString() + ' gold, ' + r.grains.toLocaleString() + ' grains');
+    lines.push('Trophies: ' + (r.trophies >= 0 ? '+' : '') + r.trophies);
+    lines.push('Build more cannons, towers and walls to hold them off.');
+    lines.forEach(function (t) { var p = document.createElement('div'); p.textContent = t; p.style.marginTop = '4px'; body.appendChild(p); });
+    var ok = document.createElement('button');
+    ok.textContent = 'OK';
+    ok.style.cssText = 'margin-top:14px;padding:8px 28px;font-family:inherit;font-size:16px;border:0;border-radius:10px;background:#f2c14e;color:#2b2118;cursor:pointer;';
+    ok.addEventListener('click', function () { wrap.remove(); });
+    card.appendChild(h); card.appendChild(body); card.appendChild(ok);
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+    updateHud(); updateShop();
   }
 
   function restore() {
@@ -4222,7 +4316,8 @@
     if (window.Game && window.Game.getBattleHistory) {
       window.Game.getBattleHistory().then(function (rows) {
         if (!rows || historyModalEl.hidden) return;
-        historyRows = rows;
+        var local = battleHistory.filter(function (r) { return r.kind === 'defense'; }); // offline bot raids live only in the save
+        historyRows = rows.concat(local).sort(function (a, b) { return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0); });
         renderHistory();
       });
     }
