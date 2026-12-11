@@ -2754,6 +2754,8 @@
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
   var ATTACK_SLOW = 0.5;      // troops fight at half speed: half the damage per second and half the swing rate
+  var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
+  ARROW_IMG.src = (window.assetUrl || function (p) { return p; })('/images/units/arrow.png');
   var DEPLOY_MARGIN = 2;      // tiles between the outermost buildings and the red deploy line around the base
   var battle = null;          // active battle, or null
   var foundOpp = null;        // opponent shown in the "found" popup
@@ -3327,7 +3329,12 @@
         t.hp -= u.dps * dt;
         if (t.hp <= 0) t.hp = 0;
         if (wasAlive && t.hp <= 0) window.Sfx.play('building_destruction'); // once, when this building falls
-        if (u.range > 2 && now - u.fxT > 450) { u.fxT = now; b.fx.push({ a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 30 }, t: now, c: '#9fe0ff' }); }
+        if (u.range > 2 && now - u.fxT > 450) {
+          u.fxT = now;
+          var shot = { a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 30 }, t: now, c: '#9fe0ff' };
+          if (u.type === 'arcer') { shot.k = 'arrow'; shot.life = 230; } // the Archer shoots a visible arrow, others keep the beam
+          b.fx.push(shot);
+        }
         return;
       }
       if (!u.path) {
@@ -3372,7 +3379,7 @@
 
     shellStep(now);
 
-    b.fx = b.fx.filter(function (f) { return now - f.t < 180; });
+    b.fx = b.fx.filter(function (f) { return now - f.t < (f.life || 180); });
     if (b.started) {
       var secs = Math.max(0, Math.ceil((b.endsAt - now) / 1000));
       el('battleTimer').textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
@@ -3500,6 +3507,25 @@
         }
         ctx.stroke();
         ctx.restore();
+        return;
+      }
+      if (f.k === 'arrow') { // Archer projectile: the sprite's head flies from the unit to the building
+        var aa = G.tileCenter(f.a.x, f.a.y), at = G.tileCenter(f.b.x, f.b.y);
+        var p0 = { x: aa.cx, y: aa.cy - f.a.h }, p1 = { x: at.cx, y: at.cy - f.b.h };
+        var k = Math.max(0, Math.min(1, (nowD - f.t) / (f.life || 180)));
+        var arc = function (u) { return p0.y + (p1.y - p0.y) * u - Math.sin(u * Math.PI) * 16; };
+        var ax = p0.x + (p1.x - p0.x) * k, ay = arc(k);
+        var k2 = Math.min(1, k + 0.02);
+        var ang = Math.atan2(arc(k2) - ay, (p0.x + (p1.x - p0.x) * k2) - ax) + Math.PI / 2;
+        if (ARROW_IMG.naturalWidth) {
+          var h = 48, w = h * ARROW_IMG.naturalWidth / ARROW_IMG.naturalHeight;
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(ang);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(ARROW_IMG, -w / 2, 0, w, h); // head at the tip, tail trailing behind
+          ctx.restore();
+        }
         return;
       }
       var a = G.tileCenter(f.a.x, f.a.y), t = G.tileCenter(f.b.x, f.b.y);
