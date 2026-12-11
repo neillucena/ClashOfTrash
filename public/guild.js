@@ -8,6 +8,7 @@ window.Guild = (function () {
   var modal = document.getElementById('guild');
   var body = document.getElementById('guildBody');
   var busy = false;
+  var reqTimer = null; // ticks the Request countdown while the window is open
 
   function h(tag, cls, text) {
     var e = document.createElement(tag);
@@ -61,7 +62,19 @@ window.Guild = (function () {
     var GT = window.GuildTroops;
     var troopsTitle = h('h3', '', 'Troops received');
     var troopsList = h('div', 'guild-list');
+    var reqBtn = btn('Request troops', 'primary', function () {
+      if (!GT || !GT.status) return;
+      if (GT.status().asking) GT.cancel(); else GT.request();
+    });
+    function mmss(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+    function paintReq() {
+      if (!GT || !GT.status) { reqBtn.hidden = true; return; }
+      var s = GT.status();
+      reqBtn.textContent = s.asking ? 'Cancel request' : s.full ? 'Full' : s.wait > 0 ? 'Request in ' + mmss(s.wait) : 'Request troops';
+      reqBtn.disabled = s.busy || (!s.asking && (s.full || s.wait > 0));
+    }
     function paintTroops() {
+      paintReq();
       var got = GT && GT.received ? GT.received() : [];
       troopsTitle.textContent = 'Troops received (' + (GT && GT.filled ? GT.filled() : 0) + '/' + (GT ? GT.capacity : 10) + ')';
       troopsList.innerHTML = '';
@@ -85,9 +98,12 @@ window.Guild = (function () {
       });
     }
     paintTroops();
-    if (GT && GT.reload) GT.reload().then(function () { if (!modal.hidden) paintTroops(); }); // fetch the latest donations
+    if (GT && GT.onChange) GT.onChange(function () { if (!modal.hidden) paintTroops(); }); // follows requests, donations and the countdown
+    if (GT && GT.reloadAll) GT.reloadAll(); // fetch the latest donations, requests and cooldown
+    clearInterval(reqTimer);
+    reqTimer = setInterval(function () { if (modal.hidden) clearInterval(reqTimer); else paintReq(); }, 1000);
 
-    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), list, troopsTitle, troopsList, err, leave]);
+    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), list, troopsTitle, reqBtn, troopsList, err, leave]);
   }
 
   /* ----- not in a guild: create one or pick one to join ----- */

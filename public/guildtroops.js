@@ -103,6 +103,17 @@ window.GuildTroops = (function () {
 
   function refresh() { loadReserve(); loadRequests(); loadCooldown(); }
 
+  /* For the Guild Hall window: the same request state and actions as the Guild chat tab. */
+  var onChange = null;
+  function status() {
+    return {
+      asking: !!me && requests.some(function (q) { return q.user_id === me.id; }),
+      wait: coolLeft(), full: filled() >= MAX, busy: busy
+    };
+  }
+  function requestTroops() { if (sb && !busy) call('request_guild_troops'); }
+  function cancelRequest() { if (sb && !busy) call('cancel_guild_request'); }
+
   /* For an attacker: the troops waiting in another player's Guild Hall, as [{id, unit}]. Never fails. */
   function defendersOf(userId) {
     if (!sb || !userId) return Promise.resolve([]);
@@ -153,7 +164,87 @@ window.GuildTroops = (function () {
     return true;
   }
 
+  /* ----- troop requests inside the guild chat, and the Donate window ----- */
+
+  var guildLog = document.getElementById('guildLog');
+  var guildPane = document.getElementById('guildPane');
+  var feed = h('div', 'troop-feed'); // the open requests, kept at the bottom of the guild chat
+  var donateEl = document.getElementById('donateModal');
+  var donateBody = document.getElementById('donateBody');
+  var donateTitle = document.getElementById('donateTitle');
+  var donateFor = null; // user id of the request the Donate window is open for
+
+  function paintFeed() {
+    if (!guildLog) return;
+    feed.innerHTML = '';
+    if (guild) requests.forEach(function (q) {
+      var own = !!me && q.user_id === me.id;
+      var row = h('div', 'chat-msg troop-ask');
+      row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;padding:6px 8px;border-left:3px solid #f2c14e;background:rgba(242,193,78,.12);border-radius:6px;';
+      row.appendChild(h('span', 'chat-who', own ? 'You' : q.username));
+      row.appendChild(h('span', 'chat-body', (own ? 'are' : 'is') + ' asking for troops (' + q.filled + '/' + MAX + ')'));
+      if (own) row.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
+      else {
+        var give = btn(q.filled >= MAX ? 'Full' : 'Donate', 'blue', function () { openDonate(q.user_id); });
+        if (q.filled >= MAX) give.disabled = true;
+        row.appendChild(give);
+      }
+      feed.appendChild(row);
+    });
+    placeFeed();
+  }
+  /* Keep the requests at the end of the chat log, and keep the chat scrolled down if it was. */
+  function placeFeed() {
+    if (!guildLog || !feed.children.length || guildLog.lastChild === feed) return;
+    var stick = !guildPane || guildPane.scrollTop + guildPane.clientHeight >= guildPane.scrollHeight - 30;
+    guildLog.appendChild(feed);
+    if (stick && guildPane) guildPane.scrollTop = guildPane.scrollHeight;
+  }
+  if (guildLog) new MutationObserver(placeFeed).observe(guildLog, { childList: true }); // new chat messages go above the requests
+
+  function openDonate(userId) {
+    if (!donateEl) return;
+    donateFor = userId;
+    donateEl.hidden = false;
+    paintDonate();
+  }
+  function closeDonate() { donateFor = null; if (donateEl) donateEl.hidden = true; }
+
+  /* Every trained troop the player could give, with how much space it takes in the asker's Guild Hall. */
+  function paintDonate() {
+    if (!donateEl || donateEl.hidden || !donateFor) return;
+    var q = requests.filter(function (x) { return x.user_id === donateFor; })[0];
+    donateBody.innerHTML = '';
+    if (!q) { donateTitle.textContent = 'Donate troops'; donateBody.appendChild(h('p', 'hint', 'This request is closed.')); return; }
+    donateTitle.textContent = 'Donate to ' + q.username;
+    donateBody.appendChild(h('p', 'hint', q.username + ' has ' + q.filled + ' of ' + MAX + ' spaces filled (' + (MAX - q.filled) + ' left).'));
+    var army = window.Game.armyCounts(), units = Object.keys(army);
+    var list = h('div', 'guild-list');
+    if (!units.length) list.appendChild(h('p', 'hint', 'You have no trained troops yet. Train some first.'));
+    units.forEach(function (unit) {
+      var info = window.Game.troopInfo(unit), fits = q.filled + info.space <= MAX;
+      var row = h('div', 'friend-row');
+      var label = h('span', '', info.name + ' x' + army[unit]);
+      label.appendChild(h('small', '', info.space + ' space each'));
+      row.appendChild(label);
+      var give = btn(fits ? 'Give 1' : 'No space', 'blue', function () { donate(q.user_id, unit); });
+      give.disabled = busy || !fits;
+      row.appendChild(give);
+      list.appendChild(row);
+    });
+    donateBody.appendChild(list);
+    if (error) donateBody.appendChild(h('div', 'guild-error', error));
+  }
+  if (donateEl) {
+    document.getElementById('donateClose').addEventListener('click', closeDonate);
+    donateEl.addEventListener('pointerdown', function (e) { if (e.target === donateEl) closeDonate(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !donateEl.hidden) closeDonate(); });
+  }
+
   function paint() {
+    if (onChange) onChange(); // the Guild Hall window repaints its own copy of the Request button
+    paintFeed();
+    paintDonate();
     box.hidden = !visible || !guild;
     if (box.hidden) return;
     box.innerHTML = '';
@@ -175,23 +266,6 @@ window.GuildTroops = (function () {
     box.appendChild(head);
     if (list.length) box.appendChild(h('div', 'chat-note', list.join(', ') + ' \u2014 waiting in your Guild Hall to defend your village.'));
 
-    var army = window.Game.armyCounts();
-    requests.forEach(function (q) {
-      var own = q.user_id === me.id;
-      var card = h('div', 'troop-request');
-      card.appendChild(h('div', '', (own ? 'You are' : q.username + ' is') + ' asking for troops (' + q.filled + '/' + MAX + ')'));
-      if (!own) {
-        var row = h('div', 'troop-give');
-        Object.keys(army).forEach(function (unit) {
-          var info = window.Game.troopInfo(unit);
-          if (q.filled + info.space > MAX) return;
-          row.appendChild(btn('Give ' + info.name + ' (' + info.space + ') x' + army[unit], 'blue', function () { donate(q.user_id, unit); }));
-        });
-        if (!row.children.length) row.appendChild(h('span', 'chat-note', Object.keys(army).length ? 'Your troops are too big for the space left.' : 'Train troops to donate.'));
-        card.appendChild(row);
-      }
-      box.appendChild(card);
-    });
     if (error) box.appendChild(h('div', 'guild-error', error));
   }
 
@@ -227,5 +301,7 @@ window.GuildTroops = (function () {
 
   return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use,
     defendersOf: defendersOf, spendDefenders: spendDefenders,
-    received: received, filled: filled, reload: loadReserve, capacity: MAX };
+    received: received, filled: filled, reload: loadReserve, capacity: MAX,
+    status: status, request: requestTroops, cancel: cancelRequest, reloadAll: refresh,
+    onChange: function (fn) { onChange = fn; } };
 })();
