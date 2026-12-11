@@ -31,12 +31,12 @@
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: Math.floor((SIZE - FOOT) / 2), y: Math.floor((SIZE - FOOT) / 2) }; // centre of the field
   var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
-  var HP_DEFAULT = 500;                 // hit points of a normal building
+  var HP_DEFAULT = 1000;                // hit points of a normal building
   var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
-  var HP_BONFIRE = 300;                 // hit points of a Bonfire
-  var HP_CANNON = 800;                 // hit points of a Cannon
-  var HP_ARCHER_TOWER = 800;            // hit points of an Archer Tower
-  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
+  var HP_BONFIRE = 600;                 // hit points of a Bonfire
+  var HP_CANNON = 1600;                // hit points of a Cannon
+  var HP_ARCHER_TOWER = 1600;           // hit points of an Archer Tower
+  var HP_WALL = 400;                    // hit points of one level 1 wall piece (wood)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var ARCHER_TOWER_RANGE = 7;           // attack radius of an Archer Tower, in tiles from its centre
   var ARCHER_TOWER_DAMAGE = 12;         // damage of one arrow
@@ -2657,7 +2657,7 @@
         var by = Math.floor(Number(b && b.y)) + shiftY;
         if (!(byId[b.id] && canPlace(b.id, bx, by))) return;
         var nb = { uid: nextUid++, id: b.id, x: bx, y: by,
-          hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
+          hp: maxHp(b.id), // always load at full health (saves made before the HP boost hold the old, smaller numbers)
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
         if (isGuildHall(b.id) && b.wrecked) nb.wrecked = true;
         var be = Number(b.buildEnd), bs = Number(b.buildStart);
@@ -3005,19 +3005,33 @@
     var thY = cy - 2 + Math.floor(Math.random() * 3);
     put(th, thX, thY);
 
+    /* Place one building in a given quarter of the base (0..3), so defences cover every side instead of clumping. */
+    function putQuarter(b, quarter, minR, maxR, tries) {
+      if (!b) return;
+      for (var i = 0; i < (tries || 60); i++) {
+        var ang = (quarter + Math.random()) * Math.PI / 2;
+        var rad = minR + Math.random() * (maxR - minR);
+        var x = Math.round(cx + Math.cos(ang) * rad - sizeOf(b.id) / 2);
+        var y = Math.round(cy + Math.sin(ang) * rad - sizeOf(b.id) / 2);
+        if (put(b, x, y)) return;
+      }
+      putNear(b, minR, maxR + 2, tries); // that quarter is full: put it anywhere nearby
+    }
+    var spin = Math.floor(Math.random() * 4); // which quarter gets the first defence changes every base
+
     // Scale defenses & buildings by rank tier (1..10)
-    var numCannons = tier <= 2 ? 1 : tier <= 5 ? 2 : tier <= 8 ? 3 : 4;
-    var numTowers = tier <= 3 ? 1 : tier <= 7 ? 2 : 3;
-    var numLodges = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
+    var numCannons = tier <= 2 ? 2 : tier <= 5 ? 3 : 4;
+    var numTowers = tier <= 2 ? 2 : tier <= 6 ? 3 : 4;
+    var numLodges = tier <= 1 ? 1 : tier <= 5 ? 2 : 3;
     var numFarms = tier <= 2 ? 2 : 3;
     var numHouses = tier <= 3 ? 2 : tier <= 7 ? 3 : 4;
     var numBonfires = tier <= 3 ? 1 : tier <= 7 ? 2 : 3; // camps where the bot's troops gather (max 4 per base)
 
-    for (var c = 0; c < numCannons; c++) putNear(cannon, 4, 7, 80);
-    var numArcherTowers = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
-    for (var at = 0; at < numArcherTowers; at++) putNear(archerTower, 4, 8, 80);
-    for (var tw = 0; tw < numTowers; tw++) putNear(tower, 5, 9, 80);
-    for (var ld = 0; ld < numLodges; ld++) putNear(lodge, 5, 9, 80);
+    for (var c = 0; c < numCannons; c++) putQuarter(cannon, spin + c, 4, 7, 80);
+    var numArcherTowers = tier <= 2 ? 1 : 2; // the most a player can own
+    for (var at = 0; at < numArcherTowers; at++) putQuarter(archerTower, spin + 1 + at * 2, 4, 8, 80);
+    for (var tw = 0; tw < numTowers; tw++) putQuarter(tower, spin + 2 + tw, 5, 9, 80);
+    for (var ld = 0; ld < numLodges; ld++) putQuarter(lodge, spin + 3 + ld, 5, 9, 80);
     putNear(rax, 6, 11, 80);
     for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 10, 80);
     for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 10, 80);
@@ -3027,11 +3041,15 @@
     if (wall) {
       var rMin = cx - 7 + Math.floor(Math.random() * 2);
       var rMax = cx + 6 + Math.floor(Math.random() * 2);
-      var gapChance = Math.max(0, 0.45 - tier * 0.05); // Rank 1 has ~40% gaps, Rank 9-10 has solid walls
-      for (var i = rMin; i <= rMax; i++) {
-        [[i, rMin], [i, rMax], [rMin, i], [rMax, i]].forEach(function (p) {
-          if (Math.random() >= gapChance) put(wall, p[0], p[1]);
-        });
+      var gapChance = Math.max(0, 0.30 - tier * 0.04); // Rank 1 has ~26% gaps, Rank 8-10 has solid walls
+      var rings = tier >= 5 ? 2 : 1; // a second outer ring from rank 5
+      for (var ring = 0; ring < rings; ring++) {
+        var a = rMin - ring, z = rMax + ring;
+        for (var i = a; i <= z; i++) {
+          [[i, a], [i, z], [a, i], [z, i]].forEach(function (p) {
+            if (Math.random() >= gapChance) put(wall, p[0], p[1]);
+          });
+        }
       }
     }
 
@@ -3048,6 +3066,7 @@
       bot: true,
       trophies: botTrophies,
       stash: { gold: botGold, grains: botGrains },
+      hpMul: 1 + tier * 0.06, // bot buildings are tougher and hit harder at higher ranks (x1.06 at rank 1, x1.6 at rank 10)
       placed: list
     };
   }
@@ -3174,8 +3193,9 @@
       events: [], startWall: 0, raidId: Math.random().toString(36).slice(2, 10),
       spectate: false, live: false, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
-        var max = maxHp(b.id);
-        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
+        var mul = opp.bot && opp.hpMul ? opp.hpMul : 1; // only bot bases are boosted
+        var max = Math.round(maxHp(b.id) * mul);
+        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: (DEFENSE[byId[b.id].name] || 0) * mul, fxT: 0,
           cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
