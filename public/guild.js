@@ -56,7 +56,38 @@ window.Guild = (function () {
       if (busy || !confirm('Leave ' + rows[0].guild_name + '?')) return;
       run(sb.rpc('leave_guild'), err, refresh);
     });
-    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), list, err, leave]);
+
+    /* Troops that guild mates donated to me: they wait in the Guild Hall to defend the village or join my attacks. */
+    var GT = window.GuildTroops;
+    var troopsTitle = h('h3', '', 'Troops received');
+    var troopsList = h('div', 'guild-list');
+    function paintTroops() {
+      var got = GT && GT.received ? GT.received() : [];
+      troopsTitle.textContent = 'Troops received (' + (GT && GT.filled ? GT.filled() : 0) + '/' + (GT ? GT.capacity : 10) + ')';
+      troopsList.innerHTML = '';
+      if (!got.length) {
+        troopsList.appendChild(h('p', 'hint', 'No donated troops yet. Ask your guild for troops in the Guild chat tab.'));
+        return;
+      }
+      var groups = {}, order = [];
+      got.forEach(function (t) { // one row per donor and troop type
+        var key = t.donor + '|' + t.unit;
+        if (!groups[key]) { groups[key] = { name: t.name, donor: t.donor, n: 0 }; order.push(key); }
+        groups[key].n++;
+      });
+      order.forEach(function (key) {
+        var g = groups[key];
+        var row = h('div', 'friend-row');
+        var label = h('span', '', g.name + ' x' + g.n);
+        label.appendChild(h('small', '', 'from ' + g.donor));
+        row.appendChild(label);
+        troopsList.appendChild(row);
+      });
+    }
+    paintTroops();
+    if (GT && GT.reload) GT.reload().then(function () { if (!modal.hidden) paintTroops(); }); // fetch the latest donations
+
+    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), list, troopsTitle, troopsList, err, leave]);
   }
 
   /* ----- not in a guild: create one or pick one to join ----- */

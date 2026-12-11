@@ -47,12 +47,20 @@ window.GuildTroops = (function () {
   }
 
   function loadReserve() {
-    if (!sb) return;
+    if (!sb) return Promise.resolve();
     var n = ++askReserve;
-    sb.from('guild_reserve').select('id, unit, donor_name').order('id').then(function (r) {
+    return Promise.resolve(sb.from('guild_reserve').select('id, unit, donor_name').order('id')).then(function (r) {
       if (n !== askReserve || r.error) return;
       reserve = r.data || [];
       paint();
+    }, function () {});
+  }
+
+  /* For the Guild Hall window: the donated troops waiting for me, as [{unit, name, space, donor}]. */
+  function received() {
+    return ready().map(function (t) {
+      var info = window.Game.troopInfo(t.unit);
+      return { unit: t.unit, name: info.name, space: info.space, donor: t.donor_name || 'A guild member' };
     });
   }
 
@@ -218,5 +226,6 @@ window.GuildTroops = (function () {
   }
 
   return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use,
-    defendersOf: defendersOf, spendDefenders: spendDefenders };
+    defendersOf: defendersOf, spendDefenders: spendDefenders,
+    received: received, filled: filled, reload: loadReserve, capacity: MAX };
 })();
