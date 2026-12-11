@@ -148,14 +148,19 @@ const CANNON_MAX = 4;
 const WALL = 'wall.png';
 const WALL_MAX = 150;
 
+/* Bank: building 34 (was the Gold Guild). Each finished Bank raises the gold storage cap by BANK_GOLD
+   (the starting cap is GOLD_CAP_BASE in public/game.js); you can own at most BANK_MAX. */
+const BANK = 'isometricroomtileset (34).png';
+const BANK_MAX = 3;
+const BANK_GOLD = 20000;
+
 /* Builder's Hut: houses 1 builder peasant each (max 2). Required to construct buildings. */
 const BUILDER_HUT = 'builders-hut.png';
 const BUILDER_HUT_MAX = 2;
 
 /* Training buildings, by number in images/buildings. space = population/army space per troop, time = seconds, speed = tiles/s. */
 const TRAIN = {};
-[[34, 'Gold Guild', 'peasantGold', 'Gold Peasant', 50, 15, 1, 2],
- [22, 'Barracks', 'swordsMan', 'Swordsman', 60, 20, 1, 2.2],
+[[22, 'Barracks', 'swordsMan', 'Swordsman', 60, 20, 1, 2.2],
  [16, 'Archery Lodge', 'arcer', 'Archer', 75, 20, 1, 2.4],
  [1, 'Guard Tower', 'pikeman', 'Pikeman', 90, 25, 2, 2],
  [6, 'Courier Post', 'fastFreddy', 'Fast Freddy', 100, 20, 1, 4.5],
@@ -171,9 +176,9 @@ const TRAIN = {};
 /* Construction time in seconds: how long a new building stays "under construction" after it is placed.
    Bigger / stronger buildings take longer. Edit freely. The Town Hall (placed at the start) is built instantly. */
 const BUILD_DEFAULT = 20;
-const BUILD_TIME = { [GUILD_HALL]: 120, [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60, [BUILDER_HUT]: 0 };
+const BUILD_TIME = { [GUILD_HALL]: 120, [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60, [BUILDER_HUT]: 0, [BANK]: 45 };
 const TRAIN_BUILD_TIME = {
-  'Gold Guild': 45, 'Barracks': 60, 'Archery Lodge': 75, 'Guard Tower': 90, 'Courier Post': 90,
+  'Barracks': 60, 'Archery Lodge': 75, 'Guard Tower': 90, 'Courier Post': 90,
   'Mage Sanctum': 120, 'Witch Garden': 150, 'Frost Baths': 180, 'Stable': 180, 'Hero Gate': 300
 };
 const buildSecondsOf = (file) => file === TOWN_HALL ? 0
@@ -204,26 +209,28 @@ function buildCatalog() {
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   return files.map((file, i) => ({
     id: file,
-    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
+    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : file === BANK ? 'Bank' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
     price: priceOf(num(file) || i + 1), // replaced from prices.js below
     townHall: file === TOWN_HALL,
     farm: file === FARM,
     house: file === HOUSE,
     guildHall: file === GUILD_HALL,
     builderHut: file === BUILDER_HUT,
+    bank: file === BANK,
+    goldCap: file === BANK ? BANK_GOLD : 0, // gold storage this building adds once it is finished
     repair: file === GUILD_HALL ? GUILD_HALL_REPAIR : null, // cost to fix the wrecked one
     cannon: file === CANNON,
     wall: file === WALL,
     size: file === WALL ? 1 : (file === CANNON || file === BUILDER_HUT) ? 2 : 3, // footprint in tiles per side
     pop: file === HOUSE ? HOUSE_POP : 0,
-    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : file === BUILDER_HUT ? BUILDER_HUT_MAX : TRAIN[file] || file === GUILD_HALL ? 1 : 0,
+    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : file === BUILDER_HUT ? BUILDER_HUT_MAX : file === BANK ? BANK_MAX : TRAIN[file] || file === GUILD_HALL ? 1 : 0,
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
     build: buildSecondsOf(file), // seconds of construction after placing
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
     // A building is functional when it does something for the village. The rest are art only:
     // the Shop lists them as "Coming soon" and they cannot be bought (see public/game.js).
-    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || TRAIN[file]),
+    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || file === BANK || TRAIN[file]),
     src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }

@@ -16,6 +16,7 @@
   var STORE_KEY = STORE_BASE; // becomes STORE_BASE + '.' + userId once someone logs in
   var STARTING_GOLD = 2000;             // gold at the start of a new game
   var STARTING_GRAINS = 0;              // grains at the start of a new game
+  var GOLD_CAP_BASE = 20000;            // gold storage without Banks; each finished Bank adds its goldCap (20,000, see server.js)
   var PRICE_STEP = 0.2;                 // each one you already own adds 20% of the base price to the next (walls excluded)
   var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
   var START_POP = 5;                    // population of a new game
@@ -166,10 +167,30 @@
     return coinHTML() + c.gold.toLocaleString() + (c.grains ? ' ' + grainHTML() + c.grains.toLocaleString() : '');
   }
 
+  /* ---------- gold storage: GOLD_CAP_BASE plus every finished Bank ---------- */
+
+  function goldCap() {
+    return placed.reduce(function (n, b) {
+      var d = byId[b.id];
+      return n + (d && d.goldCap && isBuilt(b) ? d.goldCap : 0);
+    }, GOLD_CAP_BASE);
+  }
+  function goldRoom() { return Math.max(0, goldCap() - gold); }
+  /* Add gold up to the storage cap. Returns how much actually fit. */
+  function addGold(n) {
+    var got = Math.max(0, Math.min(Math.floor(n) || 0, goldRoom()));
+    gold += got;
+    return got;
+  }
+  var GOLD_FULL_MSG = 'Gold storage is full. Build a Bank to hold more';
+
   /* Refresh the gold counter, the Shop popup and the sidebar. */
   function updateShop() {
+    var cap = goldCap();
     goldEl.textContent = gold.toLocaleString();
-    shopGoldEl.textContent = gold.toLocaleString();
+    goldEl.title = 'Gold storage: ' + gold.toLocaleString() + ' / ' + cap.toLocaleString();
+    goldEl.classList.toggle('full', gold >= cap);
+    shopGoldEl.textContent = gold.toLocaleString() + ' / ' + cap.toLocaleString();
     grainsEl.textContent = Math.floor(grains).toLocaleString();
     shopGrainsEl.textContent = Math.floor(grains).toLocaleString();
     updateMarket();
@@ -314,7 +335,7 @@
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '');
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
@@ -422,10 +443,10 @@
   function updateMarket() {
     if (marketEl.hidden) return;
     var have = Math.floor(grains);
-    marketGoldEl.textContent = gold.toLocaleString();
+    marketGoldEl.textContent = gold.toLocaleString() + ' / ' + goldCap().toLocaleString();
     marketGrainsEl.textContent = have.toLocaleString();
     var amt = marketAmount();
-    var get = Math.floor(amt / GRAINS_PER_GOLD);
+    var get = Math.min(Math.floor(amt / GRAINS_PER_GOLD), goldRoom()); // no more than the gold storage can take
     marketGetEl.textContent = get.toLocaleString();
     marketSellBtn.disabled = get < 1;
   }
@@ -443,8 +464,10 @@
   function sellGrains(amount) {
     var get = Math.floor(amount / GRAINS_PER_GOLD);
     if (get < 1) { toast('Need at least ' + GRAINS_PER_GOLD + ' grains to sell'); return; }
+    if (goldRoom() < 1) { toast(GOLD_FULL_MSG); return; }
+    get = Math.min(get, goldRoom()); // only sell what the gold storage can hold
     grains -= get * GRAINS_PER_GOLD;
-    gold += get;
+    addGold(get);
     addXp(get); // 1 XP per gold earned at the market
     marketAmountEl.value = '';
     save();
@@ -468,10 +491,10 @@
 
   /* Convert all sellable grains to gold. Returns the gold earned. */
   function autoSellNow() {
-    var get = Math.floor(grains / GRAINS_PER_GOLD);
+    var get = Math.min(Math.floor(grains / GRAINS_PER_GOLD), goldRoom()); // grains wait while gold storage is full
     if (get < 1) return 0;
     grains -= get * GRAINS_PER_GOLD;
-    gold += get;
+    addGold(get);
     addXp(get); // same 1 XP per gold as manual selling
     return get;
   }
@@ -483,7 +506,7 @@
     save();
     updateShop();
     if (get) toast('Auto-sell on: sold ' + (get * GRAINS_PER_GOLD).toLocaleString() + ' grains for ' + get.toLocaleString() + ' gold');
-    else toast(autoSell ? 'Auto-sell on' : 'Auto-sell off');
+    else toast(autoSell ? (goldRoom() < 1 ? 'Auto-sell on. ' + GOLD_FULL_MSG : 'Auto-sell on') : 'Auto-sell off');
   });
 
   marketAmountEl.addEventListener('input', updateMarket);
@@ -1074,7 +1097,7 @@
   function isFunctional(b) {
     if (!b) return false;
     if (typeof b.functional === 'boolean') return b.functional;
-    return !!(b.townHall || b.farm || b.house || b.cannon || b.wall || b.train || b.troops);
+    return !!(b.townHall || b.farm || b.house || b.cannon || b.wall || b.train || b.troops || b.bank);
   }
 
   /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
@@ -2445,6 +2468,10 @@
     }
     if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
     if (selected) selectBuilding(null);
+    if (!editing && hb && byId[hb.id] && byId[hb.id].bank) {
+      toast('Bank (+' + byId[hb.id].goldCap.toLocaleString() + ' gold storage). Gold ' + gold.toLocaleString() + ' / ' + goldCap().toLocaleString());
+      return;
+    }
     if (!hb) {
       var tree = treeAtPoint(p);
       if (tree) {
@@ -2478,7 +2505,7 @@
       } else if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
         var claimable = isFarm(hb.id) && farmPending(hb) >= 1;
-        overlay.style.cursor = isHall || trainOf(hb) || claimable || isGuildHall(hb.id) ? 'pointer' : 'default';
+        overlay.style.cursor = isHall || trainOf(hb) || claimable || isGuildHall(hb.id) || byId[hb.id].bank ? 'pointer' : 'default';
         highlightBuilding(hb);
       } else if (tree) {
         overlay.style.cursor = 'pointer';
@@ -3812,7 +3839,8 @@
     trophies = Math.max(0, trophies + deltaTrophies);
     var actualDelta = trophies - prevTrophies;
     var gainXp = dead.length * BATTLE_XP;
-    gold += loot;
+    var lootWon = loot;
+    loot = addGold(loot); // anything over the gold storage cap is lost
     grains += lootGrains;
     var newRank = rankFor(trophies);
     var histEntry = {
@@ -3857,7 +3885,7 @@
       (newRank.index < oldRank.index ? '<br>Demoted to <b>' + newRank.name + '</b>.' : '');
     el('battleResultText').innerHTML = 'You destroyed <b>' + dead.length + ' of ' + mainAll + '</b> buildings (' + destroyedPct() + '%).<br>' +
       (wallsAll.length ? 'Walls broken: <b>' + wallsDown.length + ' of ' + wallsAll.length + '</b> (not counted in the score).<br>' : '') +
-      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.<br>' +
+      'Loot: <b>+' + loot.toLocaleString() + ' gold</b>' + (loot < lootWon ? ' (gold storage full: ' + (lootWon - loot).toLocaleString() + ' left behind)' : '') + (b.stash ? ', <b>+' + lootGrains.toLocaleString() + ' grains</b>' : '') + ', <b>+' + gainXp + ' XP</b>.<br>' +
       trophyLine +
       (b.stash ? '<br>(Up to ' + Math.round(BATTLE_LOOT_SHARE * 100) + '% of ' + b.name + '\'s gold and grains, scaled by how much you destroyed.)' : '') + '<br>' +
       'Units used: <b>' + b.used + '</b> (they were removed from your army).' +

@@ -96,9 +96,18 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 | Farm | 30 s | Mage Sanctum | 2 m |
 | Peasant Lodge | 30 s | Witch Garden | 2 m 30 s |
 | House | 45 s | Frost Baths, Stable | 3 m |
-| Gold Guild | 45 s | Hero Gate | 5 m |
+| Bank | 45 s | Hero Gate | 5 m |
 | Cannon | 1 m | Barracks | 1 m |
 | Town Hall | instant | Any other building | 20 s |
+
+## Gold storage and Banks
+
+Gold is capped by storage. A village holds **20,000 gold** (`GOLD_CAP_BASE` in `public/game.js`), and each
+finished **Bank** adds **+20,000** (`BANK_GOLD` in `server.js`). You can own at most **3** Banks (`BANK_MAX`), for a
+maximum of 80,000 gold. Selling grains, Auto-sell and battle loot stop at the cap: while storage is full the market
+will not sell, Auto-sell keeps the grains, and loot that does not fit is left behind. Gold you already hold above
+the cap is kept, but nothing more comes in until you spend below it. Tap a Bank to see your storage. The Bank
+replaced the Gold Guild (same art, building 34), and the Gold Peasant troop was removed.
 
 ## Shop prices
 

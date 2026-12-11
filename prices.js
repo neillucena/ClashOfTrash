@@ -16,9 +16,9 @@ module.exports = {
   'Cannon':        { gold: 1500,  grains: 500 },
   'Wall':          { gold: 100,   grains: 100 },
   "Builder's Hut": { gold: 500,   grains: 0 },
+  'Bank':          { gold: 925,  grains: 450 },
 
   // Training buildings
-  'Gold Guild':    { gold: 925,  grains: 450 },
   'Barracks':      { gold: 1300,  grains: 600 },
   'Archery Lodge': { gold: 1400,  grains: 800 },
   'Guard Tower':   { gold: 2000,  grains: 1000 },
