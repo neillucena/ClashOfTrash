@@ -32,6 +32,10 @@
   var hasTrophies = false; // true when saves.trophies column exists in the database
   var hasRankRpc = true;   // flipped to false once if find_opponent(my_trophies) is not in the DB yet
   var hasHistoryRpc = true; // flipped to false once if battle_logs RPCs are not in the DB yet
+  var kicked = false;       // true once another device took over this account
+  var sessionCh = null;     // realtime hint channel for new logins
+  var sessionTimer = null;
+  var mySession = '';       // this device's login id (see public/session.js)
 
   /* Not logged in / not configured: play locally with the shared local save. */
   function playLocal() {
@@ -191,8 +195,92 @@
   logoutBtn.addEventListener('click', function () {
     if (!sb) return;
     flush();
+    if (window.DeviceSession) window.DeviceSession.clear();
     sb.auth.signOut().then(toLogin);
   });
+
+  /* ---------- one active device per account ----------
+     login.js stores a fresh session id in user metadata on every login. This device checks
+     that id now and then (plus a realtime hint when another login happens) and signs itself
+     out if the account was opened somewhere else. No database table is needed. */
+
+  function away(reason) {
+    if (kicked) return;
+    kicked = true;
+    if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+    if (sessionCh && sb) { try { sb.removeChannel(sessionCh); } catch (e) { /* ignore */ } sessionCh = null; }
+    if (window.DeviceSession) window.DeviceSession.clear();
+    var go = function () { location.replace('/login.html?reason=' + encodeURIComponent(reason || 'other-device')); };
+    try {
+      var p = sb && sb.auth.signOut({ scope: 'local' });
+      if (p && p.then) p.then(go, go); else go();
+    } catch (e) { go(); }
+    setTimeout(go, 2000); // do not stay on this page if sign-out hangs
+  }
+
+  function meta() { return (user && user.user_metadata) || {}; }
+
+  function claim(id) {
+    var data = Object.assign({}, (user && user.user_metadata) || {});
+    data.active_session = id;
+    data.active_device = window.DeviceSession.deviceId();
+    data.active_at = new Date().toISOString();
+    return sb.auth.updateUser({ data: data }).then(function (r) {
+      if (r.error) return false;
+      if (r.data && r.data.user) user = r.data.user;
+      return true;
+    }, function () { return false; });
+  }
+
+  /* Ask the auth server for this account's current login id. */
+  function checkDevice() {
+    if (kicked || !sb || !user) return Promise.resolve(true);
+    return sb.auth.getUser().then(function (r) {
+      if (kicked) return false;
+      if (r.error) {
+        var code = r.error.status || (r.error.cause && r.error.cause.status);
+        if (code === 401 || code === 403) { away('session'); return false; }
+        return true; // offline: keep playing, try again later
+      }
+      if (r.data && r.data.user) user = r.data.user;
+      var active = meta().active_session;
+      if (!mySession) {
+        if (active) { away('other-device'); return false; } // stale session without a login id
+        return true;
+      }
+      if (active && active !== mySession) { away('other-device'); return false; }
+      return true;
+    }, function () { return true; });
+  }
+
+  function startDeviceGuard() {
+    mySession = window.DeviceSession.current(user.id);
+    return checkDevice().then(function (ok) {
+      if (!ok) return false;
+      if (!mySession) { // first run on this device (or after clearing storage): take the account
+        mySession = window.DeviceSession.start(user.id);
+        return claim(mySession).then(function () { return true; });
+      }
+      if (!meta().active_session) return claim(mySession).then(function () { return true; });
+      return true;
+    }).then(function (ok) {
+      if (!ok) return false;
+      try { var othersOut = sb.auth.signOut({ scope: 'others' }); if (othersOut && othersOut.catch) othersOut.catch(function () {}); } catch (e) { /* older auth server: ignore */ }
+      sessionCh = sb.channel('account:' + user.id);
+      sessionCh.on('broadcast', { event: 'session' }, function (msg) {
+        var sid = msg && msg.payload && msg.payload.session;
+        if (sid && sid !== mySession) checkDevice(); // let the server decide which login won
+      }).subscribe(function (status) {
+        if (status === 'SUBSCRIBED' && mySession) {
+          sessionCh.send({ type: 'broadcast', event: 'session', payload: { session: mySession } });
+        }
+      });
+      sessionTimer = setInterval(function () { if (!document.hidden) checkDevice(); }, 30000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDevice(); });
+      window.addEventListener('online', checkDevice);
+      return true;
+    });
+  }
 
   /* ---------- boot ---------- */
 
@@ -217,7 +305,7 @@
         render(); // the game stays hidden behind the gate until this account's save is loaded
         sb.auth.onAuthStateChange(function (event, session) {
           if (session) token = session.access_token;
-          if (event === 'SIGNED_OUT') toLogin();
+          if (event === 'SIGNED_OUT' && !kicked) toLogin();
         });
         if (window.Chat) window.Chat.start(sb, user);
         if (window.Guild) window.Guild.start(sb, user); // Guild Hall: create / join a guild
@@ -307,8 +395,11 @@
             return r.data || [];
           }, function () { return null; });
         };
-        if (window.Game.ready) hookGame();
-        else window.Game.onReady = hookGame;
+        startDeviceGuard().then(function (ok) {
+          if (!ok) return; // another device is active: away() is sending this one to login
+          if (window.Game.ready) hookGame();
+          else window.Game.onReady = hookGame;
+        });
       });
     })
     .catch(playLocal);

@@ -200,6 +200,8 @@ The game opens on `/login.html` (create account or log in) and redirects there w
 your account automatically (and still to localStorage). Without the env vars the
 game works exactly as before, locally.
 
+**One active device:** each login claims the account in Supabase user metadata. Logging in on another device replaces that claim, signs the older device out, and revokes its refresh token; the older device also checks on resume and receives a Realtime hint, so it cannot stay active. Switching devices just means logging in again on the device you want to use.
+
 ## Admin panel
 
 Open `/admin` (or the **Admin panel** button that admins see in the gear menu)

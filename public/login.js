@@ -7,6 +7,8 @@
   var msg = $('msg'), submit = $('submit');
   var mode = 'login';
   var sb = null;
+  var reason = '';
+  try { reason = new URLSearchParams(location.search).get('reason') || ''; } catch (e) { /* very old browser */ }
 
   function say(t, err) { msg.textContent = t || ''; msg.classList.toggle('err', !!err); }
 
@@ -54,7 +56,29 @@
         say('Village founded! Confirm the link we emailed you, then log in.');
         return;
       }
-      location.replace(nextUrl());
+      var u = r.data.user || (r.data.session && r.data.session.user);
+      if (!u) { location.replace(nextUrl()); return; }
+      /* Claim this login as the account's only active session. The next login replaces the
+         id in user metadata, and the older device sees the change and signs itself out. */
+      var sid = window.DeviceSession.newId();
+      var meta = Object.assign({}, u.user_metadata || {});
+      meta.active_session = sid;
+      meta.active_device = window.DeviceSession.deviceId();
+      meta.active_at = new Date().toISOString();
+      submit.disabled = true;
+      say('Entering your village…');
+      sb.auth.updateUser({ data: meta }).then(function (up) {
+        if (up.error) { submit.disabled = false; say(up.error.message, true); return; }
+        window.DeviceSession.start(u.id, sid);
+        var done = false;
+        var go = function () { if (done) return; done = true; location.replace(nextUrl()); };
+        var others = sb.auth.signOut({ scope: 'others' }); // revoke the old device's refresh token
+        if (others && others.then) others.then(go, go); else go();
+        setTimeout(go, 1500); // never leave the login button stuck if the server is slow
+      }, function (err) {
+        submit.disabled = false;
+        say(String((err && err.message) || err), true);
+      });
     }).catch(function (err) {
       submit.disabled = false;
       say(String((err && err.message) || err), true);
@@ -69,9 +93,14 @@
         return;
       }
       sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
-      sb.auth.getSession().then(function (r) { if (r.data.session) location.replace(nextUrl()); });
+      sb.auth.getSession().then(function (r) {
+        if (!r.data.session) return;
+        if (reason) { sb.auth.signOut({ scope: 'local' }); return; } // a stale device: require a fresh login
+        location.replace(nextUrl());
+      });
     })
     .catch(function () { say('Could not reach the server.', true); });
 
   setMode('login');
+  if (reason) say('This account was opened on another device, so this one was signed out. Log in here to continue.', true);
 })();
