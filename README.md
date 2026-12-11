@@ -260,7 +260,7 @@ In battle troops choose real buildings and walk around walls. If walls block eve
 
 ## Sound effects
 
-During battles the Swordsman and Pikeman play a sound on each swing, and a Cannon plays one on each shot. Files are in `public/sounds/`; volume and how many may overlap are set at the top of `public/sfx.js`.
+During battles the Swordsman, Pikeman and Archer play a sound on each swing, a Cannon plays one on each shot, and a building plays `building_destruction.mp3` when it falls. The builder hammer loop (`building_sfx.mp3`) plays while a peasant is constructing at home. Files are in `public/sounds/`; volume and how many may overlap are set at the top of `public/sfx.js`.
 
 ## Background music
 

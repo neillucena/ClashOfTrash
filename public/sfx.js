@@ -31,7 +31,9 @@ window.Sfx = (function () {
   var SOUNDS = {
     cannon:    { src: asset('/sounds/canon_fire.mp3'),     volume: 0.6, skip: 0,   max: 2 },
     pikeman:   { src: asset('/sounds/pikeman_bash.mp3'),   volume: 0.45, skip: 0.1, max: 3 },
-    swordsMan: { src: asset('/sounds/swordman_slash.mp3'), volume: 0.45, skip: 0,   max: 3 }
+    swordsMan: { src: asset('/sounds/swordman_slash.mp3'), volume: 0.45, skip: 0,   max: 3 },
+    arcer:     { src: asset('/sounds/archer_sfx.mp3'),     volume: 0.45, skip: 0,   max: 3 }, // 'arcer' is the unit type (sprite name)
+    building_destruction: { src: asset('/sounds/building_destruction.mp3'), volume: 0.55, skip: 0, max: 2 }
   };
   var Ctx = window.AudioContext || window.webkitAudioContext;
   var ac = null, master = null;
@@ -87,7 +89,7 @@ window.Sfx = (function () {
     if (!buildAudio) {
       buildAudio = new Audio();
       buildAudio.loop = true;
-      buildAudio.src = asset('/sounds/builder_hammer.mp3');
+      buildAudio.src = asset('/sounds/building_sfx.mp3');
     }
     buildAudio.volume = 0.55 * buildVol;
     if (buildAudio.paused) {

@@ -3323,8 +3323,10 @@
         t.hitT = now; // the building shakes while it is being hit
         if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
         u.dir = (Math.round(Math.atan2(((t.x + midOf(t) - u.x) - (t.y + midOf(t) - u.y)) * 2, (t.x + midOf(t) - u.x) + (t.y + midOf(t) - u.y)) / (Math.PI / 4)) + 8) % 8;
+        var wasAlive = t.hp > 0;
         t.hp -= u.dps * dt;
         if (t.hp <= 0) t.hp = 0;
+        if (wasAlive && t.hp <= 0) window.Sfx.play('building_destruction'); // once, when this building falls
         if (u.range > 2 && now - u.fxT > 450) { u.fxT = now; b.fx.push({ a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 30 }, t: now, c: '#9fe0ff' }); }
         return;
       }
