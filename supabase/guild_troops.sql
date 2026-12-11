@@ -22,6 +22,18 @@ create table if not exists public.guild_reserve (
 );
 create index if not exists guild_reserve_user on public.guild_reserve (user_id);
 
+-- When the player last asked for troops: they must wait 5 minutes before asking again.
+alter table public.guild_troop_requests add column if not exists last_request_at timestamptz;
+
+-- Seconds the player still has to wait before they can request troops again (0 = they can ask now).
+create or replace function public.guild_request_cooldown() returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select greatest(0, ceil(extract(epoch from (q.last_request_at + interval '5 minutes' - now()))))::int
+    from public.guild_troop_requests q where q.user_id = auth.uid()
+  ), 0)
+$$;
+
 alter table public.guild_troop_requests enable row level security;
 alter table public.guild_reserve enable row level security;
 
@@ -60,13 +72,16 @@ declare
 begin
   select g.guild_id::text, g.username::text into gid, uname from public.my_guild() g where g.user_id = uid;
   if gid is null then raise exception 'Join a guild first'; end if;
+  if public.guild_request_cooldown() > 0 then
+    raise exception 'You can request troops again in % s', public.guild_request_cooldown();
+  end if;
   select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = uid;
   if used >= 10 then raise exception 'Your guild troops are already full'; end if;
-  insert into public.guild_troop_requests (user_id, guild_id, username, filled, open, updated_at)
-  values (uid, gid, uname, used, true, now())
+  insert into public.guild_troop_requests (user_id, guild_id, username, filled, open, updated_at, last_request_at)
+  values (uid, gid, uname, used, true, now(), now())
   on conflict (user_id) do update
     set guild_id = excluded.guild_id, username = excluded.username,
-        filled = excluded.filled, open = true, updated_at = now();
+        filled = excluded.filled, open = true, updated_at = now(), last_request_at = now();
 end $$;
 
 create or replace function public.cancel_guild_request() returns void
@@ -148,10 +163,10 @@ begin
   return n;
 end $$;
 
-revoke all on function public.request_guild_troops(), public.cancel_guild_request(),
+revoke all on function public.request_guild_troops(), public.cancel_guild_request(), public.guild_request_cooldown(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) from public, anon;
-grant execute on function public.request_guild_troops(), public.cancel_guild_request(),
+grant execute on function public.request_guild_troops(), public.cancel_guild_request(), public.guild_request_cooldown(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) to authenticated;
 

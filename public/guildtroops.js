@@ -14,6 +14,9 @@ window.GuildTroops = (function () {
   var used = {};      // reserve ids deployed in battle (the server may not have caught up)
   var requests = [];  // open requests in my guild
   var ask = 0, askReserve = 0;
+  var COOLDOWN_S = 300;     // 5 minutes between troop requests (the database enforces it too)
+  var coolUntil = 0;        // Date.now() time when I may request again (from the server's countdown, so clocks cannot drift)
+  var coolBtn = null;       // the Request button while it is counting down
 
   function h(tag, cls, text) {
     var e = document.createElement(tag);
@@ -70,7 +73,27 @@ window.GuildTroops = (function () {
     });
   }
 
-  function refresh() { loadReserve(); loadRequests(); }
+  function coolLeft() { return Math.max(0, Math.ceil((coolUntil - Date.now()) / 1000)); }
+  function clock(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  function loadCooldown() {
+    if (!sb) return;
+    Promise.resolve(sb.rpc('guild_request_cooldown')).then(function (r) {
+      if (!r || r.error || typeof r.data !== 'number') return;
+      coolUntil = Date.now() + r.data * 1000;
+      paint();
+    }, function () {});
+  }
+
+  /* Ticks the countdown on the Request button once a second, without rebuilding the panel. */
+  setInterval(function () {
+    if (!coolBtn || !visible) return;
+    var s = coolLeft();
+    if (s > 0) coolBtn.textContent = 'Request in ' + clock(s);
+    else { coolBtn = null; paint(); }
+  }, 1000);
+
+  function refresh() { loadReserve(); loadRequests(); loadCooldown(); }
 
   /* For an attacker: the troops waiting in another player's Guild Hall, as [{id, unit}]. Never fails. */
   function defendersOf(userId) {
@@ -91,6 +114,7 @@ window.GuildTroops = (function () {
     sb.rpc(name, args).then(function (r) {
       busy = false;
       if (r.error) error = msgOf(r.error);
+      else if (name === 'request_guild_troops') coolUntil = Date.now() + COOLDOWN_S * 1000;
       paint(); refresh();
     }, function () { busy = false; error = 'Could not reach the server. Try again.'; paint(); });
   }
@@ -130,11 +154,14 @@ window.GuildTroops = (function () {
     var list = Object.keys(have).map(function (u) { return window.Game.troopInfo(u).name + ' x' + have[u]; });
     var asking = requests.some(function (q) { return q.user_id === me.id; });
     var head = h('div', 'friend-row');
+    coolBtn = null;
     head.appendChild(h('span', '', 'Guild troops ' + total + '/' + MAX));
     if (asking) head.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
     else {
-      var request = btn(total >= MAX ? 'Full' : 'Request troops', 'primary', function () { call('request_guild_troops'); });
-      if (total >= MAX) request.disabled = true;
+      var wait = coolLeft();
+      var request = btn(total >= MAX ? 'Full' : wait ? 'Request in ' + clock(wait) : 'Request troops', 'primary', function () { call('request_guild_troops'); });
+      if (total >= MAX || wait) request.disabled = true;
+      if (wait && total < MAX) coolBtn = request;
       head.appendChild(request);
     }
     box.appendChild(head);
@@ -187,6 +214,7 @@ window.GuildTroops = (function () {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guild_troop_requests', filter: 'user_id=eq.' + me.id }, loadReserve)
       .subscribe();
     loadReserve();
+    loadCooldown();
   }
 
   return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use,
