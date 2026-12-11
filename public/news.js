@@ -5,6 +5,20 @@
 
   var NOTES = [
     {
+      id: '2026-12-11-b', date: 'December 11, 2026', title: 'Bot raids, tougher bases and a new Bonfire',
+      items: [
+        'Bot raids: if you are away for 1 hour or more, bots raid your village. You get one raid for every full hour away, up to 3. Each raid can take up to 30% of your stored gold and grains, and you can win or lose trophies.',
+        'When you come back, a report shows what the bots took. The raids also appear under Defenses in History.',
+        'Strong defences (Cannons, Archer Towers, Guard Towers, Archery Lodges, Walls) protect you from raids, so build them before you log off.',
+        'Tougher enemy bases: bots now place more Cannons, Towers and Lodges around their Town Hall, cover every side of the base, build thicker walls, and get stronger as your rank goes up.',
+        'Bots follow the same building limits as players.',
+        'Bots now build Bonfires too.',
+        'New Bonfire art: a camp with a tent, seat and fire pit. It now sits properly on its tiles.',
+        'Guild Hall window: see the troops guildmates donated to you and who gave them, and request troops without opening the chat.',
+        'Guild chat: troop requests now appear in the chat with a Donate button. Tap it to see all your trained troops and choose which to give.'
+      ]
+    },
+    {
       id: '2026-12-11', date: 'December 11, 2026', title: 'Guild troops update',
       items: [
         'Request troops from your guild: open Chat, then the Guild tab.',
