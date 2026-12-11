@@ -2967,6 +2967,7 @@
     var cannon = find(function (b) { return b.cannon; });
     var archerTower = find(function (b) { return b.archerTower; });
     var wall = find(function (b) { return b.wall; });
+    var bonfire = find(function (b) { return b.troops > 0; }); // the Bonfire building (bonfire.png)
 
     var list = [], taken = {};
     function fits(b, x, y) {
@@ -3010,6 +3011,7 @@
     var numLodges = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
     var numFarms = tier <= 2 ? 2 : 3;
     var numHouses = tier <= 3 ? 2 : tier <= 7 ? 3 : 4;
+    var numBonfires = tier <= 3 ? 1 : tier <= 7 ? 2 : 3; // camps where the bot's troops gather (max 4 per base)
 
     for (var c = 0; c < numCannons; c++) putNear(cannon, 4, 7, 80);
     var numArcherTowers = tier <= 2 ? 0 : tier <= 6 ? 1 : 2;
@@ -3019,6 +3021,7 @@
     putNear(rax, 6, 11, 80);
     for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 10, 80);
     for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 10, 80);
+    for (var bf = 0; bf < numBonfires; bf++) putNear(bonfire, 5, 9, 80); // inside the wall ring, between the defences
 
     // Wall ring around the core (denser at higher ranks)
     if (wall) {
