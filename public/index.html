@@ -70,6 +70,7 @@
       <button type="button" class="btn gear" id="gearBtn" aria-label="Settings" aria-expanded="false" aria-controls="settings">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" stroke="#1b0f05" stroke-width="1.4" d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>
       </button>
+      <button type="button" class="btn blue news-btn" id="newsBtn" aria-label="News and patch notes">News<span class="news-dot" id="newsDot" hidden></span></button>
       <div class="panel settings" id="settings" hidden>
         <div class="panel-head"><h2>Settings</h2></div>
         <div class="settings-body">
@@ -311,6 +312,17 @@
     </div>
   </div>
 
+  <!-- News: patch notes (news.js) -->
+  <div class="modal" id="news" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="newsTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="newsTitle">News</h2>
+        <button type="button" class="btn close" id="newsClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div id="newsBody"></div>
+    </div>
+  </div>
+
   <!-- Guild Hall: create or join a guild -->
   <div class="modal" id="guild" hidden>
     <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="guildTitle" style="width:min(460px,100%)">
@@ -477,6 +489,7 @@
   <script src="chat.js" defer></script>
   <script src="announce.js" defer></script>
   <script src="ui.js" defer></script>
+  <script src="news.js" defer></script>
   <script src="session.js" defer></script>
   <script src="auth.js" defer></script>
 </body>

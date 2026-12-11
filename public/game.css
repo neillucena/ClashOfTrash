@@ -184,6 +184,16 @@ body.ready #loading { opacity: 0; pointer-events: none; }
 .resources .res { min-width: 150px; }
 
 .gear { width: 44px; min-height: 44px; padding: 0 0 4px; font-size: 22px; }
+
+/* News button (under the gear) and its patch notes window */
+.news-btn { display: flex; position: relative; width: 44px; min-height: 38px; margin-top: 8px; padding: 0 0 3px; font-size: 12px; }
+.news-dot { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; background: var(--red); border: 2px solid var(--outline); border-radius: 50%; }
+#newsBody { min-height: 0; overflow-y: auto; padding: 12px 18px 16px; color: var(--ink); font-size: 14px; line-height: 1.45; }
+#newsBody h3 { margin: 0; font-size: 19px; }
+#newsBody small { color: var(--ink-soft); }
+#newsBody ul { margin: 8px 0 16px; padding-left: 20px; }
+#newsBody li { margin-bottom: 4px; }
+body.battle .news-btn, body.visiting .news-btn, body.editing .news-btn, body.in-tutorial .news-btn { display: none; }
 .settings {
   position: absolute;
   top: 54px;
@@ -1461,6 +1471,7 @@ body.visiting #trainPanel { display: none !important; }
   .res .coin, .res .pop-ico { width: 22px; height: 22px; margin-right: -10px; }
   .gear { width: 34px; min-height: 34px; font-size: 17px; padding-bottom: 3px; }
   .settings { top: 42px; }
+  .news-btn { width: 34px; min-height: 30px; margin-top: 6px; font-size: 10px; }
 
   /* bottom corners */
   .hud-bl { left: calc(8px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); gap: 6px; }
