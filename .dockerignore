@@ -9,3 +9,9 @@ supabase
 images/buildings/bonfire.jpeg
 public/images/townhall_level_1.jpeg
 public/images/townhall_level_1.png
+
+scripts
+capacitor.config.json
+www
+android
+ios

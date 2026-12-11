@@ -45,10 +45,12 @@
   }
   setTimeout(show, 6000); // never leave the page blank
 
-  function toast(t) {
+  var toastTimer = null;
+  function toast(t, ms) {
     toastEl.textContent = t;
     toastEl.classList.add('show');
-    setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms || 2200);
   }
 
   function toLogin() { location.replace('/login.html'); }
@@ -138,11 +140,28 @@
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
 
+  /* Loading the cloud save can fail (bad signal, app just woke up...). Show the real reason, then retry a few
+     times. Until a load succeeds the game stays un-synced, so an empty local village never overwrites the cloud. */
+  var pullTries = 0;
+  function pullFailed(why) {
+    pullTries++;
+    console.warn('Cloud load failed:', why);
+    show();
+    if (pullTries < 4) {
+      toast('Could not load your village (' + why + '). Retrying...', 5000);
+      setTimeout(pull, 3000 * pullTries);
+    } else {
+      toast('Could not load your village: ' + why + '. Close and reopen the app to try again.', 20000);
+    }
+  }
+
   function pull() {
-    if (!sb || !user) return;
+    if (!sb || !user || synced) return;
+    var slow = setTimeout(function () { toast('Still loading your village...', 5000); }, 10000);
     sb.from('saves').select('*').eq('user_id', user.id).maybeSingle()
       .then(function (r) {
-        if (r.error) { toast('Could not load your village from the cloud'); show(); return; } // stay un-synced so we never overwrite it
+        clearTimeout(slow);
+        if (r.error) { pullFailed(r.error.message || r.error.code || 'unknown error'); return; } // stay un-synced so we never overwrite it
         var data = r.data;
         synced = true;
         epoch = data && typeof data.epoch === 'number' ? data.epoch : null;
@@ -156,7 +175,7 @@
           lastKey = fingerprint(window.Game.snapshot()); // what we just loaded is already in the cloud
         }
         show();
-      });
+      }, function (e) { clearTimeout(slow); pullFailed(String((e && e.message) || e)); });
   }
 
   function hookGame() {

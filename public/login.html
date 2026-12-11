@@ -10,13 +10,15 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <style>
     body {
-      min-height: 100%;
+      height: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 18px;
-      padding: calc(24px + var(--safe-t)) 18px calc(24px + var(--safe-b));
+      padding: calc(24px + var(--safe-t)) calc(18px + var(--safe-r)) calc(24px + var(--safe-b)) calc(18px + var(--safe-l));
       overflow-x: hidden;
       background:
         radial-gradient(ellipse 60% 22% at 18% 100%, #4c9a2c 98%, transparent 100%),
@@ -44,7 +46,8 @@
     }
     .logo small { display: block; font-size: 0.4em; color: #fff; }
 
-    .card { width: min(420px, 100%); overflow: hidden; }
+    .card { width: min(420px, 100%); overflow: hidden; flex: none; }
+    .logo, footer { flex: none; }
 
     .tabs { display: flex; gap: 6px; padding: 12px 12px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
     .tabs button {
@@ -69,6 +72,32 @@
     .msg.err { color: var(--red-lo); }
     .msg a { color: var(--blue-lo); }
     #submit { min-height: 56px; font-size: 24px; border-width: 3px; border-radius: 14px; }
+
+    /* Phone turned sideways: not enough height to stack everything, so put the logo beside the form. */
+    @media (max-height: 520px) {
+      body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+        align-content: center;
+        align-items: center;
+        justify-items: center;
+        column-gap: 28px;
+        row-gap: 8px;
+        padding-top: calc(10px + var(--safe-t));
+        padding-bottom: calc(10px + var(--safe-b));
+      }
+      .logo { grid-column: 1; grid-row: 1 / span 2; font-size: clamp(44px, 24vh, 96px); }
+      .card { grid-column: 2; grid-row: 1; align-self: center; width: min(400px, 100%); }
+      footer { grid-column: 2; grid-row: 2; align-self: start; font-size: 12px; }
+      .tabs { padding: 8px 10px 0; }
+      .tabs button { padding: 6px 6px 5px; font-size: 16px; }
+      form { gap: 8px; padding: 10px 14px 12px; }
+      label { gap: 3px; font-size: 14px; }
+      .field { min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: 16px; }
+      #submit { min-height: 44px; font-size: 20px; }
+      .msg { font-size: 12px; min-height: 0; }
+    }
 
     footer { font-size: 13px; color: #1f4c10; text-align: center; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
   </style>

@@ -1,0 +1,22 @@
+{
+  "appId": "com.onrender.clashoftrash",
+  "appName": "Clash of Trash",
+  "webDir": "www",
+  "backgroundColor": "#3f7a27",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "backgroundColor": "#3f7a27"
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

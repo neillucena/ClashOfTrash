@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Clash of Trash</string>
+    <string name="title_activity_main">Clash of Trash</string>
+    <string name="package_name">com.onrender.clashoftrash</string>
+    <string name="custom_url_scheme">com.onrender.clashoftrash</string>
+</resources>
