@@ -2971,20 +2971,19 @@
   var OFFLINE_TROPHIES = [10, -20, -40, -60]; // trophies gained or lost by stars the bot earned (0 stars = you held them off)
   var offlineReportTimer = null;
 
-  /* How strong the village is against a raid: defences count most, ordinary buildings and walls a little. */
+  /* How strong the village is against a raid. Read from game-config.js at each building's current level:
+     damage counts most (damage 10 = 1 point), hit points a little (2,500 hp = 1 point), and walls only by hit points.
+     So changing a building's hp or damage, or upgrading the Town Hall, changes how well the village holds off bot raids. */
+  var RAID_DAMAGE_POINT = 10, RAID_HP_POINT = 2500, RAID_WALL_POINT = 6600;
   function defenceScore() {
     var s = 0, walls = 0;
     placed.forEach(function (b) {
       var d = byId[b.id];
       if (!d || !isBuilt(b) || b.wrecked) return;
-      if (d.cannon || d.archerTower) s += 3;
-      else if (d.train && d.train.building === 'Guard Tower') s += 2;
-      else if (d.train && d.train.building === 'Archery Lodge') s += 1.5;
-      else if (d.townHall) s += 1;
-      else if (d.wall) walls++;
-      else s += 0.2;
+      if (d.wall) { walls += maxHp(b.id, b.lvl) / RAID_WALL_POINT; return; }
+      s += damageOf(b.id, b.lvl) / RAID_DAMAGE_POINT + maxHp(b.id, b.lvl) / RAID_HP_POINT;
     });
-    return s + Math.min(4, walls * 0.03);
+    return s + Math.min(4, walls);
   }
 
   function offlineRaids(savedAt) {
@@ -3298,6 +3297,11 @@
     var wall = find(function (b) { return b.wall; });
     var bonfire = find(function (b) { return b.troops > 0; }); // the Bonfire building (bonfire.png)
 
+    /* Bots follow game-config.js like players: the Town Hall levels up with rank (level 2 from rank 6), and a building that
+       needs a higher Town Hall or any Guild Hall level (needTownHall / needGuildHall) is not placed. Bots have no Guild Hall. */
+    var thMax = th && byId[th.id] && byId[th.id].upgrades ? byId[th.id].upgrades.length + 1 : 1;
+    var botThLvl = Math.max(1, Math.min(thMax, 1 + Math.floor((tier - 1) * (thMax - 1) / 9 + 0.5)));
+    var botGhLvl = 0;
     var list = [], taken = {}, owned = {}; // owned: how many of each building the bot has placed (the player's limits apply to bots too)
     function fits(b, x, y) {
       if (!b) return false;
@@ -3311,6 +3315,7 @@
     function put(b, x, y) {
       if (!fits(b, x, y)) return false;
       if (b.maxOwned > 0 && (owned[b.id] || 0) >= b.maxOwned) return false; // same limit as a player (Guard Tower 1, Cannon 4, Wall 150 ...)
+      if (b.needTownHall > botThLvl || b.needGuildHall > botGhLvl) return false; // same Town Hall / Guild Hall requirement as a player
       owned[b.id] = (owned[b.id] || 0) + 1;
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++)
@@ -3334,7 +3339,7 @@
     // Center Town Hall with slight random offset
     var thX = cx - 2 + Math.floor(Math.random() * 3);
     var thY = cy - 2 + Math.floor(Math.random() * 3);
-    put(th, thX, thY);
+    if (put(th, thX, thY) && botThLvl > 1) list[list.length - 1].lvl = botThLvl; // Town Hall hp and damage come from its upgrade entries in game-config.js
 
     /* Place one building in a given quarter of the base (0..3), so defences cover every side instead of clumping. */
     function putQuarter(b, quarter, minR, maxR, tries) {
