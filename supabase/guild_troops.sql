@@ -25,14 +25,17 @@ create index if not exists guild_reserve_user on public.guild_reserve (user_id);
 -- How much population this player's Guild Hall holds (10 at level 1, 15 at level 2; troopCapacity in game-config.js).
 alter table public.guild_troop_requests add column if not exists capacity int not null default 10;
 
--- When the player last asked for troops: they must wait 5 minutes before asking again.
+-- When the player last asked for troops. A request stays open for 5 minutes.
 alter table public.guild_troop_requests add column if not exists last_request_at timestamptz;
+-- When it ended early (cancelled or filled); null if it is still open or simply ran out.
+alter table public.guild_troop_requests add column if not exists closed_at timestamptz;
 
 -- Seconds the player still has to wait before they can request troops again (0 = they can ask now).
+-- The 5-minute cooldown starts when the request ends: cancelled, filled, or after its 5 minutes.
 create or replace function public.guild_request_cooldown() returns int
 language sql stable security definer set search_path = public as $$
   select coalesce((
-    select greatest(0, ceil(extract(epoch from (q.last_request_at + interval '5 minutes' - now()))))::int
+    select greatest(0, ceil(extract(epoch from (least(q.last_request_at + interval '5 minutes', q.closed_at) + interval '5 minutes' - now()))))::int
     from public.guild_troop_requests q where q.user_id = auth.uid()
   ), 0)
 $$;
@@ -86,12 +89,27 @@ begin
   values (uid, gid, uname, used, cap, true, now(), now())
   on conflict (user_id) do update
     set guild_id = excluded.guild_id, username = excluded.username,
-        filled = excluded.filled, capacity = excluded.capacity, open = true, updated_at = now(), last_request_at = now();
+        filled = excluded.filled, capacity = excluded.capacity, open = true, updated_at = now(), last_request_at = now(), closed_at = null;
 end $$;
 
 create or replace function public.cancel_guild_request() returns void
 language sql security definer set search_path = public as $$
-  update public.guild_troop_requests set open = false, updated_at = now() where user_id = auth.uid()
+  update public.guild_troop_requests
+    set open = false, updated_at = now(), closed_at = least(now(), last_request_at + interval '5 minutes')
+    where user_id = auth.uid() and open
+$$;
+
+-- The requests still running in my guild, with the seconds each has left (the server's clock, not the phone's).
+create or replace function public.guild_open_requests()
+returns table (user_id uuid, username text, filled int, capacity int, seconds_left int)
+language sql stable security definer set search_path = public as $$
+  select q.user_id, q.username, q.filled, q.capacity,
+    ceil(extract(epoch from (q.last_request_at + interval '5 minutes' - now())))::int
+  from public.guild_troop_requests q
+  where q.open and q.last_request_at > now() - interval '5 minutes'
+    and q.guild_id = (select g.guild_id::text from public.my_guild() g where g.user_id = auth.uid() limit 1)
+    and exists (select 1 from public.my_guild() g where g.user_id = q.user_id)
+  order by q.updated_at
 $$;
 
 -- Give one troop to a guild member who is asking. Limit: the capacity stored on their request (10 or 15 population).
@@ -115,13 +133,14 @@ begin
   end if;
   -- the row lock makes two donors take turns, so the limit cannot be overshot
   select q.capacity into cap from public.guild_troop_requests q
-    where q.user_id = target and q.guild_id = gid and q.open for update;
+    where q.user_id = target and q.guild_id = gid and q.open and q.last_request_at > now() - interval '5 minutes' for update;
   if not found then raise exception 'That request is closed'; end if;
   select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = target;
   if used + sp > cap then raise exception 'Not enough room for that troop'; end if;
   insert into public.guild_reserve (user_id, unit, space, donor_name) values (target, p_unit, sp, uname);
   update public.guild_troop_requests
-    set filled = used + sp, open = (used + sp < cap), updated_at = now()
+    set filled = used + sp, open = (used + sp < cap), updated_at = now(),
+        closed_at = case when used + sp < cap then null else now() end
     where user_id = target;
 end $$;
 
@@ -169,10 +188,10 @@ begin
   return n;
 end $$;
 
-revoke all on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(),
+revoke all on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(), public.guild_open_requests(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) from public, anon;
-grant execute on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(),
+grant execute on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(), public.guild_open_requests(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) to authenticated;
 

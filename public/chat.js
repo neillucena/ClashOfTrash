@@ -10,6 +10,7 @@ window.Chat = (function () {
   var statusEl = document.getElementById('chatStatus');
   var friendsPane = document.getElementById('friendsPane');
   var tabGlobal = document.getElementById('chatTabGlobal');
+  var onlineCount = document.getElementById('onlineCount');
   var tabFriends = document.getElementById('chatTabFriends');
   var addBtn = document.getElementById('addFriendBtn');
   var addRow = document.getElementById('addFriendRow');
@@ -109,6 +110,14 @@ window.Chat = (function () {
   }
   function paintDots() { Array.prototype.forEach.call(friendsPane.querySelectorAll('.online-dot'), paintDot); }
 
+  /* The number beside the Global tab: players with the game open right now, this one included. */
+  function paintCount() {
+    var n = Object.keys(online).length;
+    onlineCount.hidden = !n; // unknown until the first sync, and while offline
+    onlineCount.textContent = n;
+    tabGlobal.title = n ? n + (n === 1 ? ' chief' : ' chiefs') + ' online' : '';
+  }
+
   /* Announce that this player is here, and keep track of everyone else who is. */
   function watchOnline() {
     var room = sb.channel('online-players', { config: { presence: { key: me.id } } });
@@ -116,11 +125,12 @@ window.Chat = (function () {
       online = {};
       Object.keys(room.presenceState()).forEach(function (id) { online[id] = true; });
       paintDots();
+      paintCount();
     }).subscribe(function (status) {
       if (status === 'SUBSCRIBED') room.track({}); // also runs again after a reconnect
     });
   }
-  window.addEventListener('offline', function () { online = {}; paintDots(); }); // we can no longer tell
+  window.addEventListener('offline', function () { online = {}; paintDots(); paintCount(); }); // we can no longer tell
 
   /* ---------- friends ---------- */
 
