@@ -1,5 +1,5 @@
 {
- "version": "06c1e7b1",
+ "version": "a05472c0",
  "title": "Universities and Protection shields",
  "files": {
   "admin.css": {
@@ -39,12 +39,12 @@
    "size": 8221
   },
   "auth.js": {
-   "sha256": "bf650ada4d05783d2a331e5acb5588e7b98a3f5d02d441a5a8b67b596ca69554",
-   "size": 18955
+   "sha256": "4a97b501e0bf35f3d3cd929e1c29b74eb24431e5fabc7bdff0c950b87db2ab28",
+   "size": 19003
   },
   "chat.js": {
-   "sha256": "db7bbf12636a9c0e92c741c68bad0be9a868a95de9afc4761ce5ecba69a6ca9f",
-   "size": 19151
+   "sha256": "cebab706bdeee56970bd82ae61ef308a67da584bf4aba6d7b7e1bb483076781a",
+   "size": 19609
   },
   "config.js": {
    "sha256": "48be93deac354fba75c87eb13141b7d2543df951e48c5eff21b4c06716581505",
@@ -67,8 +67,8 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "d5823a31490c23c534e8099da9d7f8938f720d1aeca2ea8be0d462c07f8e0d75",
-   "size": 57688
+   "sha256": "fab244336b2d9b4c6e918ef69833c459bc2d6568d40caa3c8d4d81746e60c250",
+   "size": 64412
   },
   "game.js": {
    "sha256": "7928ea8e1bb5d06878c73dbe3dd4661a9c9022c5819b68d86c6fe8299cdc920c",
@@ -87,8 +87,8 @@
    "size": 8388
   },
   "guildtroops.js": {
-   "sha256": "8e2eafd40c678c7f21a96b699d44516d9fa32e97a387b839f3fc8e0ddf513668",
-   "size": 14411
+   "sha256": "86094a06724669be6d26349b3ca8da7d1e3fa90f9c6b0ce16855fcdf85c07f60",
+   "size": 15268
   },
   "images/assets/currency/gem-3.gif": {
    "sha256": "0e503c4d3977bd204f719eb455115d0a56103826351c0ee94ef665e587ece287",
@@ -487,8 +487,8 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "a845ebf2000c38fa29010b90ab20b909b624c3e769f82c4fbfe1fe9674c5c6bf",
-   "size": 28185
+   "sha256": "d82ebb868cf2736694c4289ad2c3f26aab4d4fac9ae2b2b05b0979aba9aaec24",
+   "size": 28222
   },
   "login.html": {
    "sha256": "059830bc49555e6b9e8b6fde255c5bfc62b56eba21c544305ad8f50af17225bb",
@@ -583,7 +583,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "02c9478b0ce30e24e8d91b8a30913ba6d83c314254971ac0d1478d3e9079da31",
+   "sha256": "6cbe3cd65bd5684f60c2cab1225d7284cf42dd7fa4da5a983afc0f9ffea52a01",
    "size": 23
   }
  }

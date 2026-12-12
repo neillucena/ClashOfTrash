@@ -1568,3 +1568,132 @@ body.erasing #overlay { cursor: crosshair; }
 /* Active Protection shield, a pill beside the player's rank pill (same look as the "placed" chip) */
 .hud-shield:not([hidden]) { display: flex; align-items: center; gap: 5px; flex: none; margin-left: 0; padding: 2px 10px 3px 5px; color: #fff; font-weight: 800; font-size: 12px; white-space: nowrap; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8); background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 999px; }
 .hud-shield i { width: 20px; height: 24px; background-repeat: no-repeat; background-size: 60px 24px; }
+
+/* ---------- pop-up windows: header stays put, the body scrolls ----------
+   Without this a window taller than the screen is simply cut off at the bottom. */
+.modal-card > .panel-head,
+.modal-card > .history-tabs,
+.modal-card > .coc-tabs { flex: none; }
+.market-body, .tree-confirm-body, .ranks-body, .history-body, .coc-body, #newsBody, #shopGrid, #shieldPane {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- phone held sideways: compact pop-ups and no overlapping HUD ----------
+   Kept last so it wins over the narrow-screen rules above. */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* window frame */
+  .modal-card > .panel-head { padding: 5px 7px 6px 14px; gap: 8px; }
+  .modal-card .btn.close { width: 34px; min-height: 34px; font-size: 18px; }
+  .modal-head .res { display: inline-flex; height: 26px; min-width: 88px; font-size: 14px; }
+  .modal-head .res .coin { width: 20px; height: 20px; }
+  .history-tabs { padding: 7px 10px 0; }
+
+  /* shop */
+  #shopGrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .shop-item img { height: 48px; }
+  .shop-item .name { min-height: 0; }
+  .shop-item .btn { min-height: 34px; }
+  #shieldPane:not([hidden]) { gap: 8px; padding: 8px; }
+  .shield-card { width: 170px; padding: 6px; gap: 2px; font-size: 12px; }
+  .shield-art { zoom: 0.6; }
+
+  /* market, confirmations, guild, donate, battle */
+  .market-body, .tree-confirm-body { gap: 8px; padding: 10px 14px 12px; }
+  .auto-row { padding-bottom: 8px; }
+  .market-get { font-size: 22px; }
+  .market-row .field { padding: 6px 10px; }
+  .market-body > .btn { flex: none; }
+  .tree-confirm-body p { font-size: 13.5px; line-height: 1.4; }
+  .guild-list { max-height: none; flex: none; }
+  .search-scene { height: 110px; }
+  .stars.big { font-size: 46px; padding-top: 8px; }
+
+  /* news, ranks, history */
+  #newsBody { padding: 8px 14px 10px; font-size: 13px; }
+  .ranks-body { max-height: none; padding: 8px 12px 10px; gap: 6px; }
+  .rank-row { padding: 3px 10px; }
+  .rank-row .rank-ico { --sz: 28px; }
+  .history-body { max-height: none; padding: 7px 10px 10px; gap: 6px; }
+  .history-row { padding: 4px 8px; }
+
+  /* train troops / university */
+  .coc-tabs { padding: 5px 8px 0; }
+  .coc-tab { padding: 4px 12px; font-size: 15px; }
+  .coc-tab.active { padding-bottom: 7px; }
+  .coc-tabs .res { height: 26px; font-size: 14px; margin-bottom: 4px; }
+  .coc-close { margin-bottom: 4px; }
+  .coc-body { max-height: none; padding: 6px 10px 8px; gap: 6px; }
+  .coc-body > * { flex: none; }
+  .coc-queue { min-height: 56px; padding: 4px 6px; }
+  .coc-q-item { width: 46px; height: 46px; }
+  .coc-q-item canvas { width: 34px; height: 34px; }
+  .coc-trash { width: 40px; }
+  .coc-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; padding: 6px; }
+  .coc-tile { aspect-ratio: 1.08; }
+  .coc-tile-name { font-size: 10px; }
+  .coc-tile canvas { width: 40px; height: 40px; }
+
+  /* HUD: bigger touch targets for the small buttons */
+  .gear { width: 38px; min-height: 38px; }
+  .news-btn { width: 38px; min-height: 32px; }
+  .zoom-ctl .btn { width: 38px; min-height: 34px; }
+
+  /* settings menu: above the zoom buttons, scrolls if it is taller than the screen */
+  .hud-tr { z-index: 23; }
+  .settings { top: 46px; width: 230px; max-height: calc(100vh - 62px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 62px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
+  .settings .panel-head { padding: 5px 10px 6px 14px; }
+  .settings-body { gap: 8px; padding: 9px 12px 11px; }
+
+  /* training panel: sits above the corner buttons instead of on top of them */
+  #trainPanel { width: min(440px, calc(100vw - 150px)); bottom: calc(90px + var(--safe-b)); padding: 8px 14px 10px; }
+  #trainTitle { font-size: 18px; }
+  #trainInfo { margin: 2px 0 6px; font-size: 12px; }
+
+  /* tutorial card: between the two button groups; pop-ups leave room for it */
+  .tut-card { left: calc(206px + var(--safe-l)); right: calc(142px + var(--safe-r)); width: auto; max-width: 430px; margin-inline: auto; transform: none; }
+  body.in-tutorial .modal { padding-bottom: calc(96px + var(--safe-b)); }
+
+  /* edit mode */
+  .edit-banner { bottom: auto; max-width: calc(100vw - 440px); min-width: 200px; padding: 4px 12px 6px; }
+  .item { width: 84px; padding: 3px 4px 4px; }
+  .item img { height: 36px; }
+  .item span { font-size: 11px; }
+  .item .qty { font-size: 12px; }
+  #palette { padding: 8px; gap: 8px; }
+  .wall-erase-btn { margin-top: 2px; font-size: 12px; }
+
+  /* tutorial inside the shop: shorter cards so the Buy button stays above Seto */
+  body.in-tutorial .shop-item img { height: 30px; }
+  body.in-tutorial .shop-item .owned, body.in-tutorial .shop-item .build-time { display: none; }
+
+  /* battle: keep the score off the gold/grain bars on narrower phones */
+  .battle-enemy { top: calc(6px + var(--safe-t)); bottom: auto; left: calc(8px + var(--safe-l)); right: auto; max-width: 30vw; align-items: flex-start; gap: 3px; }
+  #battleLoot { gap: 4px; }
+  #battleLoot .res { min-width: 96px; height: 25px; font-size: 14px; }
+  #battleStars { top: auto; bottom: calc(32px + var(--safe-b)); right: calc(10px + var(--safe-r)); font-size: 26px; }
+  #battleDestroy { top: auto; bottom: calc(8px + var(--safe-b)); right: calc(10px + var(--safe-r)); font-size: 16px; }
+  #battleTray { bottom: calc(8px + var(--safe-b)); max-width: calc(100vw - 290px); }
+  .unit-card { width: 68px; }
+}
+
+/* ---------- phone held upright (browser play; the Android app stays sideways) ---------- */
+@media (max-width: 520px) and (orientation: portrait) {
+  /* Edit sits above Shop so it no longer covers History */
+  .hud-br { flex-direction: column; align-items: flex-end; }
+  .zoom-ctl { bottom: calc(194px + var(--safe-b)); }
+
+  /* battle: clock top-left, score under the gold/grain bars, loot above the troop tray */
+  .battle-clock { left: calc(14px + var(--safe-l)); right: auto; }
+  #battleStars { top: calc(130px + var(--safe-t)); }
+  #battleDestroy { top: calc(162px + var(--safe-t)); }
+  .battle-enemy { bottom: calc(168px + var(--safe-b)); }
+  body.battle .zoom-ctl { bottom: calc(270px + var(--safe-b)); }
+}
+
+/* players online, beside the Global chat tab */
+#chatTabGlobal { white-space: nowrap; padding-left: 2px; padding-right: 2px; }
+#onlineCount { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 0 5px; vertical-align: middle; border-radius: 9px; background: rgba(0, 0, 0, 0.55); color: #fff; font-family: var(--body); font-size: 11px; font-weight: 800; line-height: 18px; text-shadow: none; }
+#onlineCount::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #3ecb3e; }

@@ -275,7 +275,7 @@
           sessionCh.send({ type: 'broadcast', event: 'session', payload: { session: mySession } });
         }
       });
-      sessionTimer = setInterval(function () { if (!document.hidden) checkDevice(); }, 30000);
+      sessionTimer = setInterval(function () { if (!document.hidden) checkDevice(); }, 300000); // backup only: the broadcast above is instant
       document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDevice(); });
       window.addEventListener('online', checkDevice);
       return true;

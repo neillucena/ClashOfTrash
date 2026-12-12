@@ -20,7 +20,9 @@ window.GuildTroops = (function () {
   var used = {};      // reserve ids deployed in battle (the server may not have caught up)
   var requests = [];  // open requests in my guild
   var ask = 0, askReserve = 0;
-  var COOLDOWN_S = 300;     // 5 minutes between troop requests (the database enforces it too)
+  var REQUEST_S = 300;      // a request stays open for 5 minutes (the database enforces both)
+  var COOLDOWN_S = 300;     // then 5 minutes before the next one
+  var timers = [];          // countdown labels on the requests in the chat
   var coolUntil = 0;        // Date.now() time when I may request again (from the server's countdown, so clocks cannot drift)
   var coolBtn = null;       // the Request button while it is counting down
 
@@ -70,22 +72,36 @@ window.GuildTroops = (function () {
     });
   }
 
-  /* Open requests from people who are still in the guild. */
+  function mineOpen() { return !!me && requests.some(function (q) { return q.user_id === me.id; }); }
+
+  /* Requests still running from people who are still in the guild. */
   function loadRequests() {
     if (!sb || !guild) return;
     var n = ++ask, gid = guild.id;
-    Promise.all([
-      sb.from('guild_troop_requests').select('user_id, username, filled, capacity').eq('guild_id', String(gid)).eq('open', true).order('updated_at'),
-      sb.rpc('my_guild')
-    ]).then(function (res) {
+    Promise.resolve(sb.rpc('guild_open_requests')).then(function (r) {
       if (n !== ask || !guild || guild.id !== gid) return;
-      if (res[0].error) { error = msgOf(res[0].error); paint(); return; }
-      var members = {};
-      (res[1].data || []).forEach(function (m) { members[m.user_id] = true; });
-      requests = (res[0].data || []).filter(function (q) { return members[q.user_id]; });
+      if (r.error) { error = msgOf(r.error); paint(); return; }
+      var had = mineOpen();
+      requests = r.data || [];
+      requests.forEach(function (q) { q.until = Date.now() + q.seconds_left * 1000; });
+      if (had && !mineOpen()) loadCooldown(); // filled or cancelled: the cooldown starts now
       paint();
-    });
+    }, function () {});
   }
+
+  function secondsLeft(q) { return Math.max(0, Math.ceil((q.until - Date.now()) / 1000)); }
+
+  /* Once a second: count the requests down and take the ones that ran out off the chat. */
+  setInterval(function () {
+    var had = mineOpen(), n = requests.length;
+    requests = requests.filter(function (q) { return secondsLeft(q) > 0; });
+    if (requests.length !== n) {
+      paint();
+      if (had && !mineOpen()) loadCooldown();
+      return;
+    }
+    timers.forEach(function (t) { t.el.textContent = clock(secondsLeft(t.q)); });
+  }, 1000);
 
   function coolLeft() { return Math.max(0, Math.ceil((coolUntil - Date.now()) / 1000)); }
   function clock(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -139,7 +155,7 @@ window.GuildTroops = (function () {
     sb.rpc(name, args).then(function (r) {
       busy = false;
       if (r.error) error = msgOf(r.error);
-      else if (name === 'request_guild_troops') coolUntil = Date.now() + COOLDOWN_S * 1000;
+      else if (name === 'request_guild_troops') coolUntil = Date.now() + (REQUEST_S + COOLDOWN_S) * 1000;
       paint(); refresh();
     }, function () { busy = false; error = 'Could not reach the server. Try again.'; paint(); });
   }
@@ -183,12 +199,16 @@ window.GuildTroops = (function () {
   function paintFeed() {
     if (!guildLog) return;
     feed.innerHTML = '';
+    timers = [];
     if (guild) requests.forEach(function (q) {
       var own = !!me && q.user_id === me.id;
       var row = h('div', 'chat-msg troop-ask');
       row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;padding:6px 8px;border-left:3px solid #f2c14e;background:rgba(242,193,78,.12);border-radius:6px;';
       row.appendChild(h('span', 'chat-who', own ? 'You' : q.username));
       row.appendChild(h('span', 'chat-body', (own ? 'are' : 'is') + ' asking for troops (' + q.filled + '/' + capOf(q) + ')'));
+      var time = h('small', '', clock(secondsLeft(q)));
+      timers.push({ el: time, q: q });
+      row.appendChild(time);
       if (own) row.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
       else {
         var give = btn(q.filled >= capOf(q) ? 'Full' : 'Donate', 'blue', function () { openDonate(q.user_id); });
