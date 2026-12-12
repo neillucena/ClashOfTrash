@@ -19,3 +19,5 @@ ios
 # Windows desktop (Electron) build, not part of the web server image
 electron
 build-windows-exe.bat
+game-update
+publish-update.bat

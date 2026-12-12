@@ -1,20 +1,18 @@
 {
   "name": "clashoftrash-desktop",
   "productName": "Clash of Trash",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Windows desktop build of Clash of Trash (Electron).",
   "author": "Clash of Trash",
   "main": "main.js",
   "private": true,
   "scripts": {
     "prepare-www": "node prepare-www.js",
+    "make-manifest": "node make-manifest.js",
     "start": "npm run prepare-www && electron .",
     "dist": "npm run prepare-www && electron-builder --win",
     "dist:dir": "npm run prepare-www && electron-builder --win --dir",
     "bump": "npm version patch --no-git-tag-version"
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "electron": "^39.8.10",
@@ -30,6 +28,7 @@
     "files": [
       "main.js",
       "launcher.html",
+      "update-config.json",
       "package.json"
     ],
     "extraResources": [
@@ -38,27 +37,11 @@
         "to": "www"
       }
     ],
-    "publish": [
-      {
-        "provider": "generic",
-        "url": "https://github.com/neillucena/ClashOfTrash/releases/latest/download"
-      }
-    ],
     "win": {
       "icon": "build/icon.png",
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ]
     },
     "nsis": {
