@@ -75,13 +75,42 @@
   dot.hidden = seen() === NOTES[0].id;
 
   function close() { modal.hidden = true; }
-  btn.addEventListener('click', function () {
+
+  /* "Seen" is remembered in localStorage on this device only (key clashoftrash.news). */
+  var latest = NOTES[0].id;
+  function markSeen() {
+    try { localStorage.setItem(KEY, latest); } catch (e) { /* storage blocked: the popup comes back next login */ }
+  }
+
+  function open() {
     modal.hidden = false;
     body.scrollTop = 0;
     dot.hidden = true;
-    try { localStorage.setItem(KEY, NOTES[0].id); } catch (e) { /* storage blocked: the dot comes back */ }
-  });
+    markSeen();
+  }
+  btn.addEventListener('click', open);
   document.getElementById('newsClose').addEventListener('click', close);
   modal.addEventListener('pointerdown', function (e) { if (e.target === modal) close(); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
+
+  /* After login (auth.js adds body.ready and sets window.SB only for logged-in players), pop the News up
+     only when there is an update this device has not seen yet. Skipped during the first-time tutorial so it
+     does not cover Seto's card. */
+  function autoOpen() {
+    if (!window.SB || seen() === latest) return;
+    setTimeout(function () {
+      var c = document.body.classList;
+      if (c.contains('in-tutorial') || c.contains('battle') || c.contains('visiting')) return;
+      open();
+    }, 800);
+  }
+  if (document.body.classList.contains('ready')) autoOpen();
+  else {
+    var watch = new MutationObserver(function () {
+      if (!document.body.classList.contains('ready')) return;
+      watch.disconnect();
+      autoOpen();
+    });
+    watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 })();
