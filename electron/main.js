@@ -21,7 +21,7 @@ const HOST = 'clashoftrash';
 const ORIGIN = SCHEME + '://' + HOST;
 const START_URL = ORIGIN + '/index.html';
 const WWW = app.isPackaged ? path.join(process.resourcesPath, 'www') : path.join(__dirname, 'www');
-const DEVTOOLS = !app.isPackaged || process.argv.includes('--devtools');
+const DEVTOOLS = true; // F12 / Ctrl+Shift+I, handy for diagnosing problems (same as the web version's browser console)
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

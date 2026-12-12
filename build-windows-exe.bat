@@ -21,10 +21,8 @@ if /i "%~1"=="refresh" (
 )
 
 cd electron
-if not exist node_modules (
-  echo === Installing Electron tooling ===
-  call npm install || goto :fail
-)
+echo === Installing Electron tooling ===
+call npm install || goto :fail
 
 echo === Building the Windows app ===
 call npm run dist || goto :fail
