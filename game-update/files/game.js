@@ -794,8 +794,14 @@
     return lv >= 1 ? Math.min(lv, MAX_UNIT_LEVEL) : 1;
   }
   function unitUpgradeCost(type) { // price to go from the current level to the next
-    var d = army.def(type);
+    var d = army.def(type), u = d && d.upgrades && d.upgrades[unitLevel(type) - 1]; // game-config.js: troops > upgrades
+    if (u && u.gold > 0) return u.gold;
     return Math.max(1, Math.round((d && d.cost ? d.cost : 50) * unitLevel(type) * 2));
+  }
+  function unitUpgradeSeconds(type) { // time to go from the current level to the next
+    var d = army.def(type), u = d && d.upgrades && d.upgrades[unitLevel(type) - 1];
+    if (u && u.seconds > 0) return u.seconds;
+    return UNIT_UPGRADE_MINUTES * unitLevel(type) * 60; // longer at every level
   }
   function isUniversityDone(uni) { // the university must be finished before it can teach
     for (var i = 0; i < placed.length; i++) if (placed[i].id === uni.id && isBuilt(placed[i])) return true;
@@ -1098,9 +1104,9 @@
       tile.type = 'button';
       tile.className = 'coc-tile' + (isMax ? ' locked' : '');
       var cur = unitUps[uni.university], busy = !!cur, mine = busy && cur.type === t;
-      var mins = UNIT_UPGRADE_MINUTES * lv; // longer at every level
+      var secs = isMax ? 0 : unitUpgradeSeconds(t);
       tile.disabled = isMax || busy || gold < cost;
-      tile.title = d.name + ' \u00b7 level ' + lv + (isMax ? ' (max)' : mine ? ' (upgrading)' : busy ? ' (wait for the current upgrade)' : ' \u2192 ' + (lv + 1) + ' for ' + cost + ' gold, ' + mins + ' min');
+      tile.title = d.name + ' \u00b7 level ' + lv + (isMax ? ' (max)' : mine ? ' (upgrading)' : busy ? ' (wait for the current upgrade)' : ' \u2192 ' + (lv + 1) + ' for ' + cost + ' gold, ' + fmtLeft(secs * 1000));
 
       var lvBadge = document.createElement('span');
       lvBadge.className = 'coc-tile-ready';
@@ -1148,11 +1154,11 @@
     var cost = unitUpgradeCost(type);
     if (gold < cost) { toast('Not enough gold (' + cost + ' needed)'); return; }
     gold -= cost;
-    var mins = UNIT_UPGRADE_MINUTES * lv, now = Date.now();
-    unitUps[uni.university] = { type: type, start: now, end: now + mins * 60000 };
+    var secs = unitUpgradeSeconds(type), now = Date.now();
+    unitUps[uni.university] = { type: type, start: now, end: now + secs * 1000 };
     save(); updateShop(); renderUniversity();
     var d = army.def(type);
-    toast((d ? d.name : type) + ' upgrade started (' + mins + ' min)');
+    toast((d ? d.name : type) + ' upgrade started (' + fmtLeft(secs * 1000) + ')');
   }
 
   if (unitModalEl) {
