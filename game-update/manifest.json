@@ -1,5 +1,5 @@
 {
- "version": "f3669a12",
+ "version": "48cbf843",
  "title": "Universities and Protection shields",
  "files": {
   "admin.css": {
@@ -71,8 +71,8 @@
    "size": 57688
   },
   "game.js": {
-   "sha256": "6fdc8c31998773c9c627285818ead56b6d50951fcc62037af54bdfc0fa6ed511",
-   "size": 235741
+   "sha256": "253b1ea104c5819146535f2719052683f912ba089b9e06ca32e803db8f8fe0af",
+   "size": 235751
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -487,7 +487,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "44a6242583417c45b8480735760d4a439647f214677f606516cc2712b75aead2",
+   "sha256": "4e44ea0c3691f51b28abaef5c7a10e2c5db2a4b4722f299384df557ee0fa2857",
    "size": 28185
   },
   "login.html": {
@@ -583,7 +583,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "37eac5a7596d9624735ac8bf57d4bc6285d0031e97e03ef828d090ddf50b7ff3",
+   "sha256": "deebada34c5b2ef2a351879409be53244b614e2145efbcd17bae25aa8af1eca4",
    "size": 23
   }
  }

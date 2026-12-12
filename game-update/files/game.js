@@ -1136,7 +1136,7 @@
 
       var costEl = document.createElement('span');
       costEl.className = 'coc-tile-cost';
-      costEl.textContent = isMax ? 'MAX' : mine ? fmtLeft(Math.max(0, cur.end - Date.now())) : cost + 'g \u00b7 ' + mins + 'm';
+      costEl.textContent = isMax ? 'MAX' : mine ? fmtLeft(Math.max(0, cur.end - Date.now())) : cost + 'g \u00b7 ' + fmtLeft(secs * 1000);
       tile.appendChild(costEl);
 
       if (!isMax) tile.addEventListener('click', function () { upgradeUnit(t); });
