@@ -39,6 +39,8 @@
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
   var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm
   var HIT_BAR_MS = 1800;                // HP bars stay hidden until the building is hit, then linger this long
+  var MAX_UNIT_LEVEL = 5;               // university upgrades stop here
+  var UNIT_LEVEL_BONUS = 0.1;           // each level above 1 adds 10% HP and damage (0.1 = +10%)
 
   var canvas = document.getElementById('buildings');
   var ctx = G.sizeCanvas(canvas);
@@ -354,7 +356,7 @@
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '') + (b.archerTower ? ' (shoots arrows)' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '') + (b.archerTower ? ' (shoots arrows)' : '') + (b.university ? ' (upgrades ' + b.upgradeUnits.map(function (u) { return army.def(u) ? army.def(u).name : u; }).join(', ') + ')' : '');
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
@@ -599,6 +601,7 @@
   var xp = 0;            // experience points (level is derived from this)
   var trophies = 0;      // ranking trophies (earned from battle stars)
   var battleHistory = []; // local log fallback, newest 5 attacks + 5 defenses (also stored in the cloud save)
+  var unitLevels = {};    // unit type -> level (1..MAX_UNIT_LEVEL); universities raise these
   /* Keep a newest-first history list to 5 attacks + 5 defenses. */
   function newestFiveEach(list) {
     var attacks = 0, defenses = 0;
@@ -713,6 +716,20 @@
   var panel = document.getElementById('trainPanel');
   function el(id) { return document.getElementById(id); }
   function trainOf(b) { return b && byId[b.id] && byId[b.id].train; }
+
+  /* ---------- unit levels (universities) ---------- */
+  function unitLevel(type) {
+    var lv = Math.floor(Number(unitLevels[type]));
+    return lv >= 1 ? Math.min(lv, MAX_UNIT_LEVEL) : 1;
+  }
+  function unitUpgradeCost(type) { // price to go from the current level to the next
+    var d = army.def(type);
+    return Math.max(1, Math.round((d && d.cost ? d.cost : 50) * unitLevel(type) * 2));
+  }
+  function isUniversityDone(uni) { // the university must be finished before it can teach
+    for (var i = 0; i < placed.length; i++) if (placed[i].id === uni.id && isBuilt(placed[i])) return true;
+    return false;
+  }
 
   /* Troops the placed bonfires can hold, and how many population spots are already used (ready + training). */
   function unitSpace(type) { return army.spaceOf ? army.spaceOf(type) : 1; }
@@ -931,7 +948,7 @@
 
       var nm = document.createElement('span');
       nm.className = 'coc-tile-name';
-      nm.textContent = t.name;
+      nm.textContent = t.name + (unitLevel(t.unit) > 1 ? ' Lv' + unitLevel(t.unit) : '');
       tile.appendChild(nm);
 
       var costEl = document.createElement('span');
@@ -959,6 +976,91 @@
     el('recruitClose').addEventListener('click', closeRecruitModal);
     recruitModalEl.addEventListener('pointerdown', function (e) { if (e.target === recruitModalEl) closeRecruitModal(); });
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !recruitModalEl.hidden) closeRecruitModal(); });
+  }
+
+  /* ---------- universities: spend gold to level up one troop type ---------- */
+  var unitModalEl = document.getElementById('unitModal');
+  var unitGridEl = document.getElementById('unitGrid');
+  var openUni = null; // placed university building whose panel is open
+
+  function openUniversity(b) {
+    var uni = byId[b && b.id];
+    if (!uni || !uni.university) return;
+    if (!isBuilt(b)) { toast(uni.name + ' is still being built'); return; }
+    openUni = b;
+    if (!unitModalEl) return;
+    unitModalEl.hidden = false;
+    renderUniversity();
+  }
+  function closeUniversity() { if (unitModalEl) unitModalEl.hidden = true; openUni = null; }
+
+  function renderUniversity() {
+    if (!unitModalEl || unitModalEl.hidden || !openUni) return;
+    var uni = byId[openUni.id];
+    if (!uni) { closeUniversity(); return; }
+    el('unitTitle').textContent = uni.name;
+    el('unitGold').textContent = Math.floor(gold).toLocaleString();
+    el('unitInfo').textContent = 'Each level adds +' + Math.round(UNIT_LEVEL_BONUS * 100) + '% HP and damage \u00b7 max level ' + MAX_UNIT_LEVEL;
+    var types = (uni.upgradeUnits || []).filter(function (t) { return !!army.def(t); });
+    unitGridEl.innerHTML = '';
+    types.forEach(function (t) {
+      var d = army.def(t), lv = unitLevel(t), isMax = lv >= MAX_UNIT_LEVEL;
+      var cost = isMax ? 0 : unitUpgradeCost(t);
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'coc-tile' + (isMax ? ' locked' : '');
+      tile.disabled = isMax || gold < cost;
+      tile.title = d.name + ' \u00b7 level ' + lv + (isMax ? ' (max)' : ' \u2192 ' + (lv + 1) + ' for ' + cost + ' gold');
+
+      var lvBadge = document.createElement('span');
+      lvBadge.className = 'coc-tile-ready';
+      lvBadge.textContent = 'Lv ' + lv;
+      tile.appendChild(lvBadge);
+
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 54;
+      var img = army.sprite(t);
+      if (img && img.naturalWidth) {
+        var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+        cx.imageSmoothingEnabled = false;
+        cx.drawImage(img, 0, 0, f, f, 0, 0, 54, 54);
+      }
+      tile.appendChild(cv);
+
+      var nm = document.createElement('span');
+      nm.className = 'coc-tile-name';
+      nm.textContent = d.name;
+      tile.appendChild(nm);
+
+      var costEl = document.createElement('span');
+      costEl.className = 'coc-tile-cost';
+      costEl.textContent = isMax ? 'MAX' : cost + 'g';
+      tile.appendChild(costEl);
+
+      if (!isMax) tile.addEventListener('click', function () { upgradeUnit(t); });
+      unitGridEl.appendChild(tile);
+    });
+  }
+
+  function upgradeUnit(type) {
+    var uni = openUni && byId[openUni.id];
+    if (!uni || (uni.upgradeUnits || []).indexOf(type) < 0) return;
+    if (!isUniversityDone(uni)) { toast('Build the ' + uni.name + ' first'); return; }
+    var lv = unitLevel(type);
+    if (lv >= MAX_UNIT_LEVEL) return;
+    var cost = unitUpgradeCost(type);
+    if (gold < cost) { toast('Not enough gold (' + cost + ' needed)'); return; }
+    gold -= cost;
+    unitLevels[type] = lv + 1;
+    save(); updateShop(); renderUniversity();
+    var d = army.def(type);
+    toast((d ? d.name : type) + ' is now level ' + (lv + 1) + '!');
+  }
+
+  if (unitModalEl) {
+    el('unitClose').addEventListener('click', closeUniversity);
+    unitModalEl.addEventListener('pointerdown', function (e) { if (e.target === unitModalEl) closeUniversity(); });
+    window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !unitModalEl.hidden) closeUniversity(); });
   }
 
   /* Finish trained units (also those completed while the game was closed). */
@@ -1182,7 +1284,7 @@
   function isFunctional(b) {
     if (!b) return false;
     if (typeof b.functional === 'boolean') return b.functional;
-    return !!(b.townHall || b.farm || b.house || b.cannon || b.archerTower || b.wall || b.train || b.troops || b.bank);
+    return !!(b.townHall || b.farm || b.house || b.cannon || b.archerTower || b.wall || b.train || b.troops || b.bank || b.university);
   }
 
   /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
@@ -2023,7 +2125,7 @@
     var hit = b.hitT > 0 && now - b.hitT < HIT_BAR_MS; // HP only shows while the building is taking damage
     if (isWall(b.id)) { // walls stay clean: a small bar appears only while a wall is being attacked
       if (!hit) return;
-      var wmax = maxHp(b.id), whp = hpOf(b), wp = G.tileCenter(b.x, b.y), wpct = whp / wmax;
+      var wmax = b.max || maxHp(b.id), whp = b.max ? Math.max(0, b.hp) : hpOf(b), wp = G.tileCenter(b.x, b.y), wpct = whp / wmax;
       c.save();
       bar(c, wp.cx, wp.cy - window.Wall.HEIGHT - 14, 34, 7, wpct, wpct > 0.5 ? '#5fd35a' : wpct > 0.25 ? '#f0c13a' : '#e5483c', '');
       c.restore();
@@ -2032,7 +2134,8 @@
     var o = spriteOrigin(b.x, b.y, b.id);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
-    var max = maxHp(b.id, b.lvl), hp = hpOf(b), pct = hp / max;
+    // in battle b.max includes the bot HP boost; hpOf() would cap at the unboosted max and freeze the bar at full
+    var max = b.max || maxHp(b.id, b.lvl), hp = b.max ? Math.max(0, b.hp) : hpOf(b), pct = hp / max;
     c.save();
     if (hit) {
       bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
@@ -2938,6 +3041,7 @@
       return;
     }
     if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
+    if (!editing && hb && byId[hb.id] && byId[hb.id].university) { if (selected) selectBuilding(null); openUniversity(hb); return; }
     if (selected) selectBuilding(null);
     if (!editing && hb && byId[hb.id] && byId[hb.id].bank) {
       toast('Bank (+' + byId[hb.id].goldCap.toLocaleString() + ' gold storage). Gold ' + gold.toLocaleString() + ' / ' + goldCap().toLocaleString());
@@ -2987,7 +3091,7 @@
       } else if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
         var claimable = isFarm(hb.id) && farmPending(hb) >= 1;
-        overlay.style.cursor = isHall || trainOf(hb) || claimable || isGuildHall(hb.id) || byId[hb.id].bank ? 'pointer' : 'default';
+        overlay.style.cursor = isHall || trainOf(hb) || claimable || isGuildHall(hb.id) || byId[hb.id].bank || byId[hb.id].university ? 'pointer' : 'default';
         highlightBuilding(hb);
       } else if (tree) {
         overlay.style.cursor = 'pointer';
@@ -3053,6 +3157,7 @@
     autoSell = false;
     inv = {};
     builtInv = {};
+    unitLevels = {};
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) }];
     trees = [];
@@ -3077,6 +3182,7 @@
       return o;
     });
     invOut._army = army.save();
+    if (Object.keys(unitLevels).length) invOut._unitLv = Object.assign({}, unitLevels);
     return {
       gold: gold,
       grains: grains,
@@ -3209,6 +3315,13 @@
         }
       }
       army.load(data.inv && data.inv._army);
+      var savedLv = data.inv && data.inv._unitLv;
+      if (savedLv && typeof savedLv === 'object') {
+        Object.keys(savedLv).forEach(function (type) {
+          var lv = Math.floor(Number(savedLv[type]));
+          if (lv > 1 && army.def(type)) unitLevels[type] = Math.min(lv, MAX_UNIT_LEVEL);
+        });
+      }
       offlineRaids(Number(data.savedAt)); // bots raid the village if the player was away for an hour or more
     } catch (err) { newGame(); }
   }
@@ -3420,7 +3533,7 @@
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
-  var ATTACK_SLOW = 0.5;      // troops fight at half speed: half the damage per second and half the swing rate
+  var ATTACK_SLOW = 0.5;      // fallback damage factor for a troop with no attack set in game-config.js
   var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
   ARROW_IMG.src = (window.assetUrl || function (p) { return p; })('/images/units/arrow.png');
   /* Mage/Witch projectiles: 8 x 8 sheets of 64 px frames. The head points right in the art, so each
@@ -3441,10 +3554,20 @@
   var battleBtn = el('battleBtn'), foundEl = el('battleFound'), resultEl = el('battleResult');
   var hudEl = el('battleHud'), trayEl = el('battleTray');
 
-  /* A unit's fighting strength grows with what it cost to train. */
-  function unitStats(type) {
+  /* A unit's fighting strength grows with what it cost to train, then by its university level.
+     Pass level explicitly for troops that are not the player's own (guild defenders, opponents). */
+  function unitStats(type, level) {
     var d = army.def(type) || { cost: 50, speed: 2 };
-    return { hp: 80 + d.cost * 1.5, dps: (10 + d.cost * 0.2) * ATTACK_SLOW, range: RANGED[type] || 1.5, speed: d.speed };
+    var lv = level == null ? unitLevel(type) : Math.max(1, Math.min(MAX_UNIT_LEVEL, Math.floor(Number(level)) || 1));
+    var mul = 1 + UNIT_LEVEL_BONUS * (lv - 1);
+    var every = d.attackSpeed || 1; // hp, attack and attackSpeed come from game-config.js (troops)
+    return {
+      hp: Math.round((d.hp || 80 + d.cost * 1.5) * mul),
+      hit: (d.attack || (10 + d.cost * 0.2) * ATTACK_SLOW * every) * mul, // damage per attack
+      every: every, // seconds between attacks
+      range: RANGED[type] || 1.5,
+      speed: d.speed
+    };
   }
 
   function footDist(x, y, b) {
@@ -3859,7 +3982,7 @@
           cx.imageSmoothingEnabled = false;
           cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
         }
-        label.textContent = (army.def(t) ? army.def(t).name : t) + ' x' + c[t];
+        label.textContent = (army.def(t) ? army.def(t).name : t) + (unitLevel(t) > 1 ? ' Lv' + unitLevel(t) : '') + ' x' + c[t];
       }
       card.appendChild(cv); card.appendChild(label);
       card.addEventListener('click', function () { battle.sel = t; renderTray(); });
@@ -3867,11 +3990,11 @@
     });
   }
 
-  function spawnBattleUnit(type, x, y) {
+  function spawnBattleUnit(type, x, y, level) {
     if (!battle || !army.def(type)) return;
-    var st = unitStats(type);
+    var st = unitStats(type, level);
     battle.units.push({ type: type, x: x, y: y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
-      dps: st.dps, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+      hit: st.hit, every: st.every, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
     battle.used++;
   }
 
@@ -3890,7 +4013,7 @@
         for (var k = 0; k < g[t]; k++) {
           if (!window.GuildTroops.use(t)) continue;
           var ang = i * 2.4, r = i ? 0.25 + 0.2 * Math.sqrt(i) : 0;
-          spawned.push({ type: t, x: tile.x + Math.cos(ang) * r, y: tile.y + Math.sin(ang) * r });
+          spawned.push({ type: t, x: tile.x + Math.cos(ang) * r, y: tile.y + Math.sin(ang) * r, lv: 1 });
           i++;
         }
       });
@@ -3899,10 +4022,10 @@
       toast('Guild Hall troops deployed!');
     } else {
       if (!army.take(battle.sel)) return;
-      spawned.push({ type: battle.sel, x: tile.x, y: tile.y });
+      spawned.push({ type: battle.sel, x: tile.x, y: tile.y, lv: unitLevel(battle.sel) });
     }
     updatePop();
-    spawned.forEach(function (s) { spawnBattleUnit(s.type, s.x, s.y); });
+    spawned.forEach(function (s) { spawnBattleUnit(s.type, s.x, s.y, s.lv); });
     if (!battle.started) {
       battle.started = true;
       battle.startWall = Date.now();
@@ -3927,13 +4050,14 @@
       window.Game.emitRaid(battle.defenderId, { kind: 'banner', raidId: battle.raidId, x: tile.x, y: tile.y });
     }
     spawned.forEach(function (s) {
-      var ev = { type: s.type, x: s.x, y: s.y, ms: Math.max(0, Date.now() - battle.startWall) };
+      var ev = { type: s.type, x: s.x, y: s.y, lv: s.lv, ms: Math.max(0, Date.now() - battle.startWall) };
       battle.events.push(ev);
       if (live) {
         window.Game.emitRaid(battle.defenderId, {
           kind: 'deploy',
           raidId: battle.raidId,
           type: s.type,
+          lv: s.lv,
           x: s.x,
           y: s.y,
           ms: ev.ms
@@ -3991,22 +4115,27 @@
     return shot;
   }
 
+  /* True on the frame a troop attacks. The attack animation plays once, then it waits. */
+  function readyShot(u, now) {
+    var ready = now - (u.shotAt || 0) >= u.every * 1000;
+    if (ready) { u.shotAt = now; u.t = 0; if (!SHOTS[u.type]) window.Sfx.play(u.type); } // Mage/Witch sound with the projectile
+    u.attacking = u.t < army.attackPeriod(u.type);
+    return ready;
+  }
+
   /* One troop fighting another troop (attackers vs Guild Hall defenders, both ways). */
   function hitUnit(a, foe, dt, now) {
-    a.path = null; a.moving = false; a.attacking = true;
-    var swing = Math.floor(a.t / (army.attackPeriod(a.type) / ATTACK_SLOW));
-    if (swing !== a.swing) { a.swing = swing; if (!SHOTS[a.type]) window.Sfx.play(a.type); } // Mage/Witch sound with the projectile
+    a.path = null; a.moving = false;
+    var fire = readyShot(a, now);
     var dx = foe.x - a.x, dy = foe.y - a.y;
     if (dx || dy) a.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
-    foe.hp -= a.dps * dt;
+    if (fire) foe.hp -= a.hit;
     if (foe.hp <= 0) { foe.hp = 0; if (!foe.diedAt) foe.diedAt = now; }
     if (a.range > 2) {
-      if (now - a.fxT > 450) {
-        a.fxT = now;
+      if (fire) {
         battle.fx.push(shotFx(a.type, a.x, a.y, foe.x, foe.y, now, a.guild ? '#ffd36a' : '#9fe0ff'));
       }
-    } else if (now - a.fxT > 380) {
-      a.fxT = now;
+    } else if (fire) {
       battle.fx.push({ k: 'spark', b: { x: foe.x, y: foe.y, h: 36 }, t: now });
     }
   }
@@ -4040,9 +4169,9 @@
       toast(battle.spectate ? 'Your Guild Hall troops are coming out to defend!' : 'Guild Hall troops are coming out to defend!');
     }
     if (gd.out && gd.queue.length && now >= gd.nextAt) {
-      var t = gd.queue.shift(), st = unitStats(t.unit), at = tileNextTo(hall, g);
+      var t = gd.queue.shift(), st = unitStats(t.unit, 1), at = tileNextTo(hall, g); // donated guild troops use base stats
       gd.units.push({ guild: true, id: t.id || null, type: t.unit, x: at.x, y: at.y, dir: 0, path: null, pathAt: 0, t: 0,
-        hp: st.hp, max: st.hp, dps: st.dps, range: st.range, speed: st.speed, moving: false, attacking: false, fxT: 0 });
+        hp: st.hp, max: st.hp, hit: st.hit, every: st.every, range: st.range, speed: st.speed, moving: false, attacking: false, fxT: 0 });
       gd.nextAt = now + GUILD_RELEASE_MS;
     }
 
@@ -4198,7 +4327,7 @@
       var elapsed = now - b.replayStart;
       while (b.replayQueue.length && (b.replayQueue[0].ms || 0) <= elapsed) {
         var ev = b.replayQueue.shift();
-        spawnBattleUnit(ev.type, ev.x, ev.y);
+        spawnBattleUnit(ev.type, ev.x, ev.y, ev.lv);
       }
     }
     if (b.started && now >= b.endsAt) { endBattle("Time's up!"); return; }
@@ -4225,18 +4354,16 @@
       if (!t) return;
       u.t += dt;
       if (footDist(u.x, u.y, t) <= u.range + 0.05) {
-        u.path = []; u.moving = false; u.attacking = true;
-        var swing = Math.floor(u.t / (army.attackPeriod(u.type) / ATTACK_SLOW)); // one sound per attack animation
-        if (swing !== u.swing) { u.swing = swing; if (!SHOTS[u.type]) window.Sfx.play(u.type); } // Mage/Witch sound with the projectile
-        t.hitT = now; // the building shakes while it is being hit
-        if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
+        u.path = []; u.moving = false;
+        var fire = readyShot(u, now);
+        if (fire) t.hitT = now; // the building shakes when it is hit
+        if (u.range <= 2 && fire) { b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
         u.dir = (Math.round(Math.atan2(((t.x + midOf(t) - u.x) - (t.y + midOf(t) - u.y)) * 2, (t.x + midOf(t) - u.x) + (t.y + midOf(t) - u.y)) / (Math.PI / 4)) + 8) % 8;
         var wasAlive = t.hp > 0;
-        t.hp -= u.dps * dt;
+        if (fire) t.hp -= u.hit;
         if (t.hp <= 0) t.hp = 0;
         if (wasAlive && t.hp <= 0) window.Sfx.play('building_destruction'); // once, when this building falls
-        if (u.range > 2 && now - u.fxT > 450) {
-          u.fxT = now;
+        if (u.range > 2 && fire) {
           b.fx.push(shotFx(u.type, u.x, u.y, t.x + midOf(t), t.y + midOf(t), now));
         }
         return;
@@ -4689,7 +4816,7 @@
     updateScore();
     octx.clearRect(0, 0, W, H);
     if (opts.live && opts.events && opts.events.length) {
-      opts.events.forEach(function (ev) { spawnBattleUnit(ev.type, ev.x, ev.y); });
+      opts.events.forEach(function (ev) { spawnBattleUnit(ev.type, ev.x, ev.y, ev.lv); });
     }
     drawBuildings();
   }
@@ -4712,9 +4839,9 @@
         spectateBannerEl.hidden = false;
       }
     } else if (msg.kind === 'deploy' && incomingRaid && incomingRaid.raidId === msg.raidId) {
-      incomingRaid.events.push({ type: msg.type, x: msg.x, y: msg.y, ms: msg.ms || 0 });
+      incomingRaid.events.push({ type: msg.type, x: msg.x, y: msg.y, lv: msg.lv, ms: msg.ms || 0 });
       if (battle && battle.spectate && battle.live && battle.raidId === msg.raidId) {
-        spawnBattleUnit(msg.type, msg.x, msg.y);
+        spawnBattleUnit(msg.type, msg.x, msg.y, msg.lv);
       }
     } else if (msg.kind === 'banner' && incomingRaid && incomingRaid.raidId === msg.raidId) {
       incomingRaid.banner = { x: msg.x, y: msg.y };
@@ -4888,6 +5015,8 @@
       if (treeConfirmCoinEl) treeConfirmCoinEl.outerHTML = coinHTML();
       var recruitCoinEl = document.getElementById('recruitCoin');
       if (recruitCoinEl) recruitCoinEl.outerHTML = coinHTML();
+      var unitCoinEl = document.getElementById('unitCoin');
+      if (unitCoinEl) unitCoinEl.outerHTML = coinHTML();
       return fetch('/api/buildings');
     })
     .then(function (r) { return r.json(); })
