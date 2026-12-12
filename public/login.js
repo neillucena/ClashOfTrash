@@ -5,12 +5,72 @@
   var tabLogin = $('tabLogin'), tabSignup = $('tabSignup'), userRow = $('userRow');
   var fUser = $('user'), fEmail = $('email'), fPass = $('pass');
   var msg = $('msg'), submit = $('submit');
+  var remember = $('remember'), savedList = $('savedList'), savedEmpty = $('savedEmpty');
   var mode = 'login';
   var sb = null;
   var reason = '';
   try { reason = new URLSearchParams(location.search).get('reason') || ''; } catch (e) { /* very old browser */ }
 
   function say(t, err) { msg.textContent = t || ''; msg.classList.toggle('err', !!err); }
+
+  /* Saved accounts live in this device's localStorage as { email, password, name }.
+     The list on the right shows only the display name (name), never the email or password. */
+  var SAVED_KEY = 'cot.savedAccounts';
+
+  function loadSaved() {
+    try {
+      var list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(function (a) { return a && a.email && a.password; }) : [];
+    } catch (e) { return []; }
+  }
+  function storeSaved(list) {
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked or full */ }
+  }
+  function rememberAccount(email, password, name) {
+    var list = loadSaved(), key = email.toLowerCase(), i;
+    for (i = 0; i < list.length; i++) if (list[i].email.toLowerCase() === key) break;
+    var old = list[i];
+    var entry = { email: email, password: password, name: name || (old && old.name) || '' };
+    if (old) list[i] = entry; else list.push(entry);
+    storeSaved(list);
+    renderSaved();
+  }
+  function forgetAccount(email) {
+    var key = email.toLowerCase();
+    storeSaved(loadSaved().filter(function (a) { return a.email.toLowerCase() !== key; }));
+    renderSaved();
+  }
+  function renderSaved() {
+    var list = loadSaved();
+    savedList.textContent = '';
+    savedEmpty.hidden = list.length > 0;
+    list.forEach(function (a) {
+      var li = document.createElement('li');
+      li.className = 'saved-item';
+      var pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'pick';
+      pick.textContent = a.name || 'Unnamed chief';
+      pick.addEventListener('click', function () {
+        setMode('login');
+        fEmail.value = a.email;
+        fPass.value = a.password;
+        remember.checked = true;
+        say('');
+        submit.focus();
+      });
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '\u00d7';
+      del.title = 'Remove this saved account';
+      del.setAttribute('aria-label', 'Remove ' + (a.name || 'saved account'));
+      del.addEventListener('click', function () { forgetAccount(a.email); });
+      li.appendChild(pick);
+      li.appendChild(del);
+      savedList.appendChild(li);
+    });
+  }
 
   /* Where to go after logging in: /admin passes ?next=/admin. Only same-site paths are allowed. */
   function nextUrl() {
@@ -39,6 +99,7 @@
   submit.addEventListener('click', function () {
     if (!sb) { say('Accounts are not set up on this server yet.', true); return; }
     var email = fEmail.value.trim(), pass = fPass.value, name = fUser.value.trim();
+    var saveIt = remember.checked;
     if (!email || pass.length < 6) { say('Enter an email and a password of at least 6 characters.', true); return; }
     if (mode === 'signup' && !name) { say('Choose a username.', true); return; }
 
@@ -52,11 +113,13 @@
       submit.disabled = false;
       if (r.error) { say(r.error.message, true); return; }
       if (mode === 'signup' && !r.data.session) {
+        if (saveIt) rememberAccount(email, pass, name);
         setMode('login');
         say('Village founded! Confirm the link we emailed you, then log in.');
         return;
       }
       var u = r.data.user || (r.data.session && r.data.session.user);
+      if (saveIt) rememberAccount(email, pass, (u && u.user_metadata && u.user_metadata.username) || (mode === 'signup' ? name : ''));
       if (!u) { location.replace(nextUrl()); return; }
       /* Claim this login as the account's only active session. The next login replaces the
          id in user metadata, and the older device sees the change and signs itself out. */
@@ -102,5 +165,6 @@
     .catch(function () { say('Could not reach the server.', true); });
 
   setMode('login');
+  renderSaved();
   if (reason) say('This account was opened on another device, so this one was signed out. Log in here to continue.', true);
 })();

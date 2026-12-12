@@ -49,6 +49,44 @@
     .card { width: min(420px, 100%); overflow: hidden; flex: none; }
     .logo, footer { flex: none; }
 
+    /* Login card with the saved-accounts box on its right; wraps underneath on narrow screens. */
+    .stage { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 16px; width: 100%; }
+    .saved { width: min(240px, 100%); flex: none; overflow: hidden; }
+    .saved h2 {
+      margin: 0;
+      padding: 12px 14px 10px;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: 18px;
+      color: #fff;
+      text-shadow: var(--stroke-sm);
+      background: linear-gradient(var(--wood-300), var(--wood-500));
+      border-bottom: 3px solid var(--outline);
+    }
+    .saved-list { list-style: none; margin: 0; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .saved-empty { padding: 14px; font-size: 14px; line-height: 1.4; color: var(--ink); opacity: 0.7; }
+    .saved-empty[hidden] { display: none; }
+    .saved-item { display: flex; gap: 6px; }
+    .saved-item button { font-family: var(--display); cursor: pointer; border: 2px solid var(--outline); border-radius: 10px; }
+    .saved-item .pick {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 10px;
+      font-size: 16px;
+      text-align: left;
+      color: var(--ink);
+      background: var(--parch);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .saved-item .pick:hover { filter: brightness(1.06); }
+    .saved-item .del { flex: none; width: 36px; font-size: 18px; line-height: 1; color: #fff; background: var(--wood-700); }
+    .saved-item .del:hover { filter: brightness(1.2); }
+
+    label.remember { flex-direction: row; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
+    label.remember input { width: 20px; height: 20px; margin: 0; flex: none; cursor: pointer; }
+
     .tabs { display: flex; gap: 6px; padding: 12px 12px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
     .tabs button {
       flex: 1;
@@ -88,7 +126,9 @@
         padding-bottom: calc(10px + var(--safe-b));
       }
       .logo { grid-column: 1; grid-row: 1 / span 2; font-size: clamp(44px, 24vh, 96px); }
-      .card { grid-column: 2; grid-row: 1; align-self: center; width: min(400px, 100%); }
+      .stage { grid-column: 2; grid-row: 1; align-self: center; gap: 8px; }
+      .card { width: min(400px, 100%); }
+      .saved-list { max-height: 90px; }
       footer { grid-column: 2; grid-row: 2; align-self: start; font-size: 12px; }
       .tabs { padding: 8px 10px 0; }
       .tabs button { padding: 6px 6px 5px; font-size: 16px; }
@@ -105,6 +145,7 @@
 <body>
   <h1 class="logo">Clash<small>of</small>Trash</h1>
 
+  <div class="stage">
   <main class="card panel">
     <div class="tabs" role="tablist">
       <button type="button" class="active" id="tabLogin" role="tab">Log in</button>
@@ -120,10 +161,18 @@
       <label>Password
         <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
       </label>
+      <label class="remember"><input type="checkbox" id="remember"> Save this account</label>
       <div class="msg" id="msg" role="status"></div>
       <button type="button" class="btn primary" id="submit">Enter village</button>
     </form>
   </main>
+
+  <aside class="saved panel" aria-label="Saved accounts">
+    <h2>Saved accounts</h2>
+    <p class="saved-empty" id="savedEmpty">No saved accounts yet. Tick “Save this account” when you log in.</p>
+    <ul class="saved-list" id="savedList"></ul>
+  </aside>
+  </div>
 
   <footer>Your gold, grains and buildings are saved to your account.</footer>
 
