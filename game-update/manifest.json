@@ -1,5 +1,5 @@
 {
- "version": "63493f19",
+ "version": "57d2b430",
  "files": {
   "announce.js": {
    "sha256": "8e6b21653a429c496f44b72885dd1576b06edbdc5420beb1dbf42d4b706e1e44",
@@ -466,8 +466,8 @@
    "size": 26456
   },
   "login.html": {
-   "sha256": "45478292c01332ff6903eec4aabf4c5b3cb9f3bb14a305cb8fb7da60f84162fd",
-   "size": 6010
+   "sha256": "73dd6951df483123791706c3df1e521802296fb25407df5691a6ca871b7dc36f",
+   "size": 8271
   },
   "login.js": {
    "sha256": "7659eff30dba3ec8d68090672d1d842d0c16814402abd6876e8af271c44454c6",
