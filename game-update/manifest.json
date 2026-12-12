@@ -1,6 +1,6 @@
 {
- "version": "c58d2e65",
- "title": "Universities and Protection shields",
+ "version": "431910db",
+ "title": "Level 2 Walls",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "8490653e387cedbc9602a96c5f201379763f5539bd97bfa30731d70d029ef78c",
-   "size": 42986
+   "sha256": "4e96e9c97f79247441efce1a7686190bd652e4bd37f5114bc20836663030b06b",
+   "size": 43125
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -71,8 +71,8 @@
    "size": 64412
   },
   "game.js": {
-   "sha256": "f0d30889e54e56e81402196dc235272985fc03102e211c41c5b12ca727b980ca",
-   "size": 236547
+   "sha256": "0368f5994b1160c90171b8ba763b37136b97968b90a2b4a92696a4a48369ff97",
+   "size": 244793
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -487,7 +487,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "63e7ce51963af922d520318f619a26cec07a6702d14b3dc22dd08a5db3280f92",
+   "sha256": "820f776ac7700e022215e6c0d4a7715bb587f1e73d2ad48f4237503250229850",
    "size": 28280
   },
   "leaderboard.js": {
@@ -503,8 +503,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "ee65469ec563fd2fc634711b73e26aa147308aa5e62cfab487aa17b4abdbf038",
-   "size": 6374
+   "sha256": "ff68d377b790c17cf0284216bf50e7ac5d51471a9bd4f3e32cfa704f3eca9f16",
+   "size": 7194
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -579,15 +579,15 @@
    "size": 110797
   },
   "wall.js": {
-   "sha256": "ccbab5c3d84c926cc917f892233a18c5d7e4fbe81d802a337027e5746d7d5cf9",
-   "size": 6179
+   "sha256": "d1e9c7cb59c3650aa2b37deb005ee4b6e2ddbf1c449076fd632b0aebc2dfccda",
+   "size": 22450
   },
   "zoom.js": {
    "sha256": "2a385715639ab1f5f0a9f34776a30e8101e196e33096a48c5b0a2a8cdcd7e020",
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "c89e0c84bd07343e30937831aa4f0469c36a5ff639be828728fcab30341affd0",
+   "sha256": "c4a982735873c217a76ad3cf7c5c4c46c32ff7c4e9abe679f5c12c3adfa4b4be",
    "size": 23
   }
  }

@@ -271,6 +271,11 @@
     builtInv[id] = Math.max(0, Math.min(inv[id] || 0, (builtInv[id] || 0) + d));
     if (!builtInv[id]) delete builtInv[id];
   }
+  /* Level 2 walls that go back to the tray stay level 2 when they are placed again. */
+  function wallItemId() { var w = catalog.filter(function (c) { return c.wall; })[0]; return w ? w.id : null; }
+  function stashWallLvl(b) { if (b && isWall(b.id) && lvlOf(b) > 1) wallInv2++; }
+  function takeWallLvl(id) { if (isWall(id) && wallInv2 > 0) { wallInv2--; return 2; } return 1; }
+  function storedLvl2Walls() { var id = wallItemId(); return Math.max(0, Math.min(wallInv2, id ? inv[id] || 0 : 0)); }
   function takeBuiltFlag(id) {
     if (!(builtInv[id] > 0)) return false;
     builtInv[id]--;
@@ -691,6 +696,7 @@
   var masks = {};        // id -> ImageData (for click hit-testing)
   var inv = {};          // id -> number of paid-for buildings not placed yet
   var builtInv = {};     // id -> how many in inv were already built before being stored in Edit mode
+  var wallInv2 = 0;      // how many of the stored walls are level 2 (so storing an upgraded wall does not waste the upgrade)
   var placed = [];       // [{uid, id, x, y}]
   var trees = [];        // [{x, y, v, cutAt?}] auto-grown scenery, 1x1 tile each
   var treeNextAt = 0;    // timestamp when the next tree will auto-grow
@@ -1397,25 +1403,28 @@
   function refreshWalls() {
     wallSet = {};
     placed.forEach(function (b) {
-      if (isWall(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) wallSet[b.x + ',' + b.y] = true;
+      if (isWall(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) wallSet[b.x + ',' + b.y] = lvlOf(b); // value = wall level
     });
   }
-  function drawWall(c, x, y, alpha, set) {
+  /* lvl: this wall's level (1 or 2). The neighbours' levels come from wallSet ("x,y" -> level, or true = level 1). */
+  function drawWall(c, x, y, alpha, set, lvl) {
     var s = set || wallSet, p = G.tileCenter(x, y);
     window.Wall.draw(c, p.cx, p.cy, {
-      px: !!s[(x + 1) + ',' + y], nx: !!s[(x - 1) + ',' + y],
-      py: !!s[x + ',' + (y + 1)], ny: !!s[x + ',' + (y - 1)]
-    }, alpha);
+      px: s[(x + 1) + ',' + y] || 0, nx: s[(x - 1) + ',' + y] || 0,
+      py: s[x + ',' + (y + 1)] || 0, ny: s[x + ',' + (y - 1)] || 0
+    }, alpha, lvl || 1);
   }
   /* A click/hover on a wall: its ground diamond or the post standing on it. */
   function wallHit(b, p) {
     var c = G.tileCenter(b.x, b.y), dx = Math.abs(p.x - c.cx), dy = p.y - c.cy;
     return dx / (TW / 2) + Math.abs(dy) / (TH / 2) <= 1 || (dx <= 10 && dy <= 0 && dy >= -window.Wall.HEIGHT);
   }
+  /* The level 2 wall art decodes after the page loads: repaint the village once it is ready. */
+  window.Wall.onReady = function () { drawBuildings(); };
 
   /* pose (cannons only): { dir: sheet row, frame: sheet column } */
-  function drawSprite(c, id, x, y, alpha, pose) {
-    if (isWall(id)) { drawWall(c, x, y, alpha); return; }
+  function drawSprite(c, id, x, y, alpha, pose, lvl) {
+    if (isWall(id)) { drawWall(c, x, y, alpha, null, lvl); return; }
     var img = getArt(id), sx = 0, sy = 0;
     if (isCannon(id)) {
       if (!cannonSheet) cannonSheet = loadSheet('/images/cannon-anim.png');
@@ -1904,7 +1913,8 @@
 
   /* What is stopping this upgrade right now ('' when nothing). */
   function upgradeProblem(b, u) {
-    return playerLevel() < u.playerLevel ? 'Needs player level ' + u.playerLevel
+    return u.needTownHall > 1 && townHallLevel() < u.needTownHall ? 'Needs Town Hall level ' + u.needTownHall
+      : playerLevel() < u.playerLevel ? 'Needs player level ' + u.playerLevel
       : gold < u.gold ? 'Need ' + u.gold.toLocaleString() + ' gold'
       : grains < u.grains ? 'Need ' + u.grains.toLocaleString() + ' grains'
       : u.seconds > 0 && buildersFree() <= 0 ? 'No free builder' : '';
@@ -1943,6 +1953,9 @@
     }
     var unlocks = catalog.filter(function (c) { return c.functional && (d.townHall ? c.needTownHall === lv + 1 : c.needGuildHall === lv + 1); })
       .map(function (c) { return c.name; });
+    if (d.townHall) catalog.forEach(function (c) { // wall upgrades that this Town Hall level opens
+      (c.wall && c.upgrades || []).forEach(function (wu, i) { if (wu.needTownHall === lv + 1) unlocks.push('Level ' + (i + 2) + ' ' + c.name + 's'); });
+    });
     card.innerHTML =
       '<div style="font-size:22px;color:#f2c14e;text-align:center">Upgrade ' + d.name + '</div>' +
       '<div style="text-align:center;margin:4px 0 10px;font-size:16px">Level ' + lv + ' \u2192 <b style="color:#9fe87a">Level ' + (lv + 1) + '</b></div>' +
@@ -1994,9 +2007,99 @@
   }
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && upgradeEl) closeUpgrade(); });
 
+  /* ---------- walls: level 2 (stone pillars + spiked plank panels) ----------
+     Needs Town Hall level 2 (game-config.js: Wall > upgrades). A wall upgrades instantly and needs no builder.
+     Tap a wall to upgrade that one, or every wall of the same level at once. The price is per wall. */
+  var wallUpEl = null;
+
+  function wallUpgradable(b) { return !!b && isWall(b.id) && !b.wrecked && isBuilt(b) && !!nextUpgrade(b); }
+  function closeWallUpgrade() { if (wallUpEl) { wallUpEl.remove(); wallUpEl = null; } }
+
+  /* What stops upgrading n walls right now ('' when nothing). */
+  function wallUpgradeProblem(u, n) {
+    return u.needTownHall > 1 && townHallLevel() < u.needTownHall ? 'Needs Town Hall level ' + u.needTownHall
+      : playerLevel() < u.playerLevel ? 'Needs player level ' + u.playerLevel
+      : gold < u.gold * n ? 'Need ' + (u.gold * n).toLocaleString() + ' gold'
+      : grains < u.grains * n ? 'Need ' + (u.grains * n).toLocaleString() + ' grains' : '';
+  }
+
+  function upgradeWalls(list) {
+    list = list.filter(wallUpgradable);
+    var u = list.length && nextUpgrade(list[0]);
+    if (!u || battle || visit) return;
+    var n = list.length, why = wallUpgradeProblem(u, n);
+    if (why) { toast(why); return; }
+    gold -= u.gold * n;
+    grains -= u.grains * n;
+    addXp(Math.floor(u.gold * n / 10));
+    list.forEach(finishUpgrade); // instant: level + 1 and full hit points
+    closeWallUpgrade();
+    save(); updateShop(); updateHud(); drawBuildings();
+    toast((n === 1 ? 'Wall is' : n + ' walls are') + ' now level ' + lvlOf(list[0]) + '!');
+  }
+
+  /* Little preview: two wall pieces joined, drawn with the real wall art. */
+  function wallPreview(lvl) {
+    var cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 96;
+    cv.style.cssText = 'width:128px;height:96px;';
+    var c = cv.getContext('2d');
+    window.Wall.draw(c, 48, 56, { px: lvl, nx: 0, py: 0, ny: 0 }, undefined, lvl);
+    window.Wall.draw(c, 80, 72, { px: 0, nx: lvl, py: 0, ny: 0 }, undefined, lvl);
+    return cv;
+  }
+
+  function openWallUpgrade(b) {
+    if (battle || visit || !wallUpgradable(b)) return;
+    var u = nextUpgrade(b), lv = lvlOf(b);
+    if (u.needTownHall > 1 && townHallLevel() < u.needTownHall) { toast('Level ' + (lv + 1) + ' walls need Town Hall level ' + u.needTownHall); return; }
+    closeWallUpgrade();
+    var same = placed.filter(function (w) { return wallUpgradable(w) && lvlOf(w) === lv; });
+    var n = same.length, d = byId[b.id];
+    wallUpEl = document.createElement('div');
+    wallUpEl.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;';
+    wallUpEl.addEventListener('pointerdown', function (e) { if (e.target === wallUpEl) closeWallUpgrade(); });
+    var card = document.createElement('div');
+    card.style.cssText = 'max-width:340px;width:100%;background:#2b2118;color:#fff;border:3px solid #f2c14e;border-radius:14px;padding:18px;font-family:' + FONT + ';';
+    card.innerHTML =
+      '<div style="font-size:22px;color:#f2c14e;text-align:center">Upgrade ' + d.name + 's</div>' +
+      '<div style="text-align:center;margin:4px 0 6px;font-size:16px">Level ' + lv + ' \u2192 <b style="color:#9fe87a">Level ' + (lv + 1) + '</b></div>' +
+      '<div class="wallPrev" style="display:flex;justify-content:center;align-items:center;gap:8px"></div>' +
+      '<div style="font-size:15px;line-height:1.5;margin-top:6px">' +
+        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Hit points</span><span>' + maxHp(b.id, lv).toLocaleString() + ' \u2192 <b style="color:#9fe87a">' + u.hp.toLocaleString() + '</b></span></div>' +
+        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Time</span><span>Instant</span></div>' +
+        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Cost per wall</span><span>' + coinHTML() + u.gold.toLocaleString() + ' ' + grainHTML() + u.grains.toLocaleString() + '</span></div>' +
+      '</div>';
+    var prev = card.querySelector('.wallPrev'), arrow = document.createElement('span');
+    arrow.textContent = '\u2192'; arrow.style.cssText = 'font-size:22px;color:#9fe87a';
+    prev.appendChild(wallPreview(lv)); prev.appendChild(arrow); prev.appendChild(wallPreview(lv + 1));
+    var btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:14px;';
+    var btnCss = 'padding:9px 16px;font-family:inherit;font-size:16px;border:0;border-radius:10px;cursor:pointer;';
+    function addBtn(label, list, bg) {
+      var why = wallUpgradeProblem(u, list.length), btn = document.createElement('button');
+      btn.style.cssText = btnCss + 'background:' + bg + ';color:#2b2118;' + (why ? 'opacity:.55;' : '');
+      btn.innerHTML = why ? why : label + ' (' + coinHTML() + (u.gold * list.length).toLocaleString() + ' ' + grainHTML() + (u.grains * list.length).toLocaleString() + ')';
+      btn.disabled = !!why;
+      btn.addEventListener('click', function () { upgradeWalls(list); });
+      btns.appendChild(btn);
+    }
+    addBtn('Upgrade this wall', [b], '#f2c14e');
+    if (n > 1) addBtn('Upgrade all ' + n + ' walls', same, '#9fe87a');
+    var cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    cancel.style.cssText = btnCss + 'background:#5a4a3a;color:#fff;';
+    cancel.addEventListener('click', closeWallUpgrade);
+    btns.appendChild(cancel);
+    card.appendChild(btns);
+    wallUpEl.appendChild(card);
+    document.body.appendChild(wallUpEl);
+  }
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wallUpEl) closeWallUpgrade(); });
+
   /* The blue "Lv N" pill floating over a Town Hall / Guild Hall that can be upgraded (grey while you cannot afford it yet). */
   function upgradeBadgeRect(b) {
-    if (editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null;
+    if (isWall(b.id) || editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null; // walls have their own popup (tap a wall)
     var o = spriteOrigin(b.x, b.y, b.id);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var top = o.y + artTop(b.id) * scaleOf(b.id);
@@ -2434,7 +2537,7 @@
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
         if (d.b.wrecked) drawWreck(ctx, d.b);
-        else if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y);
+        else if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y, undefined, undefined, lvlOf(d.b));
       } else if (d.draw) {
         d.draw(ctx);
       } else {
@@ -2499,7 +2602,7 @@
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
       if (rangeOf(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
       if (drag.building && drag.building.wrecked) { octx.save(); octx.globalAlpha = ok ? 0.9 : 0.55; drawWreck(octx, { id: drag.id, x: drag.tile.x, y: drag.tile.y }); octx.restore(); }
-      else drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55);
+      else drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55, undefined, drag.building ? lvlOf(drag.building) : 1);
     } else if (hover) {
       var c = G.tileCenter(hover.x, hover.y);
       G.diamondPath(octx, c.cx, c.cy, 1);
@@ -2793,6 +2896,7 @@
       var wasBuilt = !isBuilding(drag.building);
       placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
       addInv(drag.id, 1); // back into storage (already paid for)
+      stashWallLvl(drag.building); // an upgraded wall stays upgraded
       if (wasBuilt) addBuiltInv(drag.id, 1);
       if (drag.building.queue) gold += drag.building.queue.length * trainOf(drag.building).cost;
       syncBuilders();
@@ -2804,6 +2908,8 @@
           var alreadyBuilt = takeBuiltFlag(drag.id);
           if (!alreadyBuilt && needsBuilder(drag.id) && buildersFree() <= 0) return;
           var w = { uid: nextUid++, id: drag.id, x: t.x, y: t.y, hp: maxHp(drag.id) };
+          var wl = takeWallLvl(drag.id); // a stored level 2 wall comes back as level 2
+          if (wl > 1) { w.lvl = wl; w.hp = maxHp(w.id, wl); }
           if (!alreadyBuilt) { startBuild(w); unbuiltTrail++; }
           else builtTrail++;
           placed.push(w);
@@ -2825,6 +2931,8 @@
         } else {
           if (isAlreadyBuilt) takeBuiltFlag(drag.id);
           var nb = { uid: nextUid++, id: drag.id, x: drag.tile.x, y: drag.tile.y, hp: maxHp(drag.id) };
+          var nl = takeWallLvl(drag.id); // a stored level 2 wall comes back as level 2
+          if (nl > 1) { nb.lvl = nl; nb.hp = maxHp(nb.id, nl); }
           if (!isAlreadyBuilt) startBuild(nb);
           else if (isFarm(nb.id)) nb.grainAt = Date.now();
           placed.push(nb);
@@ -3014,6 +3122,7 @@
       if (!wallSel[b.uid]) return true;
       var wasBuilt = !isBuilding(b);
       addInv(b.id, 1);
+      stashWallLvl(b); // an upgraded wall stays upgraded
       if (wasBuilt) addBuiltInv(b.id, 1);
       n++;
       return false;
@@ -3160,6 +3269,7 @@
       toast(byId[hb.id].name + ' is under construction: ' + fmtLeft(buildLeft(hb)) + ' left');
       return;
     }
+    if (!editing && hb && isWall(hb.id) && !hb.wrecked) { if (selected) selectBuilding(null); openWallUpgrade(hb); return; } // tapped a wall: upgrade popup (Town Hall 2)
     if (!editing && trainOf(hb)) { selectBuilding(hb); return; }
     if (!editing && hb && byId[hb.id] && byId[hb.id].university) { if (selected) selectBuilding(null); openUniversity(hb); return; }
     if (selected) selectBuilding(null);
@@ -3277,6 +3387,7 @@
     autoSell = false;
     inv = {};
     builtInv = {};
+    wallInv2 = 0;
     unitLevels = {};
     unitUps = {};
     shieldUntil = 0;
@@ -3297,6 +3408,7 @@
     if (battleHistory.length) invOut._history = battleHistory.slice(0, 10); // 5 attacks + 5 defenses
     if (Object.keys(builtInv).length) invOut._builtInv = Object.assign({}, builtInv);
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
+    if (storedLvl2Walls() > 0) invOut._wall2 = storedLvl2Walls(); // stored walls that are level 2
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
     invOut._trees = trees.map(function (t) { // trees fit in the same JSON blob
       var o = { x: t.x, y: t.y, v: t.v };
@@ -3430,6 +3542,7 @@
           var n = Math.floor(Number(data.inv[id]));
           if (byId[id] && !byId[id].townHall && !byId[id].guildHall && n > 0) inv[id] = n;
         });
+        wallInv2 = Math.max(0, Math.floor(Number(data.inv._wall2)) || 0);
         var bMap = data.inv._builtInv;
         if (bMap && typeof bMap === 'object') {
           Object.keys(bMap).forEach(function (id) {
@@ -3838,7 +3951,10 @@
       for (var dx = 0; dx < n; dx++)
         for (var dy = 0; dy < n; dy++)
           taken[(x + dx) + ',' + (y + dy)] = true;
-      list.push({ id: b.id, x: x, y: y });
+      var item = { id: b.id, x: x, y: y };
+      var wu = b.wall && b.upgrades && b.upgrades[0];
+      if (wu && botThLvl >= (wu.needTownHall || 1)) item.lvl = 2; // bots at Town Hall 2 or higher have level 2 walls
+      list.push(item);
       return true;
     }
     var cx = Math.floor(SIZE / 2), cy = Math.floor(SIZE / 2);
@@ -4587,10 +4703,10 @@
   function drawVisit() {
     ctx.clearRect(0, 0, W, H);
     wallSet = {};
-    visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = true; });
+    visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     visit.blds.slice().sort(function (a, b) {
       return a.x + midOf(a) + a.y + midOf(a) - (b.x + midOf(b) + b.y + midOf(b)) || a.x - b.x;
-    }).forEach(function (b) { drawSprite(ctx, b.id, b.x, b.y); });
+    }).forEach(function (b) { drawSprite(ctx, b.id, b.x, b.y, undefined, undefined, b.lvl); });
   }
 
   function startVisit(name, placedList) {
@@ -4632,13 +4748,13 @@
     ctx.clearRect(0, 0, W, H);
     drawDeployLine(ctx);
     wallSet = {};
-    battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = true; });
+    battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     var list = [];
     battle.blds.forEach(function (b) {
       if (b.hp > 0) list.push({ x: b.x + midOf(b), y: b.y + midOf(b), draw: function (c) {
         var shake = Date.now() - (b.hitT || 0) < 150;
         if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
-        drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : null);
+        drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : null, b.lvl);
         if (shake) c.restore();
       } });
     });

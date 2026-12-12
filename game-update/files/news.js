@@ -5,6 +5,18 @@
 
   var NOTES = [
     {
+      id: '2026-12-12-c', date: 'December 12, 2026', title: 'Level 2 Walls',
+      items: [
+        'Walls can now be upgraded to level 2: stone pillars with wooden caps and spiked, iron-banded plank panels.',
+        'Reach Town Hall level 2, then tap any wall in your village to upgrade it.',
+        'Level 2 walls have 400 HP, double the 200 HP of a level 1 wall.',
+        'Upgrade one wall, or tap Upgrade all to upgrade every level 1 wall at once. Walls upgrade instantly and need no builder.',
+        'The price is 150 gold and 150 grains per wall.',
+        'Level 2 walls also show up in battles and when friends visit your base. Bots at Town Hall level 2 or higher now build them too.',
+        'If you store an upgraded wall in the Edit tray, it stays level 2 when you place it again.'
+      ]
+    },
+    {
       id: '2026-12-12-b', date: 'December 12, 2026', title: 'Universities and Protection shields',
       items: [
         'New buildings: Magical University and Knights University (player level 20). Tap a finished one to level up your troops with gold.',
