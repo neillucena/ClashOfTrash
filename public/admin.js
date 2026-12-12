@@ -96,8 +96,25 @@
     statBuildings.textContent = fmt(buildings);
   }
 
+  /* Level from XP. Keep in step with xpNeeded() in game.js. */
+  function levelFor(xp) {
+    var level = 1, left = Math.floor(Number(xp) || 0);
+    while (left >= 100 + (level - 1) * 50) { left -= 100 + (level - 1) * 50; level++; }
+    return level;
+  }
+
+  function showDetails() {
+    var s = selected.stats, el = $('pickedDetails');
+    if (!s) { el.textContent = ''; return; }
+    var units = Object.keys(s.unit_levels || {}).map(function (t) { return t + ' lvl ' + s.unit_levels[t]; });
+    var shield = Number(s.shield_until) > Date.now() ? 'until ' + new Date(Number(s.shield_until)).toLocaleString() : 'none';
+    el.textContent = 'Level ' + levelFor(s.xp) + ' (' + fmt(s.xp) + ' XP), ' + fmt(s.trophies) + ' trophies, Town Hall ' + s.town_hall +
+      '. Upgraded troops: ' + (units.join(', ') || 'none') + '. Shield: ' + shield + '.';
+  }
+
   function syncGiveNumbers() {
     if (!selected) return;
+    showDetails();
     pickedGold.textContent = fmt(selected.gold);
     pickedGrains.textContent = fmt(selected.grains);
   }
@@ -118,10 +135,11 @@
       name.textContent = p.username || 'Player';
       tr.appendChild(name);
 
-      [p.gold, p.grains, p.buildings, p.army].forEach(function (v) {
+      var s = p.stats;
+      [s ? levelFor(s.xp) : null, s ? s.trophies : null, s ? s.town_hall : null, p.gold, p.grains, p.buildings, p.army].forEach(function (v) {
         var td = document.createElement('td');
         td.className = 'num';
-        td.textContent = fmt(v);
+        td.textContent = v == null ? '-' : fmt(v);
         tr.appendChild(td);
       });
 
@@ -161,13 +179,21 @@
     sb.rpc('admin_list_players', { search: query }).then(function (r) {
       if (seq !== loadSeq) return;
       if (r.error) { toast('Could not load players: ' + r.error.message, true); return; }
-      players = r.data || [];
-      if (selected) {
-        var fresh = players.filter(function (p) { return p.user_id === selected.user_id; })[0];
-        if (fresh) { selected = fresh; syncGiveNumbers(); }
-      }
-      renderPlayers();
-      updateStats();
+      var list = r.data || [];
+      sb.rpc('admin_player_stats', { ids: list.map(function (p) { return p.user_id; }) }).then(function (st) {
+        if (seq !== loadSeq) return;
+        if (st.error) toast('Levels not loaded. Run supabase/admin_player_stats.sql. ' + st.error.message, true);
+        var byUser = {};
+        (st.data || []).forEach(function (s) { byUser[s.user_id] = s; });
+        list.forEach(function (p) { p.stats = byUser[p.user_id]; });
+        players = list;
+        if (selected) {
+          var fresh = players.filter(function (p) { return p.user_id === selected.user_id; })[0];
+          if (fresh) { selected = fresh; syncGiveNumbers(); }
+        }
+        renderPlayers();
+        updateStats();
+      });
     });
   }
 
@@ -206,7 +232,7 @@
   function resetPlayer() {
     if (!selected) { toast('Pick a player first.', true); return; }
     var target = selected.user_id, name = selected.username || 'Player';
-    if (!window.confirm('Delete all game data of "' + name + '"?\n\nTheir village, gold, grains, troops and XP will be gone. This cannot be undone.')) return;
+    if (!window.confirm('Delete all game data of "' + name + '"?\n\nTheir village, gold, grains, troops, XP and level, trophies, upgrades, shield, battle history and guild troops will be gone. This cannot be undone.')) return;
     var btn = $('resetBtn');
     btn.disabled = true;
     sb.rpc('admin_reset_player', { target: target }).then(function (r) {
