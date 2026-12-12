@@ -372,6 +372,7 @@
         if (shieldUntil > Date.now() || gold < s.gold || grains < s.grains) return;
         gold -= s.gold; grains -= s.grains;
         shieldUntil = Date.now() + s.hours * 3600000;
+        shieldTier = i;
         save(); updateShop(); renderShields();
         toast(s.name + ' is active for ' + s.hours + ' hours');
       });
@@ -379,6 +380,19 @@
       shieldPane.appendChild(card);
     });
   }
+
+  /* Shield badge beside the player's level bar: the active shield's picture and time left. */
+  setInterval(function () {
+    var badge = document.getElementById('hudShield'), left = shieldUntil - Date.now();
+    if (!badge) return;
+    badge.hidden = !(left > 0);
+    if (badge.hidden) return;
+    var art = badge.firstElementChild;
+    art.style.backgroundImage = 'url("' + (window.assetUrl || function (p) { return p; })('/images/shields.png') + '")';
+    art.style.backgroundPosition = (-30 * shieldTier) + 'px 0';
+    badge.title = SHIELDS[shieldTier].name + ' is protecting your village';
+    badge.lastElementChild.textContent = fmtLeft(left);
+  }, 1000);
 
   function shopTab(protection) {
     if (!shieldPane) return;
@@ -656,6 +670,7 @@
   var trophies = 0;      // ranking trophies (earned from battle stars)
   var battleHistory = []; // local log fallback, newest 5 attacks + 5 defenses (also stored in the cloud save)
   var shieldUntil = 0;    // time (ms) the Protection shield runs out
+  var shieldTier = 0;     // which shield is active (index in SHIELDS)
   var unitUps = {};       // troop upgrades in progress, one per university: kind ('magic' / 'knight') -> { type, start, end }
   var unitLevels = {};    // unit type -> level (1..MAX_UNIT_LEVEL); universities raise these
   /* Keep a newest-first history list to 5 attacks + 5 defenses. */
@@ -3266,7 +3281,7 @@
       return o;
     });
     invOut._army = army.save();
-    if (shieldUntil > Date.now()) invOut._shield = shieldUntil;
+    if (shieldUntil > Date.now()) { invOut._shield = shieldUntil; invOut._shieldTier = shieldTier; }
     if (Object.keys(unitUps).length) invOut._unitUps = Object.assign({}, unitUps);
     if (Object.keys(unitLevels).length) invOut._unitLv = Object.assign({}, unitLevels);
     return {
@@ -3415,6 +3430,7 @@
         if (up && army.def(up.type) && Number(up.end) > 0) unitUps[kind] = { type: up.type, start: Number(up.start) || 0, end: Number(up.end) };
       });
       shieldUntil = Number(data.inv && data.inv._shield) || 0;
+      shieldTier = Math.max(0, Math.min(SHIELDS.length - 1, Math.floor(Number(data.inv && data.inv._shieldTier)) || 0));
       offlineRaids(Number(data.savedAt)); // bots raid the village if the player was away for an hour or more
     } catch (err) { newGame(); }
   }
