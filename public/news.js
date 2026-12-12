@@ -5,6 +5,20 @@
 
   var NOTES = [
     {
+      id: '2026-12-12-b', date: 'December 12, 2026', title: 'Universities and Protection shields',
+      items: [
+        'New buildings: Magical University and Knights University (player level 20). Tap a finished one to level up your troops with gold.',
+        'Magical University upgrades the Mage, Witch and Frozen Franky. Knights University upgrades the Swordsman, Archer, Pikeman, Horseman and Invincible.',
+        'Each troop level adds 10% HP and damage, up to level 5.',
+        'New Protection tab in the Shop. While a shield is active, you are safe from player attacks and bot raids.',
+        'Wood Shield: 5 hours for 5,000 gold and 2,000 grains. Iron Shield: 10 hours for 8,000 gold and 4,000 grains. Gold Shield: 24 hours for 15,000 gold and 6,000 grains.',
+        'Troops now hit one strike at a time. Mage and Witch attack every 1.5 seconds, other troops every second.',
+        'Fixed: enemy building HP bars now go down from the first hit.',
+        'Troop pictures now show in the university upgrade windows.',
+        'Removed: the Courier Post and Fast Freddy.'
+      ]
+    },
+    {
       id: '2026-12-12', date: 'December 12, 2026', title: 'Bigger Guild Hall',
       items: [
         'Guild Hall level 2 now holds up to 15 population of guild troops (level 1 still holds 10). Upgrade your Guild Hall, then request troops again to fill the extra space.',

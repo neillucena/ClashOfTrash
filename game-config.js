@@ -38,10 +38,10 @@ module.exports = {
    */
   troops: {
     'Swordsman':     { hp: 170, attack: 11,   attackSpeed: 1 },
-    'Archer':        { hp: 193, attack: 12.5, attackSpeed: 1 },
+    'Archer':        { hp: 193, attack: 12.5, attackSpeed: 1.5 },
     'Pikeman':       { hp: 215, attack: 14,   attackSpeed: 1 },
-    'Mage':          { hp: 305, attack: 30,   attackSpeed: 1.5 },
-    'Witch':         { hp: 343, attack: 34,   attackSpeed: 1.5 },
+    'Mage':          { hp: 305, attack: 30,   attackSpeed: 0.5 },
+    'Witch':         { hp: 343, attack: 34,   attackSpeed: 0.5 },
     'Frozen Franky': { hp: 380, attack: 25,   attackSpeed: 1 },
     'Horseman':      { hp: 410, attack: 27,   attackSpeed: 1 },
     'Invincible':    { hp: 830, attack: 55,   attackSpeed: 1 }

@@ -341,6 +341,58 @@
     }
   }
 
+  /* ---------- Shop: Protection shields ---------- */
+
+  var SHIELDS = [
+    { name: 'Wood Shield', hours: 5,  gold: 5000,  grains: 2000 },
+    { name: 'Iron Shield', hours: 10, gold: 8000,  grains: 4000 },
+    { name: 'Gold Shield', hours: 24, gold: 15000, grains: 6000 }
+  ];
+  var shieldPane = document.getElementById('shieldPane');
+
+  function renderShields() {
+    if (!shieldPane || shieldPane.hidden) return;
+    var left = shieldUntil - Date.now();
+    var art = (window.assetUrl || function (p) { return p; })('/images/shields.png');
+    shieldPane.innerHTML = '<p class="shield-status">' + (left > 0 ? 'Protected for ' + fmtLeft(left) : 'No shield active') + '</p>';
+    SHIELDS.forEach(function (s, i) {
+      var card = document.createElement('div');
+      card.className = 'shield-card';
+      card.innerHTML = '<div class="shield-art"></div><b>' + s.name + '</b><span>' + s.hours + ' hours</span>' +
+        '<span>' + s.gold.toLocaleString() + ' gold, ' + s.grains.toLocaleString() + ' grains</span>';
+      card.firstChild.style.backgroundImage = 'url("' + art + '")';
+      card.firstChild.style.backgroundPosition = (-100 * i) + 'px 0';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small primary';
+      btn.textContent = left > 0 ? 'Active' : gold < s.gold ? 'Need gold' : grains < s.grains ? 'Need grains' : 'Buy';
+      btn.disabled = btn.textContent !== 'Buy';
+      btn.addEventListener('click', function () {
+        if (shieldUntil > Date.now() || gold < s.gold || grains < s.grains) return;
+        gold -= s.gold; grains -= s.grains;
+        shieldUntil = Date.now() + s.hours * 3600000;
+        save(); updateShop(); renderShields();
+        toast(s.name + ' is active for ' + s.hours + ' hours');
+      });
+      card.appendChild(btn);
+      shieldPane.appendChild(card);
+    });
+  }
+
+  function shopTab(protection) {
+    if (!shieldPane) return;
+    shieldPane.hidden = !protection;
+    shopGrid.style.display = protection ? 'none' : '';
+    document.getElementById('tabBuildings').classList.toggle('active', !protection);
+    document.getElementById('tabProtection').classList.toggle('active', protection);
+    renderShields();
+  }
+  if (shieldPane) {
+    document.getElementById('tabBuildings').addEventListener('click', function () { shopTab(false); });
+    document.getElementById('tabProtection').addEventListener('click', function () { shopTab(true); });
+    setInterval(function () { if (!shopEl.hidden && shieldUntil > Date.now() - 2000) renderShields(); }, 1000);
+  }
+
   /* ---------- Shop popup ---------- */
 
   function buildShop() {
@@ -375,6 +427,7 @@
   function openShop() {
     if (window.Tutorial && window.Tutorial.isActive() && window.Tutorial.step() !== '1b' && window.Tutorial.step() !== '2a') return;
     shopEl.hidden = false;
+    shopTab(false);
     var imgs = shopGrid.querySelectorAll('img[data-src]');
     if (imgs.length) {
       if ('IntersectionObserver' in window) {
@@ -601,6 +654,7 @@
   var xp = 0;            // experience points (level is derived from this)
   var trophies = 0;      // ranking trophies (earned from battle stars)
   var battleHistory = []; // local log fallback, newest 5 attacks + 5 defenses (also stored in the cloud save)
+  var shieldUntil = 0;    // time (ms) the Protection shield runs out
   var unitLevels = {};    // unit type -> level (1..MAX_UNIT_LEVEL); universities raise these
   /* Keep a newest-first history list to 5 attacks + 5 defenses. */
   function newestFiveEach(list) {
@@ -1020,11 +1074,17 @@
       var cv = document.createElement('canvas');
       cv.width = cv.height = 54;
       var img = army.sprite(t);
-      if (img && img.naturalWidth) {
-        var f = img.naturalWidth / 8, cx = cv.getContext('2d');
-        cx.imageSmoothingEnabled = false;
-        cx.drawImage(img, 0, 0, f, f, 0, 0, 54, 54);
-      }
+      (function (cv, img) {
+        function paint() {
+          var f = img.naturalWidth / 8, cx = cv.getContext('2d');
+          cx.imageSmoothingEnabled = false;
+          cx.drawImage(img, 0, 0, f, f, 0, 0, 54, 54);
+        }
+        if (!img) return;
+        // sprites download on first use, so a troop never seen yet paints when its image arrives
+        if (img.complete && img.naturalWidth) paint();
+        else img.addEventListener('load', paint, { once: true });
+      })(cv, img);
       tile.appendChild(cv);
 
       var nm = document.createElement('span');
@@ -3158,6 +3218,7 @@
     inv = {};
     builtInv = {};
     unitLevels = {};
+    shieldUntil = 0;
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) }];
     trees = [];
@@ -3182,6 +3243,7 @@
       return o;
     });
     invOut._army = army.save();
+    if (shieldUntil > Date.now()) invOut._shield = shieldUntil;
     if (Object.keys(unitLevels).length) invOut._unitLv = Object.assign({}, unitLevels);
     return {
       gold: gold,
@@ -3322,6 +3384,7 @@
           if (lv > 1 && army.def(type)) unitLevels[type] = Math.min(lv, MAX_UNIT_LEVEL);
         });
       }
+      shieldUntil = Number(data.inv && data.inv._shield) || 0;
       offlineRaids(Number(data.savedAt)); // bots raid the village if the player was away for an hour or more
     } catch (err) { newGame(); }
   }
@@ -3351,7 +3414,8 @@
 
   function offlineRaids(savedAt) {
     if (!tutDone || !(savedAt > 0)) return; // new players are left alone until the tutorial is done
-    var raids = Math.min(OFFLINE_RAID_MAX, Math.floor((Date.now() - savedAt) / OFFLINE_RAID_MS));
+    var from = Math.max(savedAt, shieldUntil); // no raids while a Protection shield is up
+    var raids = Math.min(OFFLINE_RAID_MAX, Math.floor((Date.now() - from) / OFFLINE_RAID_MS));
     if (raids < 1) return;
     var report = { raids: [], gold: 0, grains: 0, trophies: 0 };
     for (var i = 0; i < raids; i++) {
@@ -3369,7 +3433,7 @@
       battleHistory.unshift({
         kind: 'defense', opponent_name: name, opponent_trophies: Math.max(0, before + Math.floor(Math.random() * 200) - 100),
         is_bot: true, stars: stars, pct: pct, gold_looted: lostGold, grains_looted: lostGrains, trophy_delta: delta,
-        created_at: new Date(savedAt + (i + 1) * OFFLINE_RAID_MS).toISOString()
+        created_at: new Date(from + (i + 1) * OFFLINE_RAID_MS).toISOString()
       });
       report.raids.push({ name: name, pct: pct, stars: stars });
       report.gold += lostGold; report.grains += lostGrains; report.trophies += delta;
