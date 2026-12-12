@@ -783,6 +783,33 @@
     return img;
   }
 
+  /* Town Hall level 2 has its own picture (public/images/townhall_level_2.png, 302 x 256 like the level 1 art).
+     Art, hit-test mask and bar heights are all keyed by building id, so the Town Hall's picture is swapped for the
+     village being drawn: your own, a visited base or an enemy base (each can have a different Town Hall level).
+     Until the level 2 picture has loaded (or if the file is missing) the level 1 picture stays. */
+  var HALL2_SRC = (window.assetUrl || function (p) { return p; })('/images/townhall_level_2.png');
+  var hallArt = { lv: 1, l1: null, l2: null };
+  function syncHallArt(lv) {
+    lv = lv >= 2 ? 2 : 1;
+    if (hallArt.lv === lv || !byId[TOWN_HALL_ID]) return;
+    if (!hallArt.l1) hallArt.l1 = getArt(TOWN_HALL_ID);
+    if (lv === 2 && !hallArt.l2) {
+      hallArt.l2 = new Image();
+      hallArt.l2.onload = queueArtRedraw; // redraws, which calls this again now that the picture is ready
+      hallArt.l2.src = HALL2_SRC;
+    }
+    var img = lv === 2 ? hallArt.l2 : hallArt.l1;
+    if (!img || !img.complete || !img.naturalWidth) return;
+    images[TOWN_HALL_ID] = img;
+    delete masks[TOWN_HALL_ID];
+    delete topCache[TOWN_HALL_ID];
+    hallArt.lv = lv;
+  }
+  function hallLevelIn(list) {
+    var h = (list || []).filter(function (b) { return b.id === TOWN_HALL_ID; })[0];
+    return h ? lvlOf(h) : 1;
+  }
+
   var army = window.createArmy({
     placed: function () { return placed.filter(isBuilt); }, // unfinished buildings do not hold or train troops
     byId: function (id) { return byId[id]; },
@@ -2526,6 +2553,7 @@
     if (battle) { drawBattle(); return; }
     if (visit) { drawVisit(); return; }
     ctx.clearRect(0, 0, W, H);
+    syncHallArt(hallLevelIn(placed));
     refreshWalls();
     if (editing || pend) {
       drawGridLines(ctx);
@@ -4702,6 +4730,7 @@
 
   function drawVisit() {
     ctx.clearRect(0, 0, W, H);
+    syncHallArt(hallLevelIn(visit.blds));
     wallSet = {};
     visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     visit.blds.slice().sort(function (a, b) {
@@ -4747,6 +4776,7 @@
   function drawBattle() {
     ctx.clearRect(0, 0, W, H);
     drawDeployLine(ctx);
+    syncHallArt(hallLevelIn(battle.blds));
     wallSet = {};
     battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     var list = [];
