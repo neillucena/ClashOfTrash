@@ -40,6 +40,7 @@
   var FARM_BADGE_H = 32;                // height of the grain pill floating over a Farm
   var HIT_BAR_MS = 1800;                // HP bars stay hidden until the building is hit, then linger this long
   var MAX_UNIT_LEVEL = 5;               // university upgrades stop here
+  var UNIT_UPGRADE_MINUTES = 5;         // level 2 takes 5 min, level 3 takes 10, level 4 takes 15, level 5 takes 20
   var UNIT_LEVEL_BONUS = 0.1;           // each level above 1 adds 10% HP and damage (0.1 = +10%)
 
   var canvas = document.getElementById('buildings');
@@ -655,6 +656,7 @@
   var trophies = 0;      // ranking trophies (earned from battle stars)
   var battleHistory = []; // local log fallback, newest 5 attacks + 5 defenses (also stored in the cloud save)
   var shieldUntil = 0;    // time (ms) the Protection shield runs out
+  var unitUps = {};       // troop upgrades in progress, one per university: kind ('magic' / 'knight') -> { type, start, end }
   var unitLevels = {};    // unit type -> level (1..MAX_UNIT_LEVEL); universities raise these
   /* Keep a newest-first history list to 5 attacks + 5 defenses. */
   function newestFiveEach(list) {
@@ -1037,6 +1039,22 @@
   var unitGridEl = document.getElementById('unitGrid');
   var openUni = null; // placed university building whose panel is open
 
+  function finishUnitUpgrades() {
+    Object.keys(unitUps).forEach(function (kind) {
+      var up = unitUps[kind];
+      if (Date.now() < up.end) return;
+      var lv = Math.min(MAX_UNIT_LEVEL, unitLevel(up.type) + 1), d = army.def(up.type);
+      unitLevels[up.type] = lv;
+      delete unitUps[kind];
+      save();
+      toast((d ? d.name : up.type) + ' is now level ' + lv + '!');
+    });
+  }
+  setInterval(function () {
+    if (!Object.keys(unitUps).length) return;
+    finishUnitUpgrades();
+    renderUniversity(); // count the timer down while the panel is open
+  }, 1000);
   function openUniversity(b) {
     var uni = byId[b && b.id];
     if (!uni || !uni.university) return;
@@ -1063,8 +1081,10 @@
       var tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'coc-tile' + (isMax ? ' locked' : '');
-      tile.disabled = isMax || gold < cost;
-      tile.title = d.name + ' \u00b7 level ' + lv + (isMax ? ' (max)' : ' \u2192 ' + (lv + 1) + ' for ' + cost + ' gold');
+      var cur = unitUps[uni.university], busy = !!cur, mine = busy && cur.type === t;
+      var mins = UNIT_UPGRADE_MINUTES * lv; // longer at every level
+      tile.disabled = isMax || busy || gold < cost;
+      tile.title = d.name + ' \u00b7 level ' + lv + (isMax ? ' (max)' : mine ? ' (upgrading)' : busy ? ' (wait for the current upgrade)' : ' \u2192 ' + (lv + 1) + ' for ' + cost + ' gold, ' + mins + ' min');
 
       var lvBadge = document.createElement('span');
       lvBadge.className = 'coc-tile-ready';
@@ -1094,7 +1114,7 @@
 
       var costEl = document.createElement('span');
       costEl.className = 'coc-tile-cost';
-      costEl.textContent = isMax ? 'MAX' : cost + 'g';
+      costEl.textContent = isMax ? 'MAX' : mine ? fmtLeft(Math.max(0, cur.end - Date.now())) : cost + 'g \u00b7 ' + mins + 'm';
       tile.appendChild(costEl);
 
       if (!isMax) tile.addEventListener('click', function () { upgradeUnit(t); });
@@ -1108,13 +1128,15 @@
     if (!isUniversityDone(uni)) { toast('Build the ' + uni.name + ' first'); return; }
     var lv = unitLevel(type);
     if (lv >= MAX_UNIT_LEVEL) return;
+    if (unitUps[uni.university]) { toast('This university is already upgrading a troop'); return; }
     var cost = unitUpgradeCost(type);
     if (gold < cost) { toast('Not enough gold (' + cost + ' needed)'); return; }
     gold -= cost;
-    unitLevels[type] = lv + 1;
+    var mins = UNIT_UPGRADE_MINUTES * lv, now = Date.now();
+    unitUps[uni.university] = { type: type, start: now, end: now + mins * 60000 };
     save(); updateShop(); renderUniversity();
     var d = army.def(type);
-    toast((d ? d.name : type) + ' is now level ' + (lv + 1) + '!');
+    toast((d ? d.name : type) + ' upgrade started (' + mins + ' min)');
   }
 
   if (unitModalEl) {
@@ -3218,6 +3240,7 @@
     inv = {};
     builtInv = {};
     unitLevels = {};
+    unitUps = {};
     shieldUntil = 0;
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) }];
@@ -3244,6 +3267,7 @@
     });
     invOut._army = army.save();
     if (shieldUntil > Date.now()) invOut._shield = shieldUntil;
+    if (Object.keys(unitUps).length) invOut._unitUps = Object.assign({}, unitUps);
     if (Object.keys(unitLevels).length) invOut._unitLv = Object.assign({}, unitLevels);
     return {
       gold: gold,
@@ -3384,6 +3408,12 @@
           if (lv > 1 && army.def(type)) unitLevels[type] = Math.min(lv, MAX_UNIT_LEVEL);
         });
       }
+      var savedUps = (data.inv && data.inv._unitUps) || {};
+      unitUps = {};
+      ['magic', 'knight'].forEach(function (kind) {
+        var up = savedUps[kind];
+        if (up && army.def(up.type) && Number(up.end) > 0) unitUps[kind] = { type: up.type, start: Number(up.start) || 0, end: Number(up.end) };
+      });
       shieldUntil = Number(data.inv && data.inv._shield) || 0;
       offlineRaids(Number(data.savedAt)); // bots raid the village if the player was away for an hour or more
     } catch (err) { newGame(); }

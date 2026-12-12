@@ -10,6 +10,7 @@
         'New buildings: Magical University and Knights University (player level 20). Tap a finished one to level up your troops with gold.',
         'Magical University upgrades the Mage, Witch and Frozen Franky. Knights University upgrades the Swordsman, Archer, Pikeman, Horseman and Invincible.',
         'Each troop level adds 10% HP and damage, up to level 5.',
+        'Troop upgrades take time: 5 minutes for level 2, 10 for level 3, 15 for level 4 and 20 for level 5. Each university can upgrade one troop at a time.',
         'New Protection tab in the Shop. While a shield is active, you are safe from player attacks and bot raids.',
         'Wood Shield: 5 hours for 5,000 gold and 2,000 grains. Iron Shield: 10 hours for 8,000 gold and 4,000 grains. Gold Shield: 24 hours for 15,000 gold and 6,000 grains.',
         'Troops now hit one strike at a time. Mage and Witch attack every 1.5 seconds, other troops every second.',
