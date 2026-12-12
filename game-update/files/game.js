@@ -3655,9 +3655,9 @@
     c.restore();
   }
 
-  /* ---------- battles: search an opponent, deploy trained units, 3 minutes to attack ---------- */
+  /* ---------- battles: search an opponent, deploy trained units, 5 minutes to attack ---------- */
 
-  var BATTLE_MS = 180000;     // attack time limit: 3 minutes
+  var BATTLE_MS = 300000;     // attack time limit: 5 minutes
   var BATTLE_LOOT_SHARE = 0.5; // an attacker can take up to this share of the defender's gold and grains (reached at 100% destroyed)
   var BATTLE_LOOT = 0.25;     // practice bases (and servers without the new find_opponent) have no stash: gold = this share of each destroyed building's price
   var BATTLE_XP = 10;         // XP per destroyed building
@@ -4064,7 +4064,7 @@
     var vsEl = el('battleVs');
     vsEl.textContent = 'vs ' + opp.name + ' ';
     vsEl.insertAdjacentHTML('beforeend', '<span class="rank-inline">' + rankIconHTML(oppRank.index) + '</span>');
-    el('battleTimer').textContent = '3:00';
+    el('battleTimer').textContent = '5:00';
     el('battleTimer').classList.remove('low', 'spectate', 'replay');
     el('battleTimer').classList.add('scout');
     updateSpectatorCount(0);
