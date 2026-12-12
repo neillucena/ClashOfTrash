@@ -1,7 +1,7 @@
 {
   "name": "clashoftrash-desktop",
   "productName": "Clash of Trash",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Windows desktop build of Clash of Trash (Electron).",
   "author": "Clash of Trash",
   "main": "main.js",
@@ -47,8 +47,18 @@
     "win": {
       "icon": "build/icon.png",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
