@@ -1527,3 +1527,34 @@ body.visiting #trainPanel { display: none !important; }
   .shop-item .price { font-size: 15px; gap: 4px; }
   .shop-item .price .coin { width: 18px; height: 18px; }
 }
+
+/* ---------- Remove walls tool (Edit mode) ---------- */
+.wall-erase-btn { width: 100%; margin-top: 8px; font-size: 13px; }
+.wall-erase-btn.active { filter: brightness(1.15); box-shadow: 0 0 0 3px #fff; }
+.wall-erase-btn:disabled { filter: grayscale(1) brightness(0.9); opacity: 0.7; cursor: not-allowed; }
+.wall-bar {
+  position: fixed;
+  z-index: 26;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  bottom: calc(14px + 154px + 12px + var(--safe-b)); /* just above the Storage tray */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-family: var(--display);
+  font-size: 16px;
+  color: #ffe9b0;
+  background: rgba(27, 15, 5, 0.9);
+  border: 2px solid var(--outline);
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.wall-bar[hidden] { display: none; }
+body:not(.editing) .wall-bar { display: none !important; }
+body.erasing #overlay { cursor: crosshair; }
+@media (max-width: 760px) { .wall-bar { bottom: calc(318px + var(--safe-b)); } }
+@media (max-height: 520px) and (orientation: landscape) { .wall-bar { bottom: calc(134px + var(--safe-b)); font-size: 14px; padding: 6px 10px; } }

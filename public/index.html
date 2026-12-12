@@ -178,9 +178,17 @@
     <div class="sidebar-head">
       <h2>Storage</h2>
       <p>Bought but not placed. Drag one onto your village.</p>
+      <button type="button" class="btn small danger wall-erase-btn" id="wallEraseBtn" title="Drag across walls to select a line of them, then store them all at once">Remove walls</button>
     </div>
     <div id="palette" aria-label="Buildings in storage"></div>
   </aside>
+
+  <!-- Edit mode: confirm bar for the Remove walls tool -->
+  <div class="wall-bar" id="wallBar" hidden>
+    <span id="wallBarInfo">Drag across walls to select them</span>
+    <button type="button" class="btn small" id="wallBarClear">Clear</button>
+    <button type="button" class="btn small danger" id="wallBarStore">Store walls</button>
+  </div>
 
   <!-- training panel -->
   <div id="trainPanel" class="panel" hidden>
