@@ -44,6 +44,20 @@ for (const rel of walk(src, '').sort()) {
 }
 const version = crypto.createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 8);
 
+// The game reads this file to know which version it is, and compares it with the feed to say "update available".
+// It is not part of the version hash (it holds the version), but it is listed in the manifest so the launcher ships it.
+const STAMP = 'update-stamp.json';
+const stampBuf = Buffer.from(JSON.stringify({ version }) + '\n');
+files[STAMP] = { sha256: crypto.createHash('sha256').update(stampBuf).digest('hex'), size: stampBuf.length };
+
+// Title of the newest patch note (top entry of public/news.js): shown in the in-game "update available" notice.
+let title = '';
+try {
+  const news = fs.readFileSync(path.join(src, 'news.js'), 'utf8');
+  const m = /id:\s*'[^']*'[^]*?title:\s*'((?:[^'\\]|\\.)*)'/.exec(news);
+  if (m) title = m[1].replace(/\\(.)/g, '$1');
+} catch (e) { /* no news.js: the notice just has no title */ }
+
 let previous = null;
 try { previous = JSON.parse(fs.readFileSync(manifestFile, 'utf8')); } catch (e) { /* first run */ }
 if (previous && previous.version === version && fs.existsSync(filesOut)) {
@@ -55,11 +69,12 @@ fs.rmSync(filesOut, { recursive: true, force: true });
 for (const rel of Object.keys(files)) {
   const dest = path.join(filesOut, ...rel.split('/'));
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.copyFileSync(path.join(src, ...rel.split('/')), dest);
+  if (rel === STAMP) fs.writeFileSync(dest, stampBuf);
+  else fs.copyFileSync(path.join(src, ...rel.split('/')), dest);
 }
 // Store the files byte-for-byte: without this, git on Windows can rewrite line endings and the hashes would not match.
 fs.writeFileSync(path.join(out, '.gitattributes'), '* -text\n');
-fs.writeFileSync(manifestFile, JSON.stringify({ version, files }, null, 1) + '\n');
+fs.writeFileSync(manifestFile, JSON.stringify({ version, title, files }, null, 1) + '\n');
 
 const changed = previous
   ? Object.keys(files).filter((r) => !previous.files || !previous.files[r] || previous.files[r].sha256 !== files[r].sha256).length
