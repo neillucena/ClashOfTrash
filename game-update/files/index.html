@@ -8,7 +8,7 @@
   <title>Clash of Trash</title>
   <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="theme.css?v=e0b8e0b9">
-  <link rel="stylesheet" href="game.css?v=44e2ec92">
+  <link rel="stylesheet" href="game.css?v=1766184b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -177,9 +177,17 @@
     <div class="sidebar-head">
       <h2>Storage</h2>
       <p>Bought but not placed. Drag one onto your village.</p>
+      <button type="button" class="btn small danger wall-erase-btn" id="wallEraseBtn" title="Drag across walls to select a line of them, then store them all at once">Remove walls</button>
     </div>
     <div id="palette" aria-label="Buildings in storage"></div>
   </aside>
+
+  <!-- Edit mode: confirm bar for the Remove walls tool -->
+  <div class="wall-bar" id="wallBar" hidden>
+    <span id="wallBarInfo">Drag across walls to select them</span>
+    <button type="button" class="btn small" id="wallBarClear">Clear</button>
+    <button type="button" class="btn small danger" id="wallBarStore">Store walls</button>
+  </div>
 
   <!-- training panel -->
   <div id="trainPanel" class="panel" hidden>
@@ -492,7 +500,7 @@
   <script src="sfx.js?v=f72aa05a" defer></script>
   <script src="army.js?v=bc22c0f6" defer></script>
   <script src="wall.js?v=1d780c48" defer></script>
-  <script src="game.js?v=a1ab9508" defer></script>
+  <script src="game.js?v=cacd9a04" defer></script>
   <script src="zoom.js?v=e5c0fffd" defer></script>
   <script src="tutorial.js?v=69e1a454" defer></script>
   <script src="guild.js?v=3196fe0d" defer></script>

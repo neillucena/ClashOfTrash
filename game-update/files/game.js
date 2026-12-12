@@ -49,6 +49,11 @@
   var countEl = document.getElementById('count');
   var builderCountEl = document.getElementById('builderCount');
   var popEl = document.getElementById('pop');
+  var wallEraseBtn = document.getElementById('wallEraseBtn');
+  var wallBarEl = document.getElementById('wallBar');
+  var wallBarInfo = document.getElementById('wallBarInfo');
+  var wallBarStore = document.getElementById('wallBarStore');
+  var wallBarClear = document.getElementById('wallBarClear');
   var treeCountEl = document.getElementById('treeCount');
   var goldEl = document.getElementById('gold');
   var coinEl = document.getElementById('coin');
@@ -92,6 +97,11 @@
   var ranksModalEl = document.getElementById('ranksModal');
   var ranksListEl = document.getElementById('ranksList');
   var editing = false;
+  var wallErase = false;   // Remove walls tool is on (Edit mode)
+  var wallSel = {};        // uid -> true for walls selected for removal
+  var wallSelN = 0;
+  var wallSweep = null;    // active sweep across walls
+  var grab = null;         // a building pressed in Edit mode that has not moved far enough to be picked up yet
   var toastTimer = null;
 
   function toast(msg) {
@@ -247,6 +257,7 @@
       e.textContent = 'No unplaced buildings. Buy some in the Shop.';
       palette.appendChild(e);
     }
+    updateWallTool();
   }
 
   function addInv(id, d) {
@@ -572,6 +583,7 @@
     document.body.classList.toggle('editing', on);
     (editBtn.querySelector('.lbl') || editBtn).textContent = on ? 'Done' : 'Edit';
     if (on) selectBuilding(null);
+    if (!on) setWallErase(false);
     editBtn.classList.toggle('active', on);
     if (on) { renderPalette(); closeMarket(); }
     octx.clearRect(0, 0, W, H);
@@ -2207,6 +2219,14 @@
         }
       });
     }
+    var wallSelAll = wallSelN > 0;
+    if (wallSelAll) placed.forEach(function (w) { // walls picked by the Remove walls tool glow red
+      if (!wallSel[w.uid]) return;
+      var wc = G.tileCenter(w.x, w.y);
+      footprint(ctx, w.id, w.x, w.y, 'rgba(255,60,50,0.45)', 'rgba(255,210,200,0.95)');
+      ctx.fillStyle = 'rgba(255,60,50,0.55)';
+      ctx.fillRect(wc.cx - 10, wc.cy - window.Wall.HEIGHT - 2, 20, window.Wall.HEIGHT + 6);
+    });
     drawFloaters(ctx);
     var countTxt = placed.length + ' placed';
     if (countEl.textContent !== countTxt) countEl.textContent = countTxt;
@@ -2596,6 +2616,7 @@
     if (e.button !== 0 || drag || !editing) return;
     var item = e.target.closest('.item');
     if (!item || !(inv[item.dataset.id] > 0)) return;
+    if (wallErase) setWallErase(false); // picking something up from storage ends the Remove walls tool
     e.preventDefault();
     var grip = sizeOf(item.dataset.id) > 1 ? 1 : 0; // big buildings are held by their middle tile
     startDrag(e, { kind: 'new', id: item.dataset.id, offX: grip, offY: grip });
@@ -2619,6 +2640,16 @@
     }
     if (e.button !== 0 || drag || !editing) return;
     var p = toCanvas(e);
+    if (wallErase) { // Remove walls tool: press and sweep across walls to select them (never picks anything up)
+      e.preventDefault();
+      var st = wallTileAt(p), map = wallTileMap(), first = st && map[st.x + ',' + st.y];
+      wallSweep = { pointerId: e.pointerId, map: map, last: null, add: !(first && wallSel[first.uid]) };
+      window.addEventListener('pointermove', onSweepMove);
+      window.addEventListener('pointerup', onSweepEnd);
+      window.addEventListener('pointercancel', onSweepEnd);
+      sweepTo(st);
+      return;
+    }
     var b = buildingAt(p) || farmBadgeAt(p);
     if (!b) {
       /* Empty ground with walls in storage: dragging lays a row of walls. */
@@ -2631,11 +2662,146 @@
     }
     e.preventDefault();
     var t = G.pickTile(p.x, p.y);
-    startDrag(e, {
+    /* A press alone never picks a building or wall up: it has to be dragged a few pixels first. */
+    armGrab(e, {
       kind: 'move', id: b.id, building: b,
       offX: t ? clamp(t.x - b.x, 0, sizeOf(b.id) - 1) : 1,
       offY: t ? clamp(t.y - b.y, 0, sizeOf(b.id) - 1) : 1
     });
+  });
+
+  function armGrab(e, opts) {
+    cancelGrab();
+    grab = { opts: opts, pointerId: e.pointerId, x: e.clientX, y: e.clientY, need: e.pointerType === 'touch' ? 12 : 6 };
+    window.addEventListener('pointermove', onGrabMove);
+    window.addEventListener('pointerup', cancelGrab);
+    window.addEventListener('pointercancel', cancelGrab);
+  }
+  function cancelGrab() {
+    if (!grab) return;
+    grab = null;
+    window.removeEventListener('pointermove', onGrabMove);
+    window.removeEventListener('pointerup', cancelGrab);
+    window.removeEventListener('pointercancel', cancelGrab);
+  }
+  function onGrabMove(e) {
+    if (!grab || e.pointerId !== grab.pointerId) return;
+    if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < grab.need) return;
+    var opts = grab.opts;
+    cancelGrab();
+    if (!drag && editing) startDrag(e, opts);
+  }
+
+  /* ---------- Remove walls tool: sweep across walls to select a line, then store them all ---------- */
+
+  function hasWalls() { return (placed || []).some(function (b) { return isWall(b.id); }); }
+
+  function wallTileMap() {
+    var m = {};
+    placed.forEach(function (b) { if (isWall(b.id)) m[b.x + ',' + b.y] = b; });
+    return m;
+  }
+
+  /* The tile a pointer means: a wall's post rises above its tile, so check the wall art first. */
+  function wallTileAt(p) {
+    var b = buildingAt(p);
+    if (b && isWall(b.id)) return { x: b.x, y: b.y };
+    return G.pickTile(p.x, p.y);
+  }
+
+  function updateWallTool() {
+    if (!wallEraseBtn) return;
+    wallEraseBtn.disabled = !wallErase && !hasWalls();
+    wallEraseBtn.textContent = wallErase ? 'Done removing' : 'Remove walls';
+    wallEraseBtn.classList.toggle('active', wallErase);
+  }
+
+  function updateWallBar() {
+    if (!wallBarEl) return;
+    wallBarEl.hidden = !wallErase;
+    wallBarInfo.textContent = wallSelN ? wallSelN + (wallSelN === 1 ? ' wall selected' : ' walls selected') : 'Drag across walls to select them';
+    wallBarStore.disabled = !wallSelN;
+    wallBarClear.disabled = !wallSelN;
+  }
+
+  function clearWallSel() {
+    wallSel = {};
+    wallSelN = 0;
+    pendDirty = true;
+    updateWallBar();
+  }
+
+  function setWallErase(on) {
+    if (on && (!editing || !hasWalls())) on = false;
+    var was = wallErase;
+    wallErase = on;
+    document.body.classList.toggle('erasing', on);
+    if (!on) {
+      wallSweep = null;
+      window.removeEventListener('pointermove', onSweepMove);
+      window.removeEventListener('pointerup', onSweepEnd);
+      window.removeEventListener('pointercancel', onSweepEnd);
+      clearWallSel();
+    }
+    updateWallTool();
+    updateWallBar();
+    if (on && !was) toast('Drag across walls to select a line, then tap Store walls');
+    if (on !== was) { octx.clearRect(0, 0, W, H); pendDirty = true; drawBuildings(); }
+  }
+
+  /* Add (or, when the sweep started on a selected wall, remove) every wall on the tiles the pointer crosses. */
+  function sweepTo(tile) {
+    if (!tile || !wallSweep) return;
+    var map = wallSweep.map;
+    lineTiles(wallSweep.last || tile, tile).forEach(function (q) {
+      var w = map[q.x + ',' + q.y];
+      if (!w) return;
+      if (wallSweep.add && !wallSel[w.uid]) { wallSel[w.uid] = true; wallSelN++; }
+      else if (!wallSweep.add && wallSel[w.uid]) { delete wallSel[w.uid]; wallSelN--; }
+    });
+    wallSweep.last = tile;
+    pendDirty = true;
+    updateWallBar();
+  }
+  function onSweepMove(e) { if (wallSweep && e.pointerId === wallSweep.pointerId) sweepTo(wallTileAt(toCanvas(e))); }
+  function onSweepEnd(e) {
+    if (!wallSweep || e.pointerId !== wallSweep.pointerId) return;
+    wallSweep = null;
+    window.removeEventListener('pointermove', onSweepMove);
+    window.removeEventListener('pointerup', onSweepEnd);
+    window.removeEventListener('pointercancel', onSweepEnd);
+  }
+
+  /* Send every selected wall back to storage (already paid for, like dropping one on the tray). */
+  function storeSelectedWalls() {
+    if (!wallSelN) return;
+    var n = 0;
+    placed = placed.filter(function (b) {
+      if (!wallSel[b.uid]) return true;
+      var wasBuilt = !isBuilding(b);
+      addInv(b.id, 1);
+      if (wasBuilt) addBuiltInv(b.id, 1);
+      n++;
+      return false;
+    });
+    clearWallSel();
+    syncBuilders();
+    updateHud();
+    army.refresh();
+    save();
+    renderPalette();
+    updateShop();
+    pendDirty = true;
+    drawBuildings();
+    toast('Stored ' + n + (n === 1 ? ' wall' : ' walls') + ' in the tray');
+    if (!hasWalls()) setWallErase(false);
+  }
+
+  if (wallEraseBtn) wallEraseBtn.addEventListener('click', function () { setWallErase(!wallErase); });
+  if (wallBarStore) wallBarStore.addEventListener('click', storeSelectedWalls);
+  if (wallBarClear) wallBarClear.addEventListener('click', clearWallSel);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && wallErase) { if (wallSelN) clearWallSel(); else setWallErase(false); }
   });
 
   /* Name + level tag floating above a hovered building, e.g. "Cannon  Lv 2".
@@ -2821,6 +2987,11 @@
       return;
     }
 
+    if (wallErase) { // Remove walls tool: just outline the tile under the pointer
+      overlay.style.cursor = 'crosshair';
+      drawOverlay(hb && isWall(hb.id) ? { x: hb.x, y: hb.y } : G.pickTile(p.x, p.y));
+      return;
+    }
     if (hb) {
       overlay.style.cursor = 'grab';
       drawOverlay(null);
