@@ -49,6 +49,7 @@ language sql stable security definer set search_path = public as $$
       end as score
     from public.saves s
     left join public.player_wins w on w.user_id = s.user_id
+    where not coalesce(public.is_admin(s.user_id), false) -- admins stay hidden
   ), ranked as (
     select row_number() over (order by c.score desc, c.uname, c.user_id) as pos, c.* from scores c
   )

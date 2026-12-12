@@ -316,7 +316,7 @@
           if (adminLink && !r.error && r.data) adminLink.hidden = false;
         }, function () { /* older database without the admin functions: no link */ });
         /* Battles: ask the database for another player's base in the same rank (see find_opponent in supabase/schema.sql). */
-        /* Players with a Protection shield are skipped (supabase/shield.sql). Three tries, then a bot. */
+        /* Players with a Protection shield (and admins, supabase/hide_admin.sql) are skipped. Eight tries, then a bot. */
         function findUnshielded(tries) {
           return findAny().then(function (row) {
             if (!row || !row.user_id) return row;
@@ -327,7 +327,7 @@
             });
           });
         }
-        window.Game.findOpponent = function () { return findUnshielded(3); };
+        window.Game.findOpponent = function () { return findUnshielded(8); };
         function findAny() {
           var myTrophies = window.Game.getTrophies ? window.Game.getTrophies() : 0;
           if (!hasRankRpc) {
