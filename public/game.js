@@ -598,7 +598,19 @@
   var grains = STARTING_GRAINS;
   var xp = 0;            // experience points (level is derived from this)
   var trophies = 0;      // ranking trophies (earned from battle stars)
-  var battleHistory = []; // local attack log fallback (last 25 entries)
+  var battleHistory = []; // local log fallback, newest 5 attacks + 5 defenses (also stored in the cloud save)
+  /* Keep a newest-first history list to 5 attacks + 5 defenses. */
+  function newestFiveEach(list) {
+    var attacks = 0, defenses = 0;
+    return list.filter(function (r) {
+      if (r && r.kind === 'defense') { defenses++; return defenses <= 5; }
+      attacks++; return attacks <= 5;
+    });
+  }
+  function trimBattleHistory() {
+    battleHistory.sort(function (a, b) { return (Date.parse(b && b.created_at) || 0) - (Date.parse(a && a.created_at) || 0); });
+    battleHistory = newestFiveEach(battleHistory);
+  }
   var tutDone = false;   // true once Seto's new-player tutorial is finished or skipped
   var coinSrc = null;    // currency icon (null = drawn default coin)
   var images = {};       // id -> Image
@@ -3055,7 +3067,7 @@
 
   function snapshot() {
     var invOut = Object.assign({}, inv, { _xp: Math.floor(xp), _trophies: Math.max(0, Math.floor(trophies)), _tutDone: tutDone ? 1 : 0, _map48: 1 }); // XP, trophies, tutorial & map version ride along in inv
-    if (battleHistory.length) invOut._history = battleHistory.slice(0, 25);
+    if (battleHistory.length) invOut._history = battleHistory.slice(0, 10); // 5 attacks + 5 defenses
     if (Object.keys(builtInv).length) invOut._builtInv = Object.assign({}, builtInv);
     invOut._autoSell = autoSell ? 1 : 0; // auto-sell toggle (rides in inv, no database change)
     invOut._treeNext = treeNextAt; // keeps the 8-hour growth schedule across reloads
@@ -3181,6 +3193,7 @@
       if (savedTrophies > 0) trophies = Math.floor(savedTrophies);
       tutDone = !!(data.inv && data.inv._tutDone) || placed.some(function (b) { return isFarm(b.id); }) || grains > 0 || xp > 0;
       battleHistory = (data.inv && Array.isArray(data.inv._history)) ? data.inv._history.slice(0, 25) : [];
+      trimBattleHistory(); // old saves may hold more than 5 of each
       if (autoSell) autoSellNow(); // sell what the Farms made while the game was closed (after XP is restored)
       if (data.inv && typeof data.inv === 'object') {
         Object.keys(data.inv).forEach(function (id) {
@@ -3248,7 +3261,7 @@
       report.raids.push({ name: name, pct: pct, stars: stars });
       report.gold += lostGold; report.grains += lostGrains; report.trophies += delta;
     }
-    if (battleHistory.length > 25) battleHistory.length = 25;
+    trimBattleHistory();
     clearTimeout(offlineReportTimer);
     offlineReportTimer = setTimeout(function () { showOfflineReport(report); save(); }, 1200); // save so a reload cannot repeat the raid
   }
@@ -4495,7 +4508,7 @@
       created_at: new Date().toISOString()
     };
     battleHistory.unshift(histEntry);
-    if (battleHistory.length > 15) battleHistory.length = 15;
+    trimBattleHistory();
     if (window.Game && window.Game.recordBattle) {
       window.Game.recordBattle({
         defender_id: b.defenderId || null,
@@ -4796,7 +4809,7 @@
       window.Game.getBattleHistory().then(function (rows) {
         if (!rows || historyModalEl.hidden) return;
         var local = battleHistory.filter(function (r) { return r.kind === 'defense'; }); // offline bot raids live only in the save
-        historyRows = rows.concat(local).sort(function (a, b) { return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0); });
+        historyRows = newestFiveEach(rows.concat(local).sort(function (a, b) { return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0); }));
         renderHistory();
       });
     }

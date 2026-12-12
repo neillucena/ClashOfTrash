@@ -32,6 +32,9 @@ about 30 to 60 seconds. The Starter plan stays awake.
 - Cloud saves are written only when gold, buildings, army or trees change, at most once every 10 s,
   plus once when the tab is hidden or closed. Grains are recomputed from `updated_at` on load.
 - Friend requests arrive through Supabase Realtime instead of polling.
+- Battle history keeps only the newest 5 attacks and 5 defenses per player. Recording a battle
+  deletes that player's older `battle_logs` rows, and the local copy inside the cloud save is capped
+  the same way (run `supabase/battle_history_limit.sql` once to update an existing database).
 - Security policies use `(select auth.uid())`, filtered columns are indexed, and chat usernames and
   the 1 message per second limit are enforced by the database.
 - The server gzips text, caches art, sounds and fonts in the browser, serves the Supabase library
