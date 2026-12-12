@@ -114,53 +114,46 @@ const currencyDir = path.join(__dirname, 'images', 'assets', 'currency');
 
 const TOWN_HALL = 'isometricroomtileset (67).png';
 
-/* Shop prices (gold and grains) are set per building in prices.js. This is only the stand-in value for
-   art-only buildings that cannot be bought yet. */
-const PRICES = require('./prices.js');
+/* Everything you tune per building (price, HP, damage, unlock levels, limits, build time, Town Hall / Guild Hall
+   upgrades) lives in game-config.js. priceOf is only the stand-in price for art-only buildings that cannot be bought yet. */
+const GAME = require('./game-config.js');
+const B = GAME.buildings;
+const D = GAME.defaults;
 const priceOf = (n) => 100 + (n - 1) * 25;
 
-/* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js); you can own at most FARM_MAX. */
+/* Farm: building 30. Each placed farm produces grains (see FARM_RATE in public/game.js). */
 const FARM = 'isometricroomtileset (30).png';
-const FARM_MAX = 3;
 
 /* Guild Hall: building 32. Every village starts with it WRECKED (a ruined 3x3 house that cannot be
-   bought in the Shop). Paying GUILD_HALL_REPAIR fixes it into the Guild Hall, where the player can
+   bought in the Shop). Paying its repair price (Guild Hall in game-config.js) fixes it into the Guild Hall, where the player can
    create or join a guild (supabase/schema.sql: guilds, guild_members). */
 const GUILD_HALL = 'isometricroomtileset (32).png';
-const GUILD_HALL_REPAIR = { gold: 8000, grains: 2000 };
 
-/* House: raises the population cap. Each placed House adds HOUSE_POP people; you can own at most HOUSE_MAX. */
+/* House: raises the population cap. Each placed House adds HOUSE_POP people (how many you can own: game-config.js). */
 const HOUSE = 'house.png';
-const HOUSE_MAX = 4;
 const HOUSE_POP = 5;
 
 /* Bonfire: trained troops gather around it. */
 const BONFIRE = 'bonfire.png';
-const BONFIRE_MAX = 4;
 const BONFIRE_TROOPS = 5;
 
-/* Cannon: defends the base by aiming and firing at attacking troops (health: HP_CANNON in public/game.js). */
+/* Cannon: defends the base by aiming and firing at attacking troops (HP and damage: game-config.js). */
 const CANNON = 'cannon.png';
-const CANNON_MAX = 4;
 
-/* Archer Tower: 2 x 2 defence that shoots arrows at attacking troops (HP_ARCHER_TOWER, ARCHER_TOWER_* in public/game.js). */
+/* Archer Tower: 2 x 2 defence that shoots arrows at attacking troops (HP and damage: game-config.js; range and reload: ARCHER_TOWER_* in public/game.js). */
 const ARCHER_TOWER = 'archer-tower.png';
-const ARCHER_TOWER_MAX = 2;
 
-/* Wall (level 1, wood): 1 x 1 tile, cheap, up to WALL_MAX. Troops walk around walls and only
-   break them when a wall blocks the way (see the battle code in public/game.js; HP is HP_WALL there). */
+/* Wall (level 1, wood): 1 x 1 tile, cheap. Troops walk around walls and only
+   break them when a wall blocks the way (see the battle code in public/game.js; HP and limit: game-config.js). */
 const WALL = 'wall.png';
-const WALL_MAX = 150;
 
 /* Bank: building 34 (was the Gold Guild). Each finished Bank raises the gold storage cap by BANK_GOLD
-   (the starting cap is GOLD_CAP_BASE in public/game.js); you can own at most BANK_MAX. */
+   (the starting cap is GOLD_CAP_BASE in public/game.js). */
 const BANK = 'isometricroomtileset (34).png';
-const BANK_MAX = 3;
 const BANK_GOLD = 20000;
 
-/* Builder's Hut: houses 1 builder peasant each (max 2). Required to construct buildings. */
+/* Builder's Hut: houses 1 builder peasant each. Required to construct buildings. */
 const BUILDER_HUT = 'builders-hut.png';
-const BUILDER_HUT_MAX = 2;
 
 /* Training buildings, by number in images/buildings. space = population/army space per troop, time = seconds, speed = tiles/s. */
 const TRAIN = {};
@@ -177,18 +170,7 @@ const TRAIN = {};
   TRAIN[`isometricroomtileset (${n}).png`] = { building, unit, name, cost, time, space, speed };
 });
 
-/* Construction time in seconds: how long a new building stays "under construction" after it is placed.
-   Bigger / stronger buildings take longer. Edit freely. The Town Hall (placed at the start) is built instantly. */
-const BUILD_DEFAULT = 20;
-const BUILD_TIME = { [GUILD_HALL]: 120, [WALL]: 3, [BONFIRE]: 20, [FARM]: 30, [HOUSE]: 45, [CANNON]: 60, [ARCHER_TOWER]: 60, [BUILDER_HUT]: 0, [BANK]: 45 };
-const TRAIN_BUILD_TIME = {
-  'Barracks': 60, 'Archery Lodge': 75, 'Guard Tower': 90, 'Courier Post': 90,
-  'Mage Sanctum': 120, 'Witch Garden': 150, 'Frost Baths': 180, 'Stable': 180, 'Hero Gate': 300
-};
-const buildSecondsOf = (file) => file === TOWN_HALL ? 0
-  : BUILD_TIME[file] != null ? BUILD_TIME[file]
-  : TRAIN[file] && TRAIN_BUILD_TIME[TRAIN[file].building] != null ? TRAIN_BUILD_TIME[TRAIN[file].building]
-  : BUILD_DEFAULT;
+/* Construction times are set per building (buildSeconds) in game-config.js. The Town Hall (placed at the start) is built instantly. */
 
 /* Art shown while a building is under construction (frames of public/images). Buildings without it get a generic site. */
 const BUILD_ART = { [BONFIRE]: ['/images/bonfire-build-1.png', '/images/bonfire-build-2.png'] };
@@ -222,15 +204,15 @@ function buildCatalog() {
     builderHut: file === BUILDER_HUT,
     bank: file === BANK,
     goldCap: file === BANK ? BANK_GOLD : 0, // gold storage this building adds once it is finished
-    repair: file === GUILD_HALL ? GUILD_HALL_REPAIR : null, // cost to fix the wrecked one
+    repair: null, // cost to fix the wrecked Guild Hall, set from game-config.js below
     cannon: file === CANNON,
     archerTower: file === ARCHER_TOWER,
     wall: file === WALL,
     size: file === WALL ? 1 : (file === CANNON || file === ARCHER_TOWER || file === BUILDER_HUT) ? 2 : 3, // footprint in tiles per side
     pop: file === HOUSE ? HOUSE_POP : 0,
-    maxOwned: file === WALL ? WALL_MAX : file === FARM ? FARM_MAX : file === CANNON ? CANNON_MAX : file === ARCHER_TOWER ? ARCHER_TOWER_MAX : file === HOUSE ? HOUSE_MAX : file === BONFIRE ? BONFIRE_MAX : file === BUILDER_HUT ? BUILDER_HUT_MAX : file === BANK ? BANK_MAX : TRAIN[file] || file === GUILD_HALL ? 1 : 0,
+    maxOwned: 0, // how many you may own, set from game-config.js below
     troops: file === BONFIRE ? BONFIRE_TROOPS : 0,
-    build: buildSecondsOf(file), // seconds of construction after placing
+    build: 0, // seconds of construction after placing, set from game-config.js below
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
     // A building is functional when it does something for the village. The rest are art only:
@@ -242,21 +224,60 @@ function buildCatalog() {
 
 const CURRENCY = buildCurrency();
 const CATALOG = buildCatalog();
-/* Apply prices.js. A missing or mistyped entry is reported at startup rather than silently ignored. */
+/* Apply game-config.js. A missing or mistyped value is reported at startup rather than silently ignored. */
 const amount = (v) => Number.isInteger(v) && v >= 0;
+
+/* One whole-number setting of a building, falling back to the defaults. */
+function setting(name, field) {
+  const own = B[name] ? B[name][field] : undefined;
+  if (amount(own)) return own;
+  if (own !== undefined) console.warn(`game-config.js: "${name}" ${field} must be a whole number (0 or more). Using ${D[field]}.`);
+  return D[field];
+}
+
+/* Town Hall / Guild Hall upgrades: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry. */
+function upgradesOf(name) {
+  const out = [];
+  const list = (B[name] && B[name].upgrades) || [];
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i] || {};
+    const ok = ['hp', 'gold', 'grains', 'seconds'].every((k) => amount(u[k])) && (u.damage === undefined || amount(u.damage));
+    if (!ok) {
+      console.warn(`game-config.js: "${name}" upgrade to level ${i + 2} needs whole numbers for hp, gold, grains and seconds. Ignoring it and everything after it.`);
+      break;
+    }
+    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1 });
+  }
+  return out;
+}
+
 CATALOG.forEach((b) => {
   b.grainPrice = 0;
-  if (!b.functional || b.townHall || b.guildHall) return; // the Guild Hall is repaired, never bought
-  const p = PRICES[b.name];
+  b.hp = setting(b.name, 'hp');
+  b.damage = setting(b.name, 'damage');
+  b.unlockLevel = Math.max(1, setting(b.name, 'unlockLevel'));
+  b.needTownHall = Math.max(1, setting(b.name, 'needTownHall'));
+  b.needGuildHall = setting(b.name, 'needGuildHall');
+  b.maxOwned = setting(b.name, 'maxOwned');
+  b.build = b.townHall ? 0 : setting(b.name, 'buildSeconds');
+  b.upgrades = b.townHall || b.guildHall ? upgradesOf(b.name) : [];
+  b.troopCapacity = b.guildHall ? (amount(B[b.name] && B[b.name].troopCapacity) && B[b.name].troopCapacity > 0 ? B[b.name].troopCapacity : 10) : 0; // guild troops the Guild Hall holds at level 1
+  if (b.guildHall) { // the Guild Hall is repaired, never bought: its price is the repair price
+    const p = B[b.name] || {};
+    b.repair = amount(p.gold) && amount(p.grains) ? { gold: p.gold, grains: p.grains } : { gold: 8000, grains: 2000 };
+    return;
+  }
+  if (!b.functional || b.townHall) return;
+  const p = B[b.name];
   if (!p || !amount(p.gold) || !amount(p.grains)) {
-    console.warn(`prices.js: "${b.name}" needs whole numbers for gold and grains. Using ${b.price} gold, 0 grains.`);
+    console.warn(`game-config.js: "${b.name}" needs whole numbers for gold and grains. Using ${b.price} gold, 0 grains.`);
     return;
   }
   b.price = p.gold;
   b.grainPrice = p.grains;
 });
-Object.keys(PRICES).filter((n) => !CATALOG.some((b) => b.name === n))
-  .forEach((n) => console.warn(`prices.js: there is no building called "${n}".`));
+Object.keys(B).filter((n) => !CATALOG.some((b) => b.name === n))
+  .forEach((n) => console.warn(`game-config.js: there is no building called "${n}".`));
 const CATALOG_JSON = JSON.stringify(CATALOG);
 
 const shortCache = (res) => res.set('Cache-Control', 'public, max-age=300');

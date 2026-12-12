@@ -5,7 +5,13 @@
 window.GuildTroops = (function () {
   'use strict';
 
-  var MAX = 10;
+  /* How much donated-troop population my Guild Hall holds: set per level by troopCapacity in game-config.js (10 at level 1, 15 at level 2). */
+  function cap() {
+    var n = window.Game && window.Game.guildTroopCapacity ? window.Game.guildTroopCapacity() : 10;
+    return n > 0 ? n : 10;
+  }
+  /* The capacity stored on someone else's request (their Guild Hall level, not mine). */
+  function capOf(q) { return (q && q.capacity > 0) ? q.capacity : 10; }
   var SETUP = 'Troop requests are not set up yet. Run supabase/guild_troops.sql.';
   var box = document.getElementById('guildTroops');
   var sb = null, me = null, guild = null, sub = null, mine = null;
@@ -69,7 +75,7 @@ window.GuildTroops = (function () {
     if (!sb || !guild) return;
     var n = ++ask, gid = guild.id;
     Promise.all([
-      sb.from('guild_troop_requests').select('user_id, username, filled').eq('guild_id', String(gid)).eq('open', true).order('updated_at'),
+      sb.from('guild_troop_requests').select('user_id, username, filled, capacity').eq('guild_id', String(gid)).eq('open', true).order('updated_at'),
       sb.rpc('my_guild')
     ]).then(function (res) {
       if (n !== ask || !guild || guild.id !== gid) return;
@@ -108,10 +114,10 @@ window.GuildTroops = (function () {
   function status() {
     return {
       asking: !!me && requests.some(function (q) { return q.user_id === me.id; }),
-      wait: coolLeft(), full: filled() >= MAX, busy: busy
+      wait: coolLeft(), full: filled() >= cap(), busy: busy
     };
   }
-  function requestTroops() { if (sb && !busy) call('request_guild_troops'); }
+  function requestTroops() { if (sb && !busy) call('request_guild_troops', { p_capacity: cap() }); }
   function cancelRequest() { if (sb && !busy) call('cancel_guild_request'); }
 
   /* For an attacker: the troops waiting in another player's Guild Hall, as [{id, unit}]. Never fails. */
@@ -182,11 +188,11 @@ window.GuildTroops = (function () {
       var row = h('div', 'chat-msg troop-ask');
       row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;padding:6px 8px;border-left:3px solid #f2c14e;background:rgba(242,193,78,.12);border-radius:6px;';
       row.appendChild(h('span', 'chat-who', own ? 'You' : q.username));
-      row.appendChild(h('span', 'chat-body', (own ? 'are' : 'is') + ' asking for troops (' + q.filled + '/' + MAX + ')'));
+      row.appendChild(h('span', 'chat-body', (own ? 'are' : 'is') + ' asking for troops (' + q.filled + '/' + capOf(q) + ')'));
       if (own) row.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
       else {
-        var give = btn(q.filled >= MAX ? 'Full' : 'Donate', 'blue', function () { openDonate(q.user_id); });
-        if (q.filled >= MAX) give.disabled = true;
+        var give = btn(q.filled >= capOf(q) ? 'Full' : 'Donate', 'blue', function () { openDonate(q.user_id); });
+        if (q.filled >= capOf(q)) give.disabled = true;
         row.appendChild(give);
       }
       feed.appendChild(row);
@@ -217,12 +223,12 @@ window.GuildTroops = (function () {
     donateBody.innerHTML = '';
     if (!q) { donateTitle.textContent = 'Donate troops'; donateBody.appendChild(h('p', 'hint', 'This request is closed.')); return; }
     donateTitle.textContent = 'Donate to ' + q.username;
-    donateBody.appendChild(h('p', 'hint', q.username + ' has ' + q.filled + ' of ' + MAX + ' spaces filled (' + (MAX - q.filled) + ' left).'));
+    donateBody.appendChild(h('p', 'hint', q.username + ' has ' + q.filled + ' of ' + capOf(q) + ' spaces filled (' + (capOf(q) - q.filled) + ' left).'));
     var army = window.Game.armyCounts(), units = Object.keys(army);
     var list = h('div', 'guild-list');
     if (!units.length) list.appendChild(h('p', 'hint', 'You have no trained troops yet. Train some first.'));
     units.forEach(function (unit) {
-      var info = window.Game.troopInfo(unit), fits = q.filled + info.space <= MAX;
+      var info = window.Game.troopInfo(unit), fits = q.filled + info.space <= capOf(q);
       var row = h('div', 'friend-row');
       var label = h('span', '', info.name + ' x' + army[unit]);
       label.appendChild(h('small', '', info.space + ' space each'));
@@ -249,7 +255,7 @@ window.GuildTroops = (function () {
     if (box.hidden) return;
     box.innerHTML = '';
 
-    var have = counts(), total = filled();
+    var have = counts(), total = filled(), MAX = cap();
     var list = Object.keys(have).map(function (u) { return window.Game.troopInfo(u).name + ' x' + have[u]; });
     var asking = requests.some(function (q) { return q.user_id === me.id; });
     var head = h('div', 'friend-row');
@@ -258,7 +264,7 @@ window.GuildTroops = (function () {
     if (asking) head.appendChild(btn('Cancel request', '', function () { call('cancel_guild_request'); }));
     else {
       var wait = coolLeft();
-      var request = btn(total >= MAX ? 'Full' : wait ? 'Request in ' + clock(wait) : 'Request troops', 'primary', function () { call('request_guild_troops'); });
+      var request = btn(total >= MAX ? 'Full' : wait ? 'Request in ' + clock(wait) : 'Request troops', 'primary', function () { call('request_guild_troops', { p_capacity: cap() }); });
       if (total >= MAX || wait) request.disabled = true;
       if (wait && total < MAX) coolBtn = request;
       head.appendChild(request);
@@ -301,7 +307,7 @@ window.GuildTroops = (function () {
 
   return { start: start, setGuild: setGuild, setVisible: setVisible, counts: counts, use: use,
     defendersOf: defendersOf, spendDefenders: spendDefenders,
-    received: received, filled: filled, reload: loadReserve, capacity: MAX,
+    received: received, filled: filled, reload: loadReserve, get capacity() { return cap(); },
     status: status, request: requestTroops, cancel: cancelRequest, reloadAll: refresh,
     onChange: function (fn) { onChange = fn; } };
 })();

@@ -22,6 +22,9 @@ create table if not exists public.guild_reserve (
 );
 create index if not exists guild_reserve_user on public.guild_reserve (user_id);
 
+-- How much population this player's Guild Hall holds (10 at level 1, 15 at level 2; troopCapacity in game-config.js).
+alter table public.guild_troop_requests add column if not exists capacity int not null default 10;
+
 -- When the player last asked for troops: they must wait 5 minutes before asking again.
 alter table public.guild_troop_requests add column if not exists last_request_at timestamptz;
 
@@ -62,13 +65,15 @@ language sql immutable as $$
   end
 $$;
 
-create or replace function public.request_guild_troops() returns void
+drop function if exists public.request_guild_troops();
+create or replace function public.request_guild_troops(p_capacity int default 10) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   gid text;
   uname text;
   used int;
+  cap int := least(greatest(coalesce(p_capacity, 10), 10), 15); -- never below 10 or above the highest Guild Hall level's capacity
 begin
   select g.guild_id::text, g.username::text into gid, uname from public.my_guild() g where g.user_id = uid;
   if gid is null then raise exception 'Join a guild first'; end if;
@@ -76,12 +81,12 @@ begin
     raise exception 'You can request troops again in % s', public.guild_request_cooldown();
   end if;
   select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = uid;
-  if used >= 10 then raise exception 'Your guild troops are already full'; end if;
-  insert into public.guild_troop_requests (user_id, guild_id, username, filled, open, updated_at, last_request_at)
-  values (uid, gid, uname, used, true, now(), now())
+  if used >= cap then raise exception 'Your guild troops are already full'; end if;
+  insert into public.guild_troop_requests (user_id, guild_id, username, filled, capacity, open, updated_at, last_request_at)
+  values (uid, gid, uname, used, cap, true, now(), now())
   on conflict (user_id) do update
     set guild_id = excluded.guild_id, username = excluded.username,
-        filled = excluded.filled, open = true, updated_at = now(), last_request_at = now();
+        filled = excluded.filled, capacity = excluded.capacity, open = true, updated_at = now(), last_request_at = now();
 end $$;
 
 create or replace function public.cancel_guild_request() returns void
@@ -89,7 +94,7 @@ language sql security definer set search_path = public as $$
   update public.guild_troop_requests set open = false, updated_at = now() where user_id = auth.uid()
 $$;
 
--- Give one troop to a guild member who is asking. Limit: 10 population in their reserve.
+-- Give one troop to a guild member who is asking. Limit: the capacity stored on their request (10 or 15 population).
 create or replace function public.donate_guild_troop(target uuid, p_unit text) returns void
 language plpgsql security definer set search_path = public as $$
 declare
@@ -98,6 +103,7 @@ declare
   gid text;
   uname text;
   used int;
+  cap int;
 begin
   if uid is null then raise exception 'Log in first'; end if;
   if target = uid then raise exception 'You cannot donate to yourself'; end if;
@@ -108,14 +114,14 @@ begin
     raise exception 'That player is not in your guild';
   end if;
   -- the row lock makes two donors take turns, so the limit cannot be overshot
-  perform 1 from public.guild_troop_requests q
+  select q.capacity into cap from public.guild_troop_requests q
     where q.user_id = target and q.guild_id = gid and q.open for update;
   if not found then raise exception 'That request is closed'; end if;
   select coalesce(sum(r.space), 0) into used from public.guild_reserve r where r.user_id = target;
-  if used + sp > 10 then raise exception 'Not enough room for that troop'; end if;
+  if used + sp > cap then raise exception 'Not enough room for that troop'; end if;
   insert into public.guild_reserve (user_id, unit, space, donor_name) values (target, p_unit, sp, uname);
   update public.guild_troop_requests
-    set filled = used + sp, open = (used + sp < 10), updated_at = now()
+    set filled = used + sp, open = (used + sp < cap), updated_at = now()
     where user_id = target;
 end $$;
 
@@ -150,7 +156,7 @@ declare
 begin
   if uid is null then raise exception 'Log in first'; end if;
   if target = uid then raise exception 'You cannot attack yourself'; end if;
-  if coalesce(array_length(troop_ids, 1), 0) > 10 then raise exception 'Too many troops'; end if;
+  if coalesce(array_length(troop_ids, 1), 0) > 15 then raise exception 'Too many troops'; end if;
   perform 1 from public.guild_troop_requests q where q.user_id = target for update;
   delete from public.guild_reserve r where r.user_id = target and r.id = any(troop_ids);
   get diagnostics n = row_count;
@@ -163,10 +169,10 @@ begin
   return n;
 end $$;
 
-revoke all on function public.request_guild_troops(), public.cancel_guild_request(), public.guild_request_cooldown(),
+revoke all on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) from public, anon;
-grant execute on function public.request_guild_troops(), public.cancel_guild_request(), public.guild_request_cooldown(),
+grant execute on function public.request_guild_troops(int), public.cancel_guild_request(), public.guild_request_cooldown(),
   public.donate_guild_troop(uuid, text), public.use_guild_troop(bigint),
   public.guild_hall_troops(uuid), public.spend_guild_defenders(uuid, bigint[]) to authenticated;
 

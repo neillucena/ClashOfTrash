@@ -5,6 +5,14 @@
 
   var NOTES = [
     {
+      id: '2026-12-12', date: 'December 12, 2026', title: 'Bigger Guild Hall',
+      items: [
+        'Guild Hall level 2 now holds up to 15 population of guild troops (level 1 still holds 10). Upgrade your Guild Hall, then request troops again to fill the extra space.',
+        'Donating follows the Guild Hall level of the player who asked: a level 2 player can receive up to 15 population, and the request shows how many spaces are left.',
+        'Changed file: game-config.js (Guild Hall troopCapacity: 10 at level 1, 15 at level 2). Edit it there to tune the Guild Hall capacity for each level.'
+      ]
+    },
+    {
       id: '2026-12-11-b', date: 'December 11, 2026', title: 'Bot raids, tougher bases and a new Bonfire',
       items: [
         'Bot raids: if you are away for 1 hour or more, bots raid your village. You get one raid for every full hour away, up to 3. Each raid can take up to 30% of your stored gold and grains, and you can win or lose trophies.',

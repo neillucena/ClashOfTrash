@@ -1,0 +1,82 @@
+'use strict';
+
+/* BUILDING CONFIG: edit any number, save, then restart the server (npm start).
+ *
+ * One entry per building. The key must match the name shown in the Shop.
+ *
+ *   gold, grains   price of the FIRST one (each one already owned adds 20% to the next; walls keep a flat price).
+ *                  Guild Hall: this is the REPAIR price. Town Hall: not sold, ignored.
+ *                  Tip: leave the Farm at 0 grains, new players have no grains and need a Farm to get them.
+ *   hp             max hit points at level 1.
+ *   damage         attack strength at level 1. Only buildings that shoot use it:
+ *                    Town Hall, Guard Tower, Archery Lodge = damage per second
+ *                    Cannon = damage of one cannonball      Archer Tower = damage of one arrow
+ *                  Every other building ignores it (leave 0).
+ *   unlockLevel    PLAYER level (the XP level in the HUD) needed before it can be bought. 1 = from the start.
+ *   needTownHall   Town Hall level needed before it can be bought. 1 = no requirement.
+ *   needGuildHall  Guild Hall level needed before it can be bought. 0 = no requirement.
+ *   maxOwned       how many you may own at once. 0 = unlimited.
+ *   buildSeconds   construction time in seconds after placing it. 0 = built instantly.
+ *   upgrades       (Town Hall and Guild Hall only) one entry per extra level. The first entry is the
+ *                  upgrade to level 2, the second to level 3, and so on. Each entry has:
+ *                    hp, damage        the new stats at that level
+ *                    gold, grains      what the upgrade costs
+ *                    seconds           how long the upgrade takes (it needs a free builder)
+ *                    playerLevel       (optional) player level needed to start this upgrade
+ *                  Guild Hall only: troopCapacity = how much population of donated guild troops it can hold
+ *                  (set it on the base entry for level 1 and on an upgrade entry to change it at that level).
+ *                  Add another entry to allow another level.
+ *
+ * Use whole numbers. Buildings that are not listed use the defaults at the bottom of this file.
+ */
+module.exports = {
+  buildings: {
+    'Town Hall': {
+      hp: 2000, damage: 8, maxOwned: 1, buildSeconds: 0,
+      upgrades: [
+        { hp: 3500, damage: 12, gold: 5000, grains: 2000, seconds: 300, playerLevel: 1 }   // -> level 2
+      ]
+    },
+    'Guild Hall': {
+      gold: 8000, grains: 2000,                          // repair price
+      hp: 500, damage: 0, maxOwned: 1, buildSeconds: 120, troopCapacity: 10,
+      upgrades: [
+        { hp: 1000, damage: 0, troopCapacity: 15, gold: 6000, grains: 2500, seconds: 300, playerLevel: 1 }    // -> level 2: holds 15 guild troops
+      ]
+    },
+
+    // Economy and village
+    'Farm':          { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 1,  needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 30 },
+    'House':         { gold: 1000, grains: 200,  hp: 500, damage: 0, unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 45 },
+    'Bonfire':       { gold: 1200, grains: 300,  hp: 300, damage: 0, unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 20 },
+    'Bank':          { gold: 925,  grains: 450,  hp: 500, damage: 0, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 45 },
+    "Builder's Hut": { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 15, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 0 },  // the first hut is free; this gates the second one
+
+    // Defences
+    'Cannon':        { gold: 1500, grains: 500,  hp: 800, damage: 30, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 60 },
+    'Archer Tower':  { gold: 1500, grains: 500,  hp: 800, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 60 },
+    'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3 },
+
+    // Training buildings
+    'Barracks':      { gold: 1300, grains: 600,  hp: 500, damage: 0,  unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 60 },
+    'Archery Lodge': { gold: 1400, grains: 800,  hp: 500, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 75 },
+    'Guard Tower':   { gold: 2000, grains: 1000, hp: 500, damage: 14, unlockLevel: 15, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 90 },
+    'Courier Post':  { gold: 2100, grains: 1300, hp: 500, damage: 0,  unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 90 },
+    'Stable':        { gold: 1800, grains: 800,  hp: 500, damage: 0,  unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 180 },
+    'Mage Sanctum':  { gold: 2250, grains: 1500, hp: 500, damage: 0,  unlockLevel: 25, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 120 },
+    'Witch Garden':  { gold: 2750, grains: 1600, hp: 500, damage: 0,  unlockLevel: 27, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },
+    'Frost Baths':   { gold: 3200, grains: 1800, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 1, needGuildHall: 2, maxOwned: 1, buildSeconds: 180 },  // needs Guild Hall level 2
+    'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 0, maxOwned: 1, buildSeconds: 300 }   // needs Town Hall level 2
+  },
+
+  /* Used for any building (including art-only ones) that has no entry above, or leaves a field out. */
+  defaults: {
+    hp: 500,
+    damage: 0,
+    unlockLevel: 1,
+    needTownHall: 1,
+    needGuildHall: 0,
+    maxOwned: 0,
+    buildSeconds: 20
+  }
+};

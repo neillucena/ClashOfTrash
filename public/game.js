@@ -31,15 +31,9 @@
   var TOWN_HALL_ID = 'isometricroomtileset (67).png';
   var TOWN_HALL_POS = { x: Math.floor((SIZE - FOOT) / 2), y: Math.floor((SIZE - FOOT) / 2) }; // centre of the field
   var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
-  var HP_DEFAULT = 500;                 // hit points of a normal building
-  var HP_TOWN_HALL = 2000;              // hit points of the Town Hall
-  var HP_BONFIRE = 300;                 // hit points of a Bonfire
-  var HP_CANNON = 800;                 // hit points of a Cannon
-  var HP_ARCHER_TOWER = 800;            // hit points of an Archer Tower
-  var HP_WALL = 200;                    // hit points of one level 1 wall piece (wood)
+  var HP_DEFAULT = 500;                 // fallback hit points only. Every building's real HP, damage, unlock level, limit and build time come from game-config.js (through the catalog)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
   var ARCHER_TOWER_RANGE = 7;           // attack radius of an Archer Tower, in tiles from its centre
-  var ARCHER_TOWER_DAMAGE = 12;         // damage of one arrow
   var ARCHER_TOWER_RELOAD_MS = 800;     // time between arrows
   var ARCHER_TOWER_SHOT_H = 95;         // height (canvas px) the arrows leave from: the archer platform at the top
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
@@ -201,23 +195,27 @@
     updateMarket();
     updateTreeConfirm();
     updateRepair();
+    updateUpgrade();
     if (shopEl.hidden) return; // the grid is refreshed when the shop opens
     Array.prototype.forEach.call(shopGrid.children, function (el) {
       var b = byId[el.dataset.id];
       var locked = !!b && !isFunctional(b);
+      var lockMsg = b && !locked ? lockReason(b) : ''; // player / Town Hall / Guild Hall level not reached yet
+      var gated = !!lockMsg;
       var poor = !!b && !canPay(b, 1);
       var maxed = !!b && !!b.maxOwned && ownedTotal(b.id) >= b.maxOwned;
-      el.classList.toggle('poor', !locked && poor && !maxed);
+      el.classList.toggle('poor', !locked && !gated && poor && !maxed);
+      el.classList.toggle('locked', locked || gated);
       var btn = el.querySelector('button.buy');
-      btn.disabled = locked || poor || maxed;
-      btn.textContent = locked ? 'Locked' : maxed ? 'Max' : !poor ? 'Buy' : costOf(b).gold > gold ? 'Need gold' : 'Need grains';
-      if (!locked) el.querySelector('.price').innerHTML = priceHTML(b); // goes up with each one owned
+      btn.disabled = locked || gated || poor || maxed;
+      btn.textContent = locked || gated ? 'Locked' : maxed ? 'Max' : !poor ? 'Buy' : costOf(b).gold > gold ? 'Need gold' : 'Need grains';
+      if (!locked) el.querySelector('.price').innerHTML = gated ? '<span class="soon">&#128274; ' + lockMsg + '</span>' : priceHTML(b); // price goes up with each one owned
       var many = el.querySelector('.buy-many');
       if (many && b) { // wall packs: as many as fit under the limit, up to 10
         var room = Math.min(10, b.maxOwned - ownedTotal(b.id));
         many.dataset.qty = Math.max(0, room);
         many.textContent = room > 1 ? 'Buy x' + room : 'Buy x10';
-        many.disabled = maxed || room < 2 || !canPay(b, room);
+        many.disabled = maxed || gated || room < 2 || !canPay(b, room);
       }
       var n = inv[el.dataset.id] || 0;
       if (b && b.maxOwned) el.querySelector('.owned').textContent = 'Owned: ' + ownedTotal(b.id) + ' / ' + b.maxOwned;
@@ -322,7 +320,12 @@
     xp += n;
     var after = levelInfo().level;
     updateHud();
-    if (after > before) toast('Level up! You are now level ' + after);
+    if (after > before) {
+      var fresh = catalog.filter(function (b) { return b.functional && !b.townHall && !b.guildHall && b.unlockLevel > before && b.unlockLevel <= after; })
+        .map(function (b) { return b.name; });
+      toast('Level up! You are now level ' + after + (fresh.length ? '. Unlocked: ' + fresh.join(', ') : ''));
+      updateShop();
+    }
   }
 
   /* ---------- Shop popup ---------- */
@@ -393,6 +396,8 @@
     var b = byId[item.dataset.id];
     var qty = Math.max(1, Math.floor(Number(btn.dataset.qty)) || 1);
     if (!isFunctional(b)) { toast('That building is not available yet.'); return; }
+    var whyLocked = lockReason(b);
+    if (whyLocked) { toast(whyLocked); return; }
     if (b && pend && !b.wall) { toast('Place or cancel your new ' + byId[pend.id].name + ' first'); return; }
     if (b && b.maxOwned && ownedTotal(b.id) >= b.maxOwned) { toast('You can only own ' + b.maxOwned + ' ' + b.name + 's'); return; }
     if (b && b.maxOwned) qty = Math.min(qty, b.maxOwned - ownedTotal(b.id));
@@ -913,8 +918,9 @@
 
   /* Finish trained units (also those completed while the game was closed). */
   setInterval(function () {
-    var now = Date.now(), done = 0, finished = [];
+    var now = Date.now(), done = 0, finished = [], upgraded = [];
     placed.forEach(function (b) {
+      if (b.upEnd && b.upEnd <= now) { finishUpgrade(b); upgraded.push(b); } // a Town Hall / Guild Hall upgrade just finished
       if (b.buildEnd && b.buildEnd <= now) { // construction is over
         var endedAt = b.buildEnd;
         delete b.buildStart; delete b.buildEnd;
@@ -929,6 +935,10 @@
       var solid = finished.filter(function (b) { return !isWall(b.id); });
       if (solid.length === 1) toast(byId[solid[0].id].name + ' is ready!');
       else if (solid.length > 1) toast(solid.length + ' buildings are ready!');
+    }
+    if (upgraded.length) {
+      syncBuilders(); save(); updateShop(); updateHud(); drawBuildings();
+      toast(upgraded.map(function (b) { return byId[b.id].name + ' is now level ' + lvlOf(b); }).join(', ') + '!');
     }
     if (done) { save(); drawBuildings(); }
     updatePanel();
@@ -998,7 +1008,7 @@
   function isBuilderHut(id) { return !!(byId[id] && byId[id].builderHut); }
 
   function buildersTotal() { return placed.filter(function (b) { return isBuilderHut(b.id); }).length; }
-  function buildersBusy() { return placed.filter(function (b) { return isBuilding(b); }).length; }
+  function buildersBusy() { return placed.filter(function (b) { return isBusy(b); }).length; }
   function buildersFree() { return Math.max(0, buildersTotal() - buildersBusy()); }
   function needsBuilder(id) { return !!(byId[id] && byId[id].build > 0 && !isBuilderHut(id)); }
 
@@ -1025,7 +1035,7 @@
       }
     });
     var activeJobs = {};
-    placed.forEach(function (b) { if (isBuilding(b)) activeJobs[b.uid] = b; });
+    placed.forEach(function (b) { if (isBusy(b)) activeJobs[b.uid] = b; });
     builders.forEach(function (p) {
       if (p.jobUid && !activeJobs[p.jobUid]) { p.jobUid = null; p.working = false; }
     });
@@ -1063,7 +1073,7 @@
       var hut = byUid[p.hutUid];
       if (!hut) return;
       var job = p.jobUid ? byUid[p.jobUid] : null;
-      if (job && !isBuilding(job)) { p.jobUid = null; job = null; p.working = false; }
+      if (job && !isBusy(job)) { p.jobUid = null; job = null; p.working = false; }
       if (!job && !p.visible) return; // inside the Builder's Hut
       p.visible = true;
       p.t += dt;
@@ -1588,11 +1598,186 @@
 
   /* ---------- status overlays: HP bars, training bars, bonfire counters, farm popups ---------- */
 
-  function maxHp(id) {
-    var d = byId[id];
-    return d && d.townHall ? HP_TOWN_HALL : isFire(id) ? HP_BONFIRE : isCannon(id) ? HP_CANNON : isArcherTower(id) ? HP_ARCHER_TOWER : isWall(id) ? HP_WALL : HP_DEFAULT;
+  /* ---------- levels: stats per level, unlock requirements, Town Hall / Guild Hall upgrades (all set in game-config.js) ---------- */
+
+  function lvlOf(b) { return (b && b.lvl) || 1; }
+  function maxLevelOf(id) { var d = byId[id]; return 1 + (d && d.upgrades ? d.upgrades.length : 0); }
+  /* A stat at a given level: the building's base value, replaced by each upgrade entry up to that level. */
+  function statAt(id, lvl, field) {
+    var d = byId[id], v = d ? d[field] : 0, up = (d && d.upgrades) || [];
+    for (var i = 0; i < up.length && i + 2 <= (lvl || 1); i++) if (up[i][field] != null) v = up[i][field];
+    return v;
   }
-  function hpOf(b) { return b.hp == null ? maxHp(b.id) : Math.max(0, Math.min(maxHp(b.id), b.hp)); }
+  function maxHp(id, lvl) { return statAt(id, lvl, 'hp') || HP_DEFAULT; }
+  /* Damage: per second for halls and lodges/towers that shoot, per shot for Cannons and Archer Towers. */
+  function damageOf(id, lvl) { return statAt(id, lvl, 'damage') || 0; }
+  function hpOf(b) { var m = maxHp(b.id, b.lvl); return b.hp == null ? m : Math.max(0, Math.min(m, b.hp)); }
+
+  /* The next level's entry (hp, damage, gold, grains, seconds, playerLevel), or null at the top level. */
+  function nextUpgrade(b) { var d = byId[b.id]; return (d && d.upgrades && d.upgrades[lvlOf(b) - 1]) || null; }
+  function isUpgrading(b) { return !!(b && b.upEnd && b.upEnd > Date.now()); }
+  function isBusy(b) { return isBuilding(b) || isUpgrading(b); } // either one keeps a builder occupied
+  function upLeft(b) { return Math.max(0, b.upEnd - Date.now()); }
+  function upProgress(b) { var total = b.upEnd - b.upStart; return total > 0 ? clamp(1 - upLeft(b) / total, 0, 1) : 1; }
+  function canUpgrade(b) { return !battle && !visit && !b.wrecked && isBuilt(b) && !isUpgrading(b) && !!nextUpgrade(b); }
+
+  function playerLevel() { return levelInfo().level; }
+  function townHallLevel() { return lvlOf(placed.filter(function (b) { return b.id === TOWN_HALL_ID; })[0]); }
+  function guildHallLevel() { // 0 while the Guild Hall is still wrecked or being repaired
+    var g = placed.filter(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); })[0];
+    return g ? lvlOf(g) : 0;
+  }
+  /* Why a building cannot be bought yet ('' when it can). Buildings you already own are never taken away. */
+  function lockReason(b) {
+    if (!b) return '';
+    if (b.unlockLevel > 1 && playerLevel() < b.unlockLevel) return 'Unlocks at level ' + b.unlockLevel;
+    if (b.needTownHall > 1 && townHallLevel() < b.needTownHall) return 'Needs Town Hall level ' + b.needTownHall;
+    if (b.needGuildHall > 0 && guildHallLevel() < b.needGuildHall) return 'Needs Guild Hall level ' + b.needGuildHall;
+    return '';
+  }
+
+  function finishUpgrade(b) {
+    b.lvl = lvlOf(b) + 1;
+    b.hp = maxHp(b.id, b.lvl);
+    delete b.upStart; delete b.upEnd;
+  }
+
+  /* What is stopping this upgrade right now ('' when nothing). */
+  function upgradeProblem(b, u) {
+    return playerLevel() < u.playerLevel ? 'Needs player level ' + u.playerLevel
+      : gold < u.gold ? 'Need ' + u.gold.toLocaleString() + ' gold'
+      : grains < u.grains ? 'Need ' + u.grains.toLocaleString() + ' grains'
+      : u.seconds > 0 && buildersFree() <= 0 ? 'No free builder' : '';
+  }
+
+  var upgradeEl = null, upgradeTarget = null, upgradeBtn = null;
+
+  function closeUpgrade() {
+    upgradeTarget = null; upgradeBtn = null;
+    if (upgradeEl) { upgradeEl.remove(); upgradeEl = null; }
+  }
+
+  function updateUpgrade() {
+    if (!upgradeEl) return;
+    var b = upgradeTarget, u = b && nextUpgrade(b);
+    if (!u || placed.indexOf(b) < 0 || !canUpgrade(b)) { closeUpgrade(); return; }
+    var why = upgradeProblem(b, u);
+    upgradeBtn.disabled = !!why;
+    upgradeBtn.style.opacity = why ? '0.55' : '1';
+    upgradeBtn.textContent = why || 'Upgrade';
+  }
+
+  function openUpgrade(b) {
+    var u = nextUpgrade(b);
+    if (!u) return;
+    closeUpgrade();
+    upgradeTarget = b;
+    var d = byId[b.id], lv = lvlOf(b);
+    upgradeEl = document.createElement('div');
+    upgradeEl.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;';
+    upgradeEl.addEventListener('pointerdown', function (e) { if (e.target === upgradeEl) closeUpgrade(); });
+    var card = document.createElement('div');
+    card.style.cssText = 'max-width:340px;width:100%;background:#2b2118;color:#fff;border:3px solid #f2c14e;border-radius:14px;padding:18px;font-family:' + FONT + ';';
+    function row(label, from, to) {
+      return '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>' + label + '</span><span>' + from + ' \u2192 <b style="color:#9fe87a">' + to + '</b></span></div>';
+    }
+    var unlocks = catalog.filter(function (c) { return c.functional && (d.townHall ? c.needTownHall === lv + 1 : c.needGuildHall === lv + 1); })
+      .map(function (c) { return c.name; });
+    card.innerHTML =
+      '<div style="font-size:22px;color:#f2c14e;text-align:center">Upgrade ' + d.name + '</div>' +
+      '<div style="text-align:center;margin:4px 0 10px;font-size:16px">Level ' + lv + ' \u2192 <b style="color:#9fe87a">Level ' + (lv + 1) + '</b></div>' +
+      '<div style="font-size:15px;line-height:1.5">' +
+        row('Hit points', maxHp(b.id, lv).toLocaleString(), u.hp.toLocaleString()) +
+        ((u.damage || damageOf(b.id, lv)) ? row('Damage', damageOf(b.id, lv), u.damage) : '') +
+        (u.troopCapacity ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity) : '') +
+        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Time</span><span>' + (u.seconds > 0 ? fmtLeft(u.seconds * 1000) : 'Instant') + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Cost</span><span>' + coinHTML() + u.gold.toLocaleString() + ' ' + grainHTML() + u.grains.toLocaleString() + '</span></div>' +
+        (u.playerLevel > 1 ? '<div style="margin-top:4px">Needs player level ' + u.playerLevel + '</div>' : '') +
+        (unlocks.length ? '<div style="margin-top:8px;color:#9fe87a">Unlocks: ' + unlocks.join(', ') + '</div>' : '') +
+      '</div>';
+    var btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:10px;margin-top:14px;justify-content:center;';
+    var btnCss = 'padding:8px 22px;font-family:inherit;font-size:16px;border:0;border-radius:10px;cursor:pointer;';
+    upgradeBtn = document.createElement('button');
+    upgradeBtn.style.cssText = btnCss + 'background:#f2c14e;color:#2b2118;';
+    upgradeBtn.addEventListener('click', confirmUpgrade);
+    var cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    cancel.style.cssText = btnCss + 'background:#5a4a3a;color:#fff;';
+    cancel.addEventListener('click', closeUpgrade);
+    btns.appendChild(upgradeBtn); btns.appendChild(cancel);
+    card.appendChild(btns);
+    upgradeEl.appendChild(card);
+    document.body.appendChild(upgradeEl);
+    updateUpgrade();
+  }
+
+  function confirmUpgrade() {
+    var b = upgradeTarget, u = b && nextUpgrade(b);
+    if (!u || placed.indexOf(b) < 0 || !canUpgrade(b)) { closeUpgrade(); return; }
+    var why = upgradeProblem(b, u);
+    if (why) { toast(why); updateUpgrade(); return; }
+    gold -= u.gold;
+    grains -= u.grains;
+    addXp(Math.floor(u.gold / 10));
+    var name = byId[b.id].name, to = lvlOf(b) + 1;
+    closeUpgrade();
+    if (u.seconds > 0) {
+      b.upStart = Date.now();
+      b.upEnd = b.upStart + u.seconds * 1000;
+      toast('Upgrading ' + name + ' to level ' + to + ' (' + fmtLeft(u.seconds * 1000) + ')');
+    } else {
+      finishUpgrade(b);
+      toast(name + ' is now level ' + to + '!');
+    }
+    syncBuilders(); save(); updateShop(); updateHud(); drawBuildings();
+  }
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && upgradeEl) closeUpgrade(); });
+
+  /* The blue "Lv N" pill floating over a Town Hall / Guild Hall that can be upgraded (grey while you cannot afford it yet). */
+  function upgradeBadgeRect(b) {
+    if (editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null;
+    var o = spriteOrigin(b.x, b.y, b.id);
+    var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
+    var top = o.y + artTop(b.id) * scaleOf(b.id);
+    return { x: Math.round(cx - 46), y: Math.round(top - 54), w: 92, h: 28 };
+  }
+
+  function drawUpgradeBadge(c, b) {
+    var g = upgradeBadgeRect(b);
+    if (!g) return;
+    var ok = !upgradeProblem(b, nextUpgrade(b));
+    c.save();
+    c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    roundRect(c, g.x - 1, g.y + 3, g.w + 2, g.h, 14); c.fill();
+    var grad = c.createLinearGradient(0, g.y, 0, g.y + g.h);
+    grad.addColorStop(0, ok ? '#58b6ff' : '#8a8f96');
+    grad.addColorStop(1, ok ? '#1f6fb8' : '#555a61');
+    c.fillStyle = grad;
+    roundRect(c, g.x, g.y, g.w, g.h, 14); c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = '#0d2c4a';
+    c.stroke();
+    var ax = g.x + 20, ay = g.y + g.h / 2; // up arrow
+    c.beginPath();
+    c.moveTo(ax, ay - 8); c.lineTo(ax + 8, ay + 1); c.lineTo(ax + 3, ay + 1); c.lineTo(ax + 3, ay + 8);
+    c.lineTo(ax - 3, ay + 8); c.lineTo(ax - 3, ay + 1); c.lineTo(ax - 8, ay + 1); c.closePath();
+    c.fillStyle = ok ? '#9fe87a' : '#c9ccd0';
+    c.lineWidth = 2;
+    c.stroke();
+    c.fill();
+    label(c, 'Lv ' + (lvlOf(b) + 1), g.x + 58, g.y + g.h / 2 + 1, '#ffffff', 17);
+    c.restore();
+  }
+
+  function upgradeBadgeAt(p) {
+    var hit = null;
+    placed.forEach(function (b) {
+      var g = upgradeBadgeRect(b);
+      if (g && p.x >= g.x - 4 && p.x <= g.x + g.w + 4 && p.y >= g.y - 4 && p.y <= g.y + g.h + 4) hit = b;
+    });
+    return hit;
+  }
 
   var topCache = {};
   /* First visible row of a sprite (source pixels), so bars sit just above the art. */
@@ -1801,11 +1986,18 @@
     var o = spriteOrigin(b.x, b.y, b.id);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
-    var max = maxHp(b.id), hp = hpOf(b), pct = hp / max;
+    var max = maxHp(b.id, b.lvl), hp = hpOf(b), pct = hp / max;
     c.save();
     if (hit) {
       bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
       y -= 7;
+    }
+    if (isUpgrading(b) && !battle) { // Town Hall / Guild Hall upgrade in progress
+      y -= 12;
+      bar(c, cx, y, 64, 11, upProgress(b), '#6bd0ff', fmtLeft(upLeft(b)));
+      label(c, 'Upgrading', cx, y - 14, '#bfeaff', 16);
+      y -= 18;
+      drawDust(c, b, now);
     }
     var t = trainOf(b);
     if (t && b.queue && b.queue.length) {
@@ -1819,6 +2011,7 @@
       label(c, k.n + '/' + k.cap, cx, y - 12, k.n >= k.cap ? '#ff9a5a' : '#ffd95a', 20);
     }
     if (isFarm(b.id) && !battle && isBuilt(b)) drawFarmBadge(c, b);
+    if (upgradeBadgeRect(b)) drawUpgradeBadge(c, b);
     c.restore();
   }
 
@@ -1922,7 +2115,7 @@
 
   function needsAnim() {
     return floaters.length > 0 || placed.some(function (b) {
-      return (b.queue && b.queue.length) || isBuilding(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
+      return (b.queue && b.queue.length) || isBuilding(b) || isUpgrading(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
     });
   }
 
@@ -2484,6 +2677,8 @@
       if (bf) { claimFarm(bf); return; } // tapped the floating grain pill
     }
     var hb = buildingAt(p);
+    var upBadge = !editing ? upgradeBadgeAt(p) : null; // tapped the blue upgrade pill over the Town Hall / Guild Hall
+    if (upBadge) { if (selected) selectBuilding(null); openUpgrade(upBadge); return; }
     if (!editing && hb && hb.wrecked) { if (selected) selectBuilding(null); openRepair(hb); return; }
     if (!editing && hb && isFarm(hb.id) && farmPending(hb) >= 1) { claimFarm(hb); return; }
     if (!editing && hb && isBuilding(hb)) {
@@ -2520,6 +2715,7 @@
     if (G.lowEnd && e.pointerType === 'touch') return; // a finger has no hover: skip the hit tests and highlight
     var p = toCanvas(e);
     var badgeFarm = !editing ? farmBadgeAt(p) : null;
+    var badgeUp = !editing && !badgeFarm ? upgradeBadgeAt(p) : null;
     var hb = buildingAt(p) || (editing ? farmBadgeAt(p) : null);
     var tree = hb || badgeFarm ? null : treeAtPoint(p);
 
@@ -2527,6 +2723,9 @@
       if (badgeFarm) {
         overlay.style.cursor = 'pointer';
         highlightBuilding(badgeFarm);
+      } else if (badgeUp) {
+        overlay.style.cursor = 'pointer';
+        highlightBuilding(badgeUp);
       } else if (hb) {
         var isHall = !!byId[hb.id] && byId[hb.id].townHall;
         var claimable = isFarm(hb.id) && farmPending(hb) >= 1;
@@ -2591,7 +2790,7 @@
     inv = {};
     builtInv = {};
     nextUid = 1;
-    placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL }];
+    placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) }];
     trees = [];
     ensureGuildHall();
     ensureBuilderHut();
@@ -2624,6 +2823,8 @@
         if (isBuilding(b)) { o.buildStart = b.buildStart; o.buildEnd = b.buildEnd; } // construction timer survives reloads and the cloud
         if (isFarm(b.id) && b.grainAt > 0) o.grainAt = b.grainAt; // when the Farm last handed its grains over
         if (b.wrecked) o.wrecked = 1; // Guild Hall not repaired yet
+        if (lvlOf(b) > 1) o.lvl = lvlOf(b); // Town Hall / Guild Hall level
+        if (b.upEnd) { o.upStart = b.upStart; o.upEnd = b.upEnd; } // an upgrade in progress survives reloads and the cloud
         return o;
       })
     };
@@ -2666,9 +2867,16 @@
         var by = Math.floor(Number(b && b.y)) + shiftY;
         if (!(byId[b.id] && canPlace(b.id, bx, by))) return;
         var nb = { uid: nextUid++, id: b.id, x: bx, y: by,
-          hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id)) : maxHp(b.id),
+          hp: typeof b.hp === 'number' && b.hp > 0 ? Math.min(b.hp, maxHp(b.id, b.lvl)) : maxHp(b.id, b.lvl),
           queue: byId[b.id].train && Array.isArray(b.queue) ? b.queue.slice() : undefined };
         if (isGuildHall(b.id) && b.wrecked) nb.wrecked = true;
+        var savedLvl = Math.floor(Number(b.lvl));
+        if (savedLvl > 1) nb.lvl = Math.min(savedLvl, maxLevelOf(b.id));
+        var upEnd = Number(b.upEnd), upStart = Number(b.upStart), upNext = nextUpgrade(nb);
+        if (upEnd > 0 && upNext) {
+          if (upEnd > Date.now()) { nb.upEnd = upEnd; nb.upStart = upStart > 0 && upStart < upEnd ? upStart : upEnd - upNext.seconds * 1000; } // still upgrading
+          else { nb.lvl = lvlOf(nb) + 1; nb.hp = maxHp(nb.id, nb.lvl); } // finished while the game was closed
+        }
         var be = Number(b.buildEnd), bs = Number(b.buildStart);
         if (be > 0 && byId[b.id].build > 0) {
           if (be > Date.now()) { nb.buildEnd = be; nb.buildStart = bs > 0 && bs < be ? bs : be - byId[b.id].build * 1000; } // still being built
@@ -2682,7 +2890,7 @@
         placed.push(nb);
       });
       if (!placed.some(function (b) { return b.id === TOWN_HALL_ID; })) {
-        placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: HP_TOWN_HALL });
+        placed.push({ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) });
       }
       ensureGuildHall(); // older saves get the wrecked Guild Hall too (before trees, so none grows on it)
       ensureBuilderHut(); // ensure at least 1 Builder's Hut so older saves can build
@@ -2870,6 +3078,11 @@
     onSpectatorCount: function (n) { updateSpectatorCount(n); },
     /* True once the Guild Hall is repaired and finished building (chat.js shows the Guild tab then). */
     guildHallReady: function () { return placed.some(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); }); },
+    /* Population of donated guild troops the Guild Hall holds at its current level (game-config.js). */
+    guildTroopCapacity: function () {
+      var g = placed.filter(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); })[0];
+      return g ? (statAt(g.id, g.lvl, 'troopCapacity') || 10) : 10;
+    },
     ready: false,
     onSave: null,
     getTrophies: function () { return Math.max(0, Math.floor(trophies)); },
@@ -2929,9 +3142,7 @@
   var BATTLE_LOOT_SHARE = 0.5; // an attacker can take up to this share of the defender's gold and grains (reached at 100% destroyed)
   var BATTLE_LOOT = 0.25;     // practice bases (and servers without the new find_opponent) have no stash: gold = this share of each destroyed building's price
   var BATTLE_XP = 10;         // XP per destroyed building
-  var DEFENSE = { 'Town Hall': 8, 'Guard Tower': 14, 'Archery Lodge': 12 }; // enemy buildings that shoot (damage per second)
   var DEFENSE_RANGE = 5.5;    // tiles
-  var CANNON_DAMAGE = 30;     // damage of one cannonball
   var CANNON_RELOAD_MS = 1600; // time between shots
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
@@ -3037,7 +3248,7 @@
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
       for (var ex = 0; ex < n; ex++) for (var ey = 0; ey < n; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
-      out.push({ id: b.id, x: x, y: y });
+      out.push({ id: b.id, x: x, y: y, lvl: Math.max(1, Math.min(maxLevelOf(b.id), Math.floor(Number(b.lvl)) || 1)) });
     });
     return out;
   }
@@ -3285,13 +3496,13 @@
     var oppRank = rankFor(oppTrophies);
     battle = {
       defenderId: opp.defenderId || null, name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null,
-      oppPlaced: opp.placed.map(function (b) { return { id: b.id, x: b.x, y: b.y }; }),
+      oppPlaced: opp.placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1 }; }),
       events: [], startWall: 0, raidId: Math.random().toString(36).slice(2, 10),
       spectate: false, live: false, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
         var mul = opp.bot && opp.hpMul ? opp.hpMul : 1; // only bot bases are boosted
-        var max = Math.round(maxHp(b.id) * mul);
-        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: (DEFENSE[byId[b.id].name] || 0) * mul, fxT: 0,
+        var max = Math.round(maxHp(b.id, b.lvl) * mul);
+        return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl) * mul, fxT: 0,
           cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
@@ -3460,7 +3671,7 @@
     var hall = battle.blds.filter(function (b) { return isGuildHall(b.id); })[0];
     var queue = (Array.isArray(list) ? list : []).filter(function (t) { return t && army.def(t.unit); });
     if (!hall || !queue.length) return;
-    battle.guild = { hall: hall, queue: queue.slice(0, 10), units: [], out: false, nextAt: 0 };
+    battle.guild = { hall: hall, queue: queue.slice(0, statAt(hall.id, hall.lvl, 'troopCapacity') || 10), units: [], out: false, nextAt: 0 };
   }
 
   function guildUnits() { return battle.guild ? battle.guild.units : []; }
@@ -3608,7 +3819,7 @@
     var u = d.aim;
     battle.fx.push({ k: 'arrow', a: { x: cx, y: cy, h: ARCHER_TOWER_SHOT_H }, b: { x: u.x, y: u.y, h: 30 }, t: now, life: 260 });
     window.Sfx.play('arcer');
-    u.hp -= ARCHER_TOWER_DAMAGE;
+    u.hp -= damageOf(d.id, d.lvl); // damage of one arrow, from game-config.js
     if (u.hp <= 0) { u.hp = 0; if (!u.diedAt) u.diedAt = now; }
   }
 
@@ -3618,7 +3829,7 @@
       if (now - s.t < CANNON_FLIGHT_MS) return true;
       var u = s.to;
       if (u.hp > 0) {
-        u.hp -= CANNON_DAMAGE;
+        u.hp -= damageOf(s.from.id, s.from.lvl); // damage of one cannonball, from game-config.js
         if (u.hp <= 0) u.diedAt = now;
         battle.fx.push({ k: 'spark', b: { x: u.x, y: u.y, h: 30 }, t: now });
       }
@@ -4128,8 +4339,8 @@
       endsAt: opts.endsAt || (Date.now() + BATTLE_MS),
       over: false,
       blds: base.map(function (b) {
-        var max = maxHp(b.id);
-        return { id: b.id, x: b.x, y: b.y, hp: max, max: max, dps: DEFENSE[byId[b.id].name] || 0, fxT: 0,
+        var max = maxHp(b.id, b.lvl);
+        return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl), fxT: 0,
           cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
