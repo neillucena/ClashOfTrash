@@ -1,5 +1,5 @@
 {
- "version": "24d715ca",
+ "version": "f3669a12",
  "title": "Universities and Protection shields",
  "files": {
   "admin.css": {
@@ -19,7 +19,7 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "aca70f49fc7e833b4715d9e9258e10f575b5c959906ead2aef0b6fa9c23fdb97",
+   "sha256": "8490653e387cedbc9602a96c5f201379763f5539bd97bfa30731d70d029ef78c",
    "size": 42986
   },
   "api/config.json": {
@@ -583,7 +583,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "7a8429c50b48a2f727a7ffb55c27d4f4ddfb922cb7ecaaac791ff43c215de133",
+   "sha256": "37eac5a7596d9624735ac8bf57d4bc6285d0031e97e03ef828d090ddf50b7ff3",
    "size": 23
   }
  }
