@@ -389,7 +389,7 @@
     if (badge.hidden) return;
     var art = badge.firstElementChild;
     art.style.backgroundImage = 'url("' + (window.assetUrl || function (p) { return p; })('/images/shields.png') + '")';
-    art.style.backgroundPosition = (-30 * shieldTier) + 'px 0';
+    art.style.backgroundPosition = (shieldTier * 50) + '% 0'; // 3 frames: 0%, 50%, 100%, whatever the icon size
     badge.title = SHIELDS[shieldTier].name + ' is protecting your village';
     badge.lastElementChild.textContent = fmtLeft(left);
   }, 1000);
