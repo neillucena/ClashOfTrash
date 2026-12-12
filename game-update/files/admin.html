@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1709">
+  <meta name="robots" content="noindex">
+  <title>Clash of Trash: admin</title>
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="admin.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%23%EF%B8%8F%E2%83%A3%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="admin-top">
+    <div class="brand">Clash<small>of</small>Trash <em>Admin</em></div>
+    <div class="top-actions">
+      <span class="who" id="who" hidden></span>
+      <a class="btn small blue" href="/">Back to game</a>
+      <button type="button" class="btn small danger" id="logout" hidden>Log out</button>
+    </div>
+  </header>
+
+  <main id="app" hidden>
+    <section class="stats" aria-label="Overview">
+      <div class="stat"><b id="statPlayers">0</b><span>players shown</span></div>
+      <div class="stat gold"><b id="statGold">0</b><span>gold shown</span></div>
+      <div class="stat grains"><b id="statGrains">0</b><span>grains shown</span></div>
+      <div class="stat"><b id="statBuildings">0</b><span>buildings shown</span></div>
+    </section>
+
+    <div class="grid">
+      <section class="panel block players-block" aria-labelledby="playersTitle">
+        <div class="panel-head">
+          <h2 id="playersTitle">Players</h2>
+          <span class="count" id="playerCount"></span>
+        </div>
+        <div class="block-body">
+          <div class="toolbar">
+            <input class="field" id="search" type="search" placeholder="Search by chief name..." autocomplete="off">
+            <button type="button" class="btn small" id="refresh">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Chief</th>
+                  <th scope="col" class="num">Gold</th>
+                  <th scope="col" class="num">Grains</th>
+                  <th scope="col" class="num" title="Placed buildings">Buildings</th>
+                  <th scope="col" class="num" title="Trained troops">Army</th>
+                  <th scope="col">Last seen</th>
+                </tr>
+              </thead>
+              <tbody id="playerRows"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="empty" hidden>No players match that search.</p>
+          <p class="hint">Click a player to give them gold or grains. The list refreshes every 20 seconds.</p>
+        </div>
+      </section>
+
+      <aside class="panel block give-block" aria-labelledby="giveTitle">
+        <div class="panel-head"><h2 id="giveTitle">Give resources</h2></div>
+        <div class="block-body">
+          <p class="hint" id="pickHint">Pick a player on the left.</p>
+          <div id="giveForm" hidden>
+            <div class="picked">
+              <span class="picked-name" id="pickedName"></span>
+              <button type="button" class="btn small" id="clearPick" title="Clear selection">&#10005;</button>
+            </div>
+            <div class="give-now">
+              <span class="res gold-res" title="Gold"><span id="pickedGold">0</span><span class="coin default"></span></span>
+              <span class="res grains" title="Grains"><span id="pickedGrains">0</span><span class="coin grain"></span></span>
+            </div>
+            <label>Gold
+              <input class="field" id="giveGold" type="number" step="any" inputmode="numeric" placeholder="e.g. 1000">
+            </label>
+            <label>Grains
+              <input class="field" id="giveGrains" type="number" step="any" inputmode="numeric" placeholder="e.g. 500">
+            </label>
+            <div class="give-quick">
+              <button type="button" class="btn small" data-gold="500">+500 gold</button>
+              <button type="button" class="btn small" data-gold="5000">+5,000 gold</button>
+              <button type="button" class="btn small" data-grains="1000">+1,000 grains</button>
+            </div>
+            <button type="button" class="btn primary" id="giveBtn">Give to <span id="giveWho">player</span></button>
+            <p class="hint">Use negative numbers to take resources away. Players who are online see the change after they reload the game.</p>
+            <hr>
+            <button type="button" class="btn danger" id="resetBtn">Delete game data</button>
+            <p class="hint">Removes this player's village, gold, grains, troops and XP, and starts them over. Their login, name and friends stay. This cannot be undone.</p>
+            <button type="button" class="btn danger" id="deleteAccountBtn" style="margin-top:8px">Delete account</button>
+            <p class="hint">Permanently deletes this player's account, login, profile, village and friends. This cannot be undone.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="panel block announce-block" aria-labelledby="announceTitle">
+      <div class="panel-head"><h2 id="announceTitle">Global announcement</h2></div>
+      <div class="block-body">
+        <div class="announce-form">
+          <textarea class="field" id="announceText" rows="3" maxlength="500" placeholder="A message that every player sees in the game..."></textarea>
+          <div class="announce-actions">
+            <span class="count" id="announceCount">0 / 500</span>
+            <button type="button" class="btn primary" id="sendAnnounce">Send to everyone</button>
+          </div>
+        </div>
+        <h3 class="recent-title">Recent announcements</h3>
+        <ol class="recent" id="recentAnnouncements"></ol>
+        <p class="empty" id="noAnnouncements" hidden>Nothing announced yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="gate-wrap" id="gateWrap">
+    <div class="gate panel" id="gate">
+      <div class="gate-spinner" id="gateSpinner" aria-hidden="true"></div>
+      <p id="gateMsg">Checking your account...</p>
+      <div class="gate-actions" id="gateActions"></div>
+    </div>
+  </div>
+
+  <div id="adminToast" role="status"></div>
+
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js" defer></script>
+  <script src="admin.js" defer></script>
+</body>
+</html>

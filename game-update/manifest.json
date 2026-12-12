@@ -1,7 +1,19 @@
 {
- "version": "d0bea763",
+ "version": "a79e22bc",
  "title": "Bigger Guild Hall",
  "files": {
+  "admin.css": {
+   "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
+   "size": 8947
+  },
+  "admin.html": {
+   "sha256": "2283ff632c6abed9681b9361e84fa9d1fb606fc9063fa33f75813183d0935b7e",
+   "size": 6475
+  },
+  "admin.js": {
+   "sha256": "d37fd17bc21b5aaa3d15a4cf8c45c5a88255e3e0a61722c8b3aaed1f92cf169d",
+   "size": 15502
+  },
   "announce.js": {
    "sha256": "8e6b21653a429c496f44b72885dd1576b06edbdc5420beb1dbf42d4b706e1e44",
    "size": 2851
@@ -463,8 +475,8 @@
    "size": 36885
   },
   "index.html": {
-   "sha256": "b34329b3cf678791ded172aa52b7cfd04a778b8513e5653a746e0c4a2b4bd4ad",
-   "size": 26515
+   "sha256": "10c303be09093e20aad8fc707ffd12d798c7ee9041d46a711cc63a693f9f94f1",
+   "size": 26520
   },
   "login.html": {
    "sha256": "059830bc49555e6b9e8b6fde255c5bfc62b56eba21c544305ad8f50af17225bb",
@@ -551,7 +563,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "dd0a2128d126052e767f042de9e1755f0b9fbd42d28f841cf3f1951faf6333c2",
+   "sha256": "28517199297a9aebb20e78fd6eda63d01c2388da9264eba394a44bd13bee467d",
    "size": 23
   }
  }
