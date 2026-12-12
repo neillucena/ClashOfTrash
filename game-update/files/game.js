@@ -2526,8 +2526,8 @@
     return masks[id];
   }
 
-  function buildingAt(p) {
-    var list = sortedBuildings();
+  function buildingAt(p, list) {
+    list = list || sortedBuildings();
     /* Pixel-accurate pass first: a tall sprite can cover ground outside its own footprint,
        so the visible art wins over whichever footprint happens to be underneath the cursor. */
     for (var i = list.length - 1; i >= 0; i--) {
@@ -3054,7 +3054,7 @@
       cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
       y = o.y + artTop(b.id) * scaleOf(b.id) - 40;
       if (isUpgrading(b)) y -= 34;                                  // clear the "Upgrading" bar
-      if (uniUp(b)) y -= 34;                                        // clear the university's troop upgrade bar
+      if (!visit && !battle && uniUp(b)) y -= 34;                                        // clear the university's troop upgrade bar
       var t = trainOf(b);
       if (t && b.queue && b.queue.length) y -= 16;                  // clear the training bar
       if (isFire(b.id) && isBuilt(b)) y -= 14;                      // clear the troop counter
@@ -3117,7 +3117,7 @@
   /* Outside Edit Base, clicking the Town Hall opens the market (needs a placed Farm).
      Clicking a tree (in any mode) opens the cut confirmation. */
   overlay.addEventListener('click', function (e) {
-    if (visit) return;
+    if (visit) { visitHover(e); return; } // phones have no hover: a tap shows the level
     if (battle) { battleClick(e); return; }
     if (drag) return;
     if (pend) { // tap on the ground: jump the new building there
@@ -3191,7 +3191,7 @@
     hoverRaf = requestAnimationFrame(function () { hoverRaf = 0; var ev = hoverEv; hoverEv = null; if (ev) onHoverMove(ev); });
   });
   function onHoverMove(e) {
-    if (visit) return;
+    if (visit) { visitHover(e); return; }
     if (battle) { battleHover(e); return; }
     if (drag || pend) return;
     if (G.lowEnd && e.pointerType === 'touch') return; // a finger has no hover: skip the hit tests and highlight
@@ -4733,7 +4733,8 @@
     octx.clearRect(0, 0, W, H);
     if (!battle || battle.over) return;
     var p = toCanvas(e), tile = G.pickTile(p.x, p.y);
-    if (!tile) return;
+    var seen = viewedBuildingAt(p, battle.blds.filter(function (b) { return b.hp > 0; }));
+    if (!tile) { if (seen) drawNameTag(seen); return; }
     var ok = !battleGrid()[tile.x + ',' + tile.y] && (!battle.zone || !!battle.zone[tile.x + ',' + tile.y]);
     var c = G.tileCenter(tile.x, tile.y);
     G.diamondPath(octx, c.cx, c.cy, 1);
@@ -4742,11 +4743,24 @@
     octx.strokeStyle = ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)';
     octx.lineWidth = 2;
     octx.stroke();
+    if (seen) drawNameTag(seen); // name and level of the opponent's building
+  }
+
+  /* The building under the pointer on someone else's base (friend visit or battle). */
+  function viewedBuildingAt(p, blds) {
+    return buildingAt(p, blds.slice().sort(function (a, b) { return a.x + a.y - (b.x + b.y) || a.x - b.x; }));
+  }
+
+  function visitHover(e) {
+    octx.clearRect(0, 0, W, H);
+    var b = viewedBuildingAt(toCanvas(e), visit.blds);
+    if (b) drawNameTag(b);
   }
 
   function battleClick(e) {
     var p = toCanvas(e);
     deploy(G.pickTile(p.x, p.y));
+    if (e.pointerType === 'touch') battleHover(e); // tapping a building shows its level
   }
 
   function endBattle(reason) {

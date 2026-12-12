@@ -45,6 +45,9 @@
               <thead>
                 <tr>
                   <th scope="col">Chief</th>
+                  <th scope="col" class="num">Level</th>
+                  <th scope="col" class="num">Trophies</th>
+                  <th scope="col" class="num" title="Town Hall level">Town Hall</th>
                   <th scope="col" class="num">Gold</th>
                   <th scope="col" class="num">Grains</th>
                   <th scope="col" class="num" title="Placed buildings">Buildings</th>
@@ -73,6 +76,7 @@
               <span class="res gold-res" title="Gold"><span id="pickedGold">0</span><span class="coin default"></span></span>
               <span class="res grains" title="Grains"><span id="pickedGrains">0</span><span class="coin grain"></span></span>
             </div>
+            <p class="hint" id="pickedDetails"></p>
             <label>Gold
               <input class="field" id="giveGold" type="number" step="any" inputmode="numeric" placeholder="e.g. 1000">
             </label>
@@ -88,7 +92,7 @@
             <p class="hint">Use negative numbers to take resources away. Players who are online see the change after they reload the game.</p>
             <hr>
             <button type="button" class="btn danger" id="resetBtn">Delete game data</button>
-            <p class="hint">Removes this player's village, gold, grains, troops and XP, and starts them over. Their login, name and friends stay. This cannot be undone.</p>
+            <p class="hint">Removes this player's village, gold, grains, troops, XP and level, trophies, upgrades, shield, battle history and guild troops, and starts them over. Their login, name and friends stay. This cannot be undone.</p>
             <button type="button" class="btn danger" id="deleteAccountBtn" style="margin-top:8px">Delete account</button>
             <p class="hint">Permanently deletes this player's account, login, profile, village and friends. This cannot be undone.</p>
           </div>
