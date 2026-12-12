@@ -1,6 +1,6 @@
 {
- "version": "fa9ae541",
- "title": "Level 2 Town Hall",
+ "version": "3998c172",
+ "title": "Level 2 Guild Hall",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "1e7552445642af708d5b3d98b3c517db51f762414824a8b9e9b7632954603c53",
-   "size": 1716
+   "sha256": "0889777d2002da5cdfe141e2c296e036f91a1882ea0913d60ba26932fd056694",
+   "size": 1760
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 64412
   },
   "game.js": {
-   "sha256": "1b9641d23cf50d3924fc593d1ee2b9d26665b240e2ef7c5a7b7e7eb5ca748d2d",
-   "size": 246270
+   "sha256": "569fa98c511b6391ae4f36bbdbd371e599f27fc00ff6f4603174c84a7f10c1b6",
+   "size": 246676
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -414,6 +414,10 @@
    "sha256": "7b95a1c696680cd5e6e0aeeeb5efb75b9a3ffa67afe684354795143ee82cab33",
    "size": 4482
   },
+  "images/guild_hall_level_2.png": {
+   "sha256": "9acd539713cb47371141b3d327819b4ca429964798a3934d3cc1dd2b019f90a2",
+   "size": 127960
+  },
   "images/ranks.png": {
    "sha256": "5b8d5e4546536508f64d6da4e0029dcac1d7d759d76b730ea1e0bdcec9ea8904",
    "size": 83426
@@ -491,7 +495,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "795601b3efc4ade470ff6cfd272409c5f67f1092d47b578033970d31392a6e07",
+   "sha256": "b5aa620a5136afea32dc00fded5ee5f7c62789faee0f783f2d7d4f9c13a31f45",
    "size": 28280
   },
   "leaderboard.js": {
@@ -507,8 +511,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "0bbc691a5dcf10b009a57f17a4a1d7209ccb344a1d3d206ef1a14f0df7a873be",
-   "size": 7707
+   "sha256": "347d4c4f69a6af34b1acce248354e85f3c85ba621820b279cfb33fe2540a1037",
+   "size": 8197
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -591,7 +595,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "29509ffa89b38500b89458a5a4162ac69e935bdfac51a395836b415fc8711fc2",
+   "sha256": "70b9375c14a7efd6f69d03c6d294a0e3d779adc7eb6425d6cc4ce0b488ef8e0e",
    "size": 23
   }
  }

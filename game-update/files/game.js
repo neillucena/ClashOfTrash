@@ -783,31 +783,38 @@
     return img;
   }
 
-  /* Town Hall level 2 has its own picture (public/images/townhall_level_2.png, 302 x 256 like the level 1 art).
-     Art, hit-test mask and bar heights are all keyed by building id, so the Town Hall's picture is swapped for the
-     village being drawn: your own, a visited base or an enemy base (each can have a different Town Hall level).
+  /* Town Hall and Guild Hall level 2 have their own pictures (public/images/townhall_level_2.png and
+     guild_hall_level_2.png, 302 x 256 like the level 1 art).
+     Art, hit-test mask and bar heights are all keyed by building id, so a hall's picture is swapped for the
+     village being drawn: your own, a visited base or an enemy base (each can have different hall levels).
      Until the level 2 picture has loaded (or if the file is missing) the level 1 picture stays. */
-  var HALL2_SRC = (window.assetUrl || function (p) { return p; })('/images/townhall_level_2.png');
-  var hallArt = { lv: 1, l1: null, l2: null };
-  function syncHallArt(lv) {
+  var hallArt = {}; // building id -> { lv: level shown now, l1: level 1 picture, l2: level 2 picture }
+  function syncHallArt(id, lv, file) {
+    var h = hallArt[id] || (hallArt[id] = { lv: 1, l1: null, l2: null });
     lv = lv >= 2 ? 2 : 1;
-    if (hallArt.lv === lv || !byId[TOWN_HALL_ID]) return;
-    if (!hallArt.l1) hallArt.l1 = getArt(TOWN_HALL_ID);
-    if (lv === 2 && !hallArt.l2) {
-      hallArt.l2 = new Image();
-      hallArt.l2.onload = queueArtRedraw; // redraws, which calls this again now that the picture is ready
-      hallArt.l2.src = HALL2_SRC;
+    if (h.lv === lv || !byId[id]) return;
+    if (!h.l1) h.l1 = getArt(id);
+    if (lv === 2 && !h.l2) {
+      h.l2 = new Image();
+      h.l2.onload = queueArtRedraw; // redraws, which calls this again now that the picture is ready
+      h.l2.src = (window.assetUrl || function (p) { return p; })('/images/' + file);
     }
-    var img = lv === 2 ? hallArt.l2 : hallArt.l1;
+    var img = lv === 2 ? h.l2 : h.l1;
     if (!img || !img.complete || !img.naturalWidth) return;
-    images[TOWN_HALL_ID] = img;
-    delete masks[TOWN_HALL_ID];
-    delete topCache[TOWN_HALL_ID];
-    hallArt.lv = lv;
+    images[id] = img;
+    delete masks[id];
+    delete topCache[id];
+    h.lv = lv;
   }
-  function hallLevelIn(list) {
-    var h = (list || []).filter(function (b) { return b.id === TOWN_HALL_ID; })[0];
+  function hallLevelIn(list, test) {
+    var h = (list || []).filter(test)[0];
     return h ? lvlOf(h) : 1;
+  }
+  /* Pick the Town Hall and Guild Hall pictures that match the buildings about to be drawn. */
+  function syncHallArts(list) {
+    syncHallArt(TOWN_HALL_ID, hallLevelIn(list, function (b) { return b.id === TOWN_HALL_ID; }), 'townhall_level_2.png');
+    var g = catalog.filter(function (c) { return c.guildHall; })[0];
+    if (g) syncHallArt(g.id, hallLevelIn(list, function (b) { return b.id === g.id && !b.wrecked; }), 'guild_hall_level_2.png');
   }
 
   var army = window.createArmy({
@@ -2553,7 +2560,7 @@
     if (battle) { drawBattle(); return; }
     if (visit) { drawVisit(); return; }
     ctx.clearRect(0, 0, W, H);
-    syncHallArt(hallLevelIn(placed));
+    syncHallArts(placed);
     refreshWalls();
     if (editing || pend) {
       drawGridLines(ctx);
@@ -4730,7 +4737,7 @@
 
   function drawVisit() {
     ctx.clearRect(0, 0, W, H);
-    syncHallArt(hallLevelIn(visit.blds));
+    syncHallArts(visit.blds);
     wallSet = {};
     visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     visit.blds.slice().sort(function (a, b) {
@@ -4776,7 +4783,7 @@
   function drawBattle() {
     ctx.clearRect(0, 0, W, H);
     drawDeployLine(ctx);
-    syncHallArt(hallLevelIn(battle.blds));
+    syncHallArts(battle.blds);
     wallSet = {};
     battle.blds.forEach(function (b) { if (b.wall && b.hp > 0) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     var list = [];

@@ -5,6 +5,14 @@
 
   var NOTES = [
     {
+      id: '2026-12-12-e', date: 'December 12, 2026', title: 'Level 2 Guild Hall',
+      items: [
+        'The Guild Hall has a new look at level 2: a brick lodge with a balcony study, a fireplace, a flower garden, a fountain and a hanging guild banner.',
+        'Upgrade your Guild Hall to level 2 to get the new look. It also holds up to 15 population of guild troops.',
+        'You can see other players\' level 2 Guild Halls when you visit or attack their bases.'
+      ]
+    },
+    {
       id: '2026-12-12-d', date: 'December 12, 2026', title: 'Level 2 Town Hall',
       items: [
         'The Town Hall has a new look at level 2: a clock tower with bells, stone walls, a balcony courtyard with a meeting table, banners and a hanging scales sign.',
