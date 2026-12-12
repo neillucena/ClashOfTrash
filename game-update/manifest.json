@@ -1,6 +1,6 @@
 {
- "version": "e8e73ef8",
- "title": "Bigger Guild Hall",
+ "version": "5fed17cf",
+ "title": "Universities and Protection shields",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "8377770353b035d04899e31b134db7d8cec7b77fcc10b39af2746fb78029b65c",
-   "size": 41966
+   "sha256": "c5a71df0cd73bbd494dc249c4cb94178e02795809a19aaecb01360ce5b8ee71b",
+   "size": 41968
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -39,8 +39,8 @@
    "size": 8221
   },
   "auth.js": {
-   "sha256": "c50f986542a4c847c1198933bd91da7ead98af4791ee5a83b2d9f378641edbb2",
-   "size": 18299
+   "sha256": "bf650ada4d05783d2a331e5acb5588e7b98a3f5d02d441a5a8b67b596ca69554",
+   "size": 18955
   },
   "chat.js": {
    "sha256": "db7bbf12636a9c0e92c741c68bad0be9a868a95de9afc4761ce5ecba69a6ca9f",
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "4d870770422d27cf89018a4ef10f6bfbcc0da78174657869eb411e080448e900",
-   "size": 56575
+   "sha256": "4158663b4f5e89828b89febe2575effa8de0e7dc10e5912b170c012f3987a4e6",
+   "size": 57148
   },
   "game.js": {
-   "sha256": "d1c6efabaa3737d7f3f5079eaaca2eca3da8ad3b783e5cdbb9d93906a6b6d61d",
-   "size": 228461
+   "sha256": "0aa4d3070d9ff7b8688c32c0ccfa5be182cdf18e45dbb6263d37806cb814bd99",
+   "size": 231642
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -483,8 +483,8 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "63e7f05cf8aa61d109c72a23b65ea217e64b649416e1441931a345d91a515ed2",
-   "size": 27840
+   "sha256": "3517a94cf70143880864582f38e10a6cf75120ad2f974010d217dd1a538b190e",
+   "size": 28106
   },
   "login.html": {
    "sha256": "059830bc49555e6b9e8b6fde255c5bfc62b56eba21c544305ad8f50af17225bb",
@@ -495,8 +495,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "ca316a5794a858d0a6ed54cefd49d05d24c3965d8c4525cd1aa7e886b86fe241",
-   "size": 4023
+   "sha256": "68617787b56a65b5506fd8cdbc4e5dea9485563eb476da9a53ee9574e6920c62",
+   "size": 5130
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -579,7 +579,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "31afc05de5dc54a22004a10ace3021bd3eeca038c8aca1a7d6c84ba40bfbaabb",
+   "sha256": "44a4ddc081626657d10adf73fb0695667738f78d47ecde117ecd851d91780cb1",
    "size": 23
   }
  }

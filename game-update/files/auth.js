@@ -316,7 +316,19 @@
           if (adminLink && !r.error && r.data) adminLink.hidden = false;
         }, function () { /* older database without the admin functions: no link */ });
         /* Battles: ask the database for another player's base in the same rank (see find_opponent in supabase/schema.sql). */
-        window.Game.findOpponent = function () {
+        /* Players with a Protection shield are skipped (supabase/shield.sql). Three tries, then a bot. */
+        function findUnshielded(tries) {
+          return findAny().then(function (row) {
+            if (!row || !row.user_id) return row;
+            return sb.rpc('is_shielded', { uid: row.user_id }).then(function (s) {
+              if (s.error) { console.warn('Shield check failed (run supabase/shield.sql)', s.error.message); return row; }
+              if (!s.data) return row;
+              return tries > 1 ? findUnshielded(tries - 1) : null;
+            });
+          });
+        }
+        window.Game.findOpponent = function () { return findUnshielded(3); };
+        function findAny() {
           var myTrophies = window.Game.getTrophies ? window.Game.getTrophies() : 0;
           if (!hasRankRpc) {
             return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
@@ -326,7 +338,7 @@
             hasRankRpc = false;
             return sb.rpc('find_opponent').then(function (r2) { return r2.error || !r2.data || !r2.data.length ? null : r2.data[0]; });
           });
-        };
+        }
         /* Live raid spectating: subscribe to incoming attacks on this user's channel and emit outbound raid events. */
         var outRaidCh = null, outRaidTarget = null;
         function countSpecs(ch) {
