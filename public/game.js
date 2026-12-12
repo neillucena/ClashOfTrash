@@ -428,7 +428,11 @@
     return Math.min(MAX_POP, p);
   }
 
-  function updatePop() { popEl.textContent = campUsed() + ' / ' + population(); } // ready + queued troops / cap
+  var popTxt = '';
+  function updatePop() { // only touch the page when the text really changed (this runs on every redraw)
+    var t = campUsed() + ' / ' + population(); // ready + queued troops / cap
+    if (t !== popTxt || popEl.textContent !== t) { popTxt = t; popEl.textContent = t; }
+  }
 
   /* How many of a building the player owns in total (placed + waiting in the sidebar). */
   function ownedTotal(id) {
@@ -964,17 +968,19 @@
 
   var lastFrame = 0, animTs = 0, drawTs = 0;
   var DRAW_MS = G.lowEnd ? 30 : 0;   // low-end: redraw at most about 30 times a second (the game still steps every frame)
+  /* Big bases cost more per redraw, so past ~80 pieces redraw at most ~30 times a second on any device. */
+  function drawGap() { return G.lowEnd ? 30 : (placed.length > 80 ? 33 : 0); }
   var ANIM_MS = G.lowEnd ? 125 : 80; // timers, progress bars and dust
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
-    if (battle) { battleStep(dt); if (shopEl.hidden && ts - drawTs >= DRAW_MS) { drawTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; }
+    if (battle) { battleStep(dt); if (shopEl.hidden && ts - drawTs >= drawGap()) { drawTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; }
     if (visit) { if (ts - animTs > 120) { animTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; } // flames keep moving
     var moved = army.step(dt);
     var bMoved = stepBuilders(dt);
     if (pend) positionPlaceBar();
     if (moved || bMoved) pendDirty = true; // kept until drawn, so a skipped frame is never lost
-    if (shopEl.hidden && ts - drawTs >= DRAW_MS && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
+    if (shopEl.hidden && ts - drawTs >= drawGap() && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -2202,7 +2208,8 @@
       });
     }
     drawFloaters(ctx);
-    countEl.textContent = placed.length + ' placed';
+    var countTxt = placed.length + ' placed';
+    if (countEl.textContent !== countTxt) countEl.textContent = countTxt;
     updatePop();
     if (!shopEl.hidden) updateShop();
   }
@@ -2691,8 +2698,8 @@
     var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(b.id);
     var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
     if (!iw || isFire(b.id)) return; // a tinted still would freeze the flames
-    tintCanvas.width = iw;
-    tintCanvas.height = ih;
+    if (tintCanvas.width !== iw) tintCanvas.width = iw; // resizing a canvas reallocates it: only when the art size changes
+    if (tintCanvas.height !== ih) tintCanvas.height = ih;
     var t = tintCanvas.getContext('2d');
     t.clearRect(0, 0, tintCanvas.width, tintCanvas.height);
     t.drawImage(img, 0, 0);
@@ -2773,8 +2780,15 @@
     openMarket();
   });
 
-  /* Hover feedback when not dragging. */
+  /* Hover feedback when not dragging. A mouse can fire hundreds of move events a second, so they are
+     collapsed to one hover update per frame (the latest position wins). */
+  var hoverEv = null, hoverRaf = 0;
   overlay.addEventListener('pointermove', function (e) {
+    hoverEv = e;
+    if (hoverRaf) return;
+    hoverRaf = requestAnimationFrame(function () { hoverRaf = 0; var ev = hoverEv; hoverEv = null; if (ev) onHoverMove(ev); });
+  });
+  function onHoverMove(e) {
     if (visit) return;
     if (battle) { battleHover(e); return; }
     if (drag || pend) return;
@@ -2819,8 +2833,8 @@
       overlay.style.cursor = 'crosshair';
       drawOverlay(G.pickTile(p.x, p.y));
     }
-  });
-  overlay.addEventListener('pointerleave', function () { if (!drag) octx.clearRect(0, 0, W, H); });
+  }
+  overlay.addEventListener('pointerleave', function () { hoverEv = null; if (!drag) octx.clearRect(0, 0, W, H); });
   overlay.style.touchAction = 'none';
 
   /* Gold no longer grows by itself. Each placed Farm stacks FARM_RATE grains per second in its own store
@@ -2898,8 +2912,9 @@
   }
 
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (err) { /* ignore */ }
-    if (window.Game && typeof window.Game.onSave === 'function') window.Game.onSave(snapshot());
+    var snap = snapshot(); // built once: it walks every placed building
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(snap)); } catch (err) { /* ignore */ }
+    if (window.Game && typeof window.Game.onSave === 'function') window.Game.onSave(snap);
   }
 
   /* Load a save object (from localStorage or the cloud) into the game. */

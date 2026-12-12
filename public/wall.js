@@ -81,7 +81,7 @@ window.Wall = (function () {
 
   /* Draw one wall tile centred on the ground diamond (cx, cy).
      links: { px, nx, py, ny } are true when a wall stands on the tile at +x, -x, +y, -y. */
-  function draw(c, cx, cy, links, alpha) {
+  function drawRaw(c, cx, cy, links, alpha) {
     links = links || {};
     c.save();
     if (alpha != null) c.globalAlpha = alpha;
@@ -97,6 +97,30 @@ window.Wall = (function () {
     if (links.px) rail(c, cx, cy, 'px');
     if (links.py) rail(c, cx, cy, 'py');
     c.restore();
+  }
+
+  /* Speed: a wall only looks one of 16 ways (which of its 4 neighbours are walls), but drawing it takes
+     dozens of path operations. Each look is drawn once into a small canvas and then stamped with drawImage,
+     so a base with 100+ walls costs 100+ cheap blits per frame instead of thousands of paths.
+     The sprite is anchored at (SPR_AX, SPR_AY) = the tile centre; it covers x -23..23, y -44..17 plus padding. */
+  var SPR_W = 64, SPR_H = 72, SPR_AX = 32, SPR_AY = 52;
+  var cache = [];
+  function sprite(links) {
+    var mask = (links.px ? 1 : 0) | (links.nx ? 2 : 0) | (links.py ? 4 : 0) | (links.ny ? 8 : 0);
+    var cv = cache[mask];
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = SPR_W; cv.height = SPR_H;
+    drawRaw(cv.getContext('2d'), SPR_AX, SPR_AY, links, null);
+    cache[mask] = cv;
+    return cv;
+  }
+
+  function draw(c, cx, cy, links, alpha) {
+    links = links || {};
+    /* Ghost walls (alpha < 1, shown while dragging) and non-browser callers keep the original path drawing. */
+    if ((alpha != null && alpha < 1) || typeof document === 'undefined') { drawRaw(c, cx, cy, links, alpha); return; }
+    c.drawImage(sprite(links), cx - SPR_AX, cy - SPR_AY);
   }
 
   return { draw: draw, HEIGHT: POST_H };
