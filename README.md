@@ -95,13 +95,16 @@ and are sent to the game as `build` in `/api/buildings`; the Shop shows each bui
 | Building | Time | Building | Time |
 | -------- | ---- | -------- | ---- |
 | Wall | 3 s | Archery Lodge | 1 m 15 s |
-| Bonfire | 20 s | Guard Tower, Courier Post | 1 m 30 s |
+| Bonfire | 20 s | Guard Tower | 1 m 30 s |
 | Farm | 30 s | Mage Sanctum | 2 m |
 | Peasant Lodge | 30 s | Witch Garden | 2 m 30 s |
 | House | 45 s | Frost Baths, Stable | 3 m |
 | Bank | 45 s | Hero Gate | 5 m |
 | Cannon | 1 m | Barracks | 1 m |
+| Magical University | 4 m | Knights University | 4 m |
 | Town Hall | instant | Any other building | 20 s |
+
+The **Courier Post** and its **Fast Freddy** troop were removed (the art stays on disk but the building no longer appears in the Shop and old saves drop it).
 
 ## Gold storage and Banks
 
@@ -114,7 +117,16 @@ replaced the Gold Guild (same art, building 34), and the Gold Peasant troop was 
 
 ## Shop prices
 
-Every building has its own **gold** and **grains** price in `prices.js`. Edit the numbers and restart the server. Training troops is priced separately (`TRAIN` in `server.js`). Auto-sell turns grains into gold as they are collected, so switch it off to save up.
+Every building has its own **gold** and **grains** price in `game-config.js`. Edit the numbers and restart the server. Training troops is priced separately (`TRAIN` in `server.js`). Auto-sell turns grains into gold as they are collected, so switch it off to save up.
+
+## Unit levels (Universities)
+
+Build a **Magical University** (building 4) or **Knights University** (building 10) to unlock troop levels. Tap a finished university to open its upgrade panel:
+
+- **Magical University:** Mage, Witch, Frozen Franky
+- **Knights University:** Swordsman, Pikeman, Archer, Horseman, Invincible
+
+Each upgrade costs gold and is instant; every level above 1 adds **+10% HP and damage** (`UNIT_LEVEL_BONUS` in `public/game.js`). Troops stop at **level 5** (`MAX_UNIT_LEVEL`); the upgrade price is based on the troop's training cost and its current level. Levels are saved per troop type in the save's `inv._unitLv`, so they follow the account across devices. Buildings and troop lists are configured in `game-config.js` and `server.js` (`UNIVERSITIES`).
 
 ## Guild Hall
 

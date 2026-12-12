@@ -30,6 +30,23 @@
  * Use whole numbers. Buildings that are not listed use the defaults at the bottom of this file.
  */
 module.exports = {
+  /* TROOP STATS: save, then restart the server. The key is the troop's name.
+   *   hp           health at level 1
+   *   attack       damage of ONE hit at level 1
+   *   attackSpeed  seconds between hits (smaller = faster; 1.5 = every 1.5 seconds)
+   * Damage per second = attack / attackSpeed. University levels add 10% of hp and attack each.
+   */
+  troops: {
+    'Swordsman':     { hp: 170, attack: 11,   attackSpeed: 1 },
+    'Archer':        { hp: 193, attack: 12.5, attackSpeed: 1 },
+    'Pikeman':       { hp: 215, attack: 14,   attackSpeed: 1 },
+    'Mage':          { hp: 305, attack: 30,   attackSpeed: 1.5 },
+    'Witch':         { hp: 343, attack: 34,   attackSpeed: 1.5 },
+    'Frozen Franky': { hp: 380, attack: 25,   attackSpeed: 1 },
+    'Horseman':      { hp: 410, attack: 27,   attackSpeed: 1 },
+    'Invincible':    { hp: 830, attack: 55,   attackSpeed: 1 }
+  },
+
   buildings: {
     'Town Hall': {
       hp: 2000, damage: 8, maxOwned: 1, buildSeconds: 0,
@@ -61,12 +78,15 @@ module.exports = {
     'Barracks':      { gold: 1300, grains: 600,  hp: 500, damage: 0,  unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 60 },
     'Archery Lodge': { gold: 1400, grains: 800,  hp: 500, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 75 },
     'Guard Tower':   { gold: 2000, grains: 1000, hp: 500, damage: 14, unlockLevel: 15, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 90 },
-    'Courier Post':  { gold: 2100, grains: 1300, hp: 500, damage: 0,  unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 90 },
     'Stable':        { gold: 1800, grains: 800,  hp: 500, damage: 0,  unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 180 },
     'Mage Sanctum':  { gold: 2250, grains: 1500, hp: 500, damage: 0,  unlockLevel: 25, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 120 },
     'Witch Garden':  { gold: 2750, grains: 1600, hp: 500, damage: 0,  unlockLevel: 27, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },
     'Frost Baths':   { gold: 3200, grains: 1800, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 1, needGuildHall: 2, maxOwned: 1, buildSeconds: 180 },  // needs Guild Hall level 2
-    'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 0, maxOwned: 1, buildSeconds: 300 }   // needs Town Hall level 2
+    'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 0, maxOwned: 1, buildSeconds: 300 },  // needs Town Hall level 2
+
+    // Unit leveling: tapping a finished university opens the upgrade panel (troop lists are in server.js)
+    'Magical University': { gold: 4000, grains: 2000, hp: 700, damage: 0, unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 240 },
+    'Knights University': { gold: 4000, grains: 2000, hp: 700, damage: 0, unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 240 }
   },
 
   /* Used for any building (including art-only ones) that has no entry above, or leaves a field out. */

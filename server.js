@@ -160,7 +160,6 @@ const TRAIN = {};
 [[22, 'Barracks', 'swordsMan', 'Swordsman', 60, 20, 1, 2.2],
  [16, 'Archery Lodge', 'arcer', 'Archer', 75, 20, 1, 2.4],
  [1, 'Guard Tower', 'pikeman', 'Pikeman', 90, 25, 2, 2],
- [6, 'Courier Post', 'fastFreddy', 'Fast Freddy', 100, 20, 1, 4.5],
  [17, 'Mage Sanctum', 'mage', 'Mage', 150, 35, 3, 2],
  [8, 'Witch Garden', 'witch', 'Witch', 175, 40, 4, 2],
  [42, 'Frost Baths', 'frozenFranky', 'Frozen Franky', 200, 45, 10, 1.6],
@@ -169,6 +168,27 @@ const TRAIN = {};
 ].forEach(([n, building, unit, name, cost, time, space, speed]) => {
   TRAIN[`isometricroomtileset (${n}).png`] = { building, unit, name, cost, time, space, speed };
 });
+
+/* Troop hp / attack / attackSpeed from game-config.js, sent to the browser with each training building. */
+Object.values(TRAIN).forEach((t) => {
+  const own = (GAME.troops || {})[t.name] || {};
+  ['hp', 'attack', 'attackSpeed'].forEach((k) => {
+    if (Number.isFinite(own[k]) && own[k] > 0) t[k] = own[k];
+    else console.warn(`game-config.js: troop "${t.name}" needs a number above 0 for ${k}. Using the built-in value.`);
+  });
+});
+
+/* Unit leveling: one university per troop family. Tapping a finished university opens its upgrade panel. */
+const MAGIC_UNI = 'isometricroomtileset (4).png';
+const KNIGHT_UNI = 'isometricroomtileset (10).png';
+const UNIVERSITIES = {
+  [MAGIC_UNI]:  { kind: 'magic',  units: ['mage', 'witch', 'frozenFranky'] },
+  [KNIGHT_UNI]: { kind: 'knight', units: ['swordsMan', 'pikeman', 'arcer', 'horseMan', 'invincible'] }
+};
+
+/* Removed buildings: their art stays on disk for old links, but they no longer appear in the Shop.
+   (The Courier Post was removed together with its Fast Freddy troop.) */
+const HIDDEN_BUILDINGS = new Set(['isometricroomtileset (6).png']);
 
 /* Construction times are set per building (buildSeconds) in game-config.js. The Town Hall (placed at the start) is built instantly. */
 
@@ -191,11 +211,11 @@ function buildCatalog() {
   const num = (f) => Number((/\((\d+)\)/.exec(f) || [0, 0])[1]);
   const files = fs
     .readdirSync(buildingsDir)
-    .filter((f) => /\.(png|webp|jpe?g|gif)$/i.test(f) && !/^bonfire\.jpe?g$/i.test(f)) // the raw upload is not a building
+    .filter((f) => /\.(png|webp|jpe?g|gif)$/i.test(f) && !/^bonfire\.jpe?g$/i.test(f) && !HIDDEN_BUILDINGS.has(f)) // raw uploads and removed buildings stay off the Shop
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   return files.map((file, i) => ({
     id: file,
-    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === ARCHER_TOWER ? 'Archer Tower' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : file === BANK ? 'Bank' : TRAIN[file] ? TRAIN[file].building : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
+    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === ARCHER_TOWER ? 'Archer Tower' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : file === BANK ? 'Bank' : TRAIN[file] ? TRAIN[file].building : file === MAGIC_UNI ? 'Magical University' : file === KNIGHT_UNI ? 'Knights University' : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
     price: priceOf(num(file) || i + 1), // replaced from prices.js below
     townHall: file === TOWN_HALL,
     farm: file === FARM,
@@ -215,9 +235,11 @@ function buildCatalog() {
     build: 0, // seconds of construction after placing, set from game-config.js below
     buildArt: BUILD_ART[file] ? buildArtUrls(file) : null,
     train: TRAIN[file] || null,
+    university: UNIVERSITIES[file] ? UNIVERSITIES[file].kind : null,
+    upgradeUnits: UNIVERSITIES[file] ? UNIVERSITIES[file].units : null,
     // A building is functional when it does something for the village. The rest are art only:
     // the Shop lists them as "Coming soon" and they cannot be bought (see public/game.js).
-    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || file === BANK || file === ARCHER_TOWER || TRAIN[file]),
+    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || file === BANK || file === ARCHER_TOWER || TRAIN[file] || UNIVERSITIES[file]),
     src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }
