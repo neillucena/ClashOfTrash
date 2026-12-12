@@ -1061,6 +1061,7 @@
       var lv = Math.min(MAX_UNIT_LEVEL, unitLevel(up.type) + 1), d = army.def(up.type);
       unitLevels[up.type] = lv;
       delete unitUps[kind];
+      pendDirty = true; // redraw so the university's bar disappears
       save();
       toast((d ? d.name : up.type) + ' is now level ' + lv + '!');
     });
@@ -1863,6 +1864,13 @@
   function nextUpgrade(b) { var d = byId[b.id]; return (d && d.upgrades && d.upgrades[lvlOf(b) - 1]) || null; }
   function isUpgrading(b) { return !!(b && b.upEnd && b.upEnd > Date.now()); }
   function isBusy(b) { return isBuilding(b) || isUpgrading(b); } // either one keeps a builder occupied
+  /* A finished university that is teaching a troop right now: the { type, start, end } entry, else null. */
+  function uniUp(b) {
+    var d = b && byId[b.id];
+    if (!d || !d.university || b.wrecked || !isBuilt(b)) return null;
+    var up = unitUps[d.university];
+    return up && up.end > Date.now() ? up : null;
+  }
   function upLeft(b) { return Math.max(0, b.upEnd - Date.now()); }
   function upProgress(b) { var total = b.upEnd - b.upStart; return total > 0 ? clamp(1 - upLeft(b) / total, 0, 1) : 1; }
   function canUpgrade(b) { return !battle && !visit && !b.wrecked && isBuilt(b) && !isUpgrading(b) && !!nextUpgrade(b); }
@@ -2245,6 +2253,14 @@
       y -= 18;
       drawDust(c, b, now);
     }
+    var uu = !battle && uniUp(b); // university teaching a troop: same style of bar as a building site
+    if (uu) {
+      var ud = army.def(uu.type), utotal = uu.end - uu.start;
+      y -= 12;
+      bar(c, cx, y, 64, 11, utotal > 0 ? (now - uu.start) / utotal : 1, '#f0a43a', fmtLeft(uu.end - now));
+      label(c, 'Upgrading ' + (ud ? ud.name : ''), cx, y - 14, '#ffe3a0', 14);
+      y -= 18;
+    }
     var t = trainOf(b);
     if (t && b.queue && b.queue.length) {
       var total = t.time * 1000, left = Math.max(0, b.queue[0] - Date.now());
@@ -2361,7 +2377,7 @@
 
   function needsAnim() {
     return floaters.length > 0 || placed.some(function (b) {
-      return (b.queue && b.queue.length) || isBuilding(b) || isUpgrading(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
+      return (b.queue && b.queue.length) || isBuilding(b) || isUpgrading(b) || !!uniUp(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
     });
   }
 
@@ -3032,6 +3048,7 @@
       cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
       y = o.y + artTop(b.id) * scaleOf(b.id) - 40;
       if (isUpgrading(b)) y -= 34;                                  // clear the "Upgrading" bar
+      if (uniUp(b)) y -= 34;                                        // clear the university's troop upgrade bar
       var t = trainOf(b);
       if (t && b.queue && b.queue.length) y -= 16;                  // clear the training bar
       if (isFire(b.id) && isBuilt(b)) y -= 14;                      // clear the troop counter
