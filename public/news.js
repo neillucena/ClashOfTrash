@@ -5,6 +5,14 @@
 
   var NOTES = [
     {
+      id: '2026-12-12-d', date: 'December 12, 2026', title: 'Level 2 Town Hall',
+      items: [
+        'The Town Hall has a new look at level 2: a clock tower with bells, stone walls, a balcony courtyard with a meeting table, banners and a hanging scales sign.',
+        'Upgrade your Town Hall to level 2 to get the new look, more HP and damage, and to unlock level 2 Walls and the Hero Gate.',
+        'You can see other players\' level 2 Town Halls when you visit or attack their bases.'
+      ]
+    },
+    {
       id: '2026-12-12-c', date: 'December 12, 2026', title: 'Level 2 Walls',
       items: [
         'Walls can now be upgraded to level 2: stone pillars with wooden caps and spiked, iron-banded plank panels.',
