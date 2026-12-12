@@ -34,17 +34,31 @@ module.exports = {
    *   hp           health at level 1
    *   attack       damage of ONE hit at level 1
    *   attackSpeed  seconds between hits (smaller = faster; 1.5 = every 1.5 seconds)
+   *   upgrades     university upgrade price and time, one entry per level. The first entry is the upgrade to
+   *                level 2, the second to level 3, and so on, up to level 5 (4 entries).
+   *                  gold      what the upgrade costs (whole number)
+   *                  seconds   how long the upgrade takes (whole number, 300 = 5 minutes)
+   *                A missing or broken entry falls back to the old rule (gold = training cost x current level x 2,
+   *                time = 5 minutes x current level).
    * Damage per second = attack / attackSpeed. University levels add 10% of hp and attack each.
    */
   troops: {
-    'Swordsman':     { hp: 170, attack: 11,   attackSpeed: 1 },
-    'Archer':        { hp: 193, attack: 12.5, attackSpeed: 1.5 },
-    'Pikeman':       { hp: 215, attack: 14,   attackSpeed: 1 },
-    'Mage':          { hp: 305, attack: 30,   attackSpeed: 0.5 },
-    'Witch':         { hp: 343, attack: 34,   attackSpeed: 0.5 },
-    'Frozen Franky': { hp: 380, attack: 25,   attackSpeed: 1 },
-    'Horseman':      { hp: 410, attack: 27,   attackSpeed: 1 },
-    'Invincible':    { hp: 830, attack: 55,   attackSpeed: 1 }
+    'Swordsman': { hp: 170, attack: 11, attackSpeed: 1,
+      upgrades: [ { gold: 120, seconds: 300 }, { gold: 1000, seconds: 1000 }, { gold: 1200, seconds: 1500 }, { gold: 1700, seconds: 1800 } ] },
+    'Archer': { hp: 193, attack: 12.5, attackSpeed: 1.5,
+      upgrades: [ { gold: 150, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3000, seconds: 1800 } ] },
+    'Pikeman': { hp: 215, attack: 14, attackSpeed: 1,
+      upgrades: [ { gold: 180, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3200, seconds: 1800 } ] },
+    'Mage': { hp: 305, attack: 30, attackSpeed: 0.5,
+      upgrades: [ { gold: 300, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
+    'Witch': { hp: 343, attack: 34, attackSpeed: 0.5,
+      upgrades: [ { gold: 350, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
+    'Frozen Franky': { hp: 1000, attack: 60, attackSpeed: 1,
+      upgrades: [ { gold: 400, seconds: 300 }, { gold: 5000, seconds: 1000 }, { gold: 5500, seconds: 1500 }, { gold: 7000, seconds: 1800 } ] },
+    'Horseman': { hp: 410, attack: 27, attackSpeed: 1,
+      upgrades: [ { gold: 440, seconds: 300 }, { gold: 2500, seconds: 1000 }, { gold: 3000, seconds: 1500 }, { gold: 4000, seconds: 1800 } ] },
+    'Invincible': { hp: 830, attack: 55, attackSpeed: 1,
+      upgrades: [ { gold: 1000, seconds: 300 }, { gold: 4000, seconds: 1000 }, { gold: 4500, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
   },
 
   buildings: {

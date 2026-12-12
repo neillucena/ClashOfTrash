@@ -176,6 +176,18 @@ Object.values(TRAIN).forEach((t) => {
     if (Number.isFinite(own[k]) && own[k] > 0) t[k] = own[k];
     else console.warn(`game-config.js: troop "${t.name}" needs a number above 0 for ${k}. Using the built-in value.`);
   });
+  /* University upgrade price and time: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry;
+     levels without an entry use the client's built-in rule (see unitUpgradeCost in public/game.js). */
+  t.upgrades = [];
+  const list = Array.isArray(own.upgrades) ? own.upgrades : [];
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i] || {};
+    if (!Number.isInteger(u.gold) || u.gold < 1 || !Number.isInteger(u.seconds) || u.seconds < 1) {
+      console.warn(`game-config.js: troop "${t.name}" upgrade to level ${i + 2} needs whole numbers above 0 for gold and seconds. Ignoring it and everything after it.`);
+      break;
+    }
+    t.upgrades.push({ gold: u.gold, seconds: u.seconds });
+  }
 });
 
 /* Unit leveling: one university per troop family. Tapping a finished university opens its upgrade panel. */
