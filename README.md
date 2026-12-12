@@ -278,7 +278,7 @@ In battle troops choose real buildings and walk around walls. If walls block eve
 
 ## Sound effects
 
-During battles the Swordsman, Pikeman and Archer play a sound on each swing, a Cannon plays one on each shot, and a building plays `building_destruction.mp3` when it falls. The builder hammer loop (`building_sfx.mp3`) plays while a peasant is constructing at home. Files are in `public/sounds/`; volume and how many may overlap are set at the top of `public/sfx.js`.
+During battles the Swordsman, Pikeman and Archer play a sound on each swing, the Mage and Witch play theirs each time they launch a projectile, a Cannon plays one on each shot, and a building plays `building_destruction.mp3` when it falls. The builder hammer loop (`building_sfx.mp3`) plays while a peasant is constructing at home. Files are in `public/sounds/`; volume and how many may overlap are set at the top of `public/sfx.js`.
 
 ## Background music
 
@@ -301,7 +301,7 @@ Run the new section at the bottom of `supabase/schema.sql` (profiles, messages, 
 
 Press **Attack!** (bottom-left; you need at least one trained unit). The game looks for another player's base through the `find_opponent()` database function (run the Battles section of `supabase/schema.sql`); if none exists, or you play locally, you get a practice base. Press **Attack!** to start the **3 minute** timer (`BATTLE_MS` in `public/game.js`), pick a unit in the tray and tap open ground to deploy it. Units walk to the nearest building and attack it; Town Halls, Guard Towers and Archery Lodges shoot back (`DEFENSE`). Every unit you deploy is **deleted from your army** right away. The battle ends when time runs out, the base is destroyed, all your troops die, or you press End Battle. Loot from a real player's base is **up to 50% of the gold and grains they hold** (`BATTLE_LOOT_SHARE`), scaled by how much you destroyed (50% destroyed gives 25% of their stash, 100% gives the full 50%), plus 10 XP per building. `find_opponent()` returns their gold and grains for this, so re-run the Battles section of `supabase/schema.sql` after updating. The practice base has no stash, so it pays 25% of each destroyed building's price in gold instead. Attacks never change the other player's real base: the loot is added to you and nothing is taken from them.
 
-Battle animations use the extra rows of each sprite sheet in `public/images/units/`: 12-row sheets have idle (0), walk (1-4), attack (5-8) and death (11); 24-row sheets have walk (0-7), attack (9-18) and death (23). Units play their attack frames while hitting a building, melee hits throw a spark and shake the building, and fallen units lie down and fade out.
+Battle animations use the extra rows of each sprite sheet in `public/images/units/`: 12-row sheets have idle (0), walk (1-4), attack (5-8) and death (11); 24-row sheets have walk (0-7), attack (9-18) and death (23). Units play their attack frames while hitting a building, melee hits throw a spark and shake the building, and fallen units lie down and fade out. Ranged troops also show a projectile: the Archer's `arrow.png`, and the Mage/Witch `mage_projectile.png` / `witch_projectile.png` (8 x 8 sheets of 64 px frames) fly toward the target and rotate with the shot.
 
 ## Bandwidth and caching
 

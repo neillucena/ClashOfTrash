@@ -3423,6 +3423,17 @@
   var ATTACK_SLOW = 0.5;      // troops fight at half speed: half the damage per second and half the swing rate
   var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
   ARROW_IMG.src = (window.assetUrl || function (p) { return p; })('/images/units/arrow.png');
+  /* Mage/Witch projectiles: 8 x 8 sheets of 64 px frames. The head points right in the art, so each
+     frame is rotated to the flight direction and anchored by its bright head. */
+  var SHOT_COLS = 8, SHOT_FRAME = 64, SHOT_COUNT = SHOT_COLS * SHOT_COLS;
+  var SHOTS = {
+    witch: { k: 'witch_projectile', img: new Image(), life: 260, size: 64, ax: 50, ay: 32 },
+    mage:  { k: 'mage_projectile',  img: new Image(), life: 240, size: 64, ax: 50, ay: 32 }
+  };
+  Object.keys(SHOTS).forEach(function (type) {
+    var s = SHOTS[type];
+    s.img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + s.k + '.png');
+  });
   var DEPLOY_MARGIN = 2;      // tiles between the outermost buildings and the red deploy line around the base
   var battle = null;          // active battle, or null
   var foundOpp = null;        // opponent shown in the "found" popup
@@ -3966,11 +3977,25 @@
     return best;
   }
 
+  /* Ranged attack effect: the Archer shoots an arrow, Mage/Witch their projectile sheet, others keep the beam.
+     Mage/Witch play their cast sound here, only when a projectile actually launches. */
+  function shotFx(type, ax, ay, bx, by, now, color) {
+    var shot = { a: { x: ax, y: ay, h: 30 }, b: { x: bx, y: by, h: 30 }, t: now, c: color || '#9fe0ff' };
+    if (type === 'arcer') { shot.k = 'arrow'; shot.life = 230; }
+    else if (SHOTS[type]) {
+      shot.k = SHOTS[type].k;
+      shot.life = SHOTS[type].life;
+      shot.seed = Math.floor(Math.random() * SHOT_COUNT);
+      window.Sfx.play(type);
+    }
+    return shot;
+  }
+
   /* One troop fighting another troop (attackers vs Guild Hall defenders, both ways). */
   function hitUnit(a, foe, dt, now) {
     a.path = null; a.moving = false; a.attacking = true;
     var swing = Math.floor(a.t / (army.attackPeriod(a.type) / ATTACK_SLOW));
-    if (swing !== a.swing) { a.swing = swing; window.Sfx.play(a.type); }
+    if (swing !== a.swing) { a.swing = swing; if (!SHOTS[a.type]) window.Sfx.play(a.type); } // Mage/Witch sound with the projectile
     var dx = foe.x - a.x, dy = foe.y - a.y;
     if (dx || dy) a.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
     foe.hp -= a.dps * dt;
@@ -3978,9 +4003,7 @@
     if (a.range > 2) {
       if (now - a.fxT > 450) {
         a.fxT = now;
-        var shot = { a: { x: a.x, y: a.y, h: 30 }, b: { x: foe.x, y: foe.y, h: 30 }, t: now, c: a.guild ? '#ffd36a' : '#9fe0ff' };
-        if (a.type === 'arcer') { shot.k = 'arrow'; shot.life = 230; }
-        battle.fx.push(shot);
+        battle.fx.push(shotFx(a.type, a.x, a.y, foe.x, foe.y, now, a.guild ? '#ffd36a' : '#9fe0ff'));
       }
     } else if (now - a.fxT > 380) {
       a.fxT = now;
@@ -4204,7 +4227,7 @@
       if (footDist(u.x, u.y, t) <= u.range + 0.05) {
         u.path = []; u.moving = false; u.attacking = true;
         var swing = Math.floor(u.t / (army.attackPeriod(u.type) / ATTACK_SLOW)); // one sound per attack animation
-        if (swing !== u.swing) { u.swing = swing; window.Sfx.play(u.type); }
+        if (swing !== u.swing) { u.swing = swing; if (!SHOTS[u.type]) window.Sfx.play(u.type); } // Mage/Witch sound with the projectile
         t.hitT = now; // the building shakes while it is being hit
         if (u.range <= 2 && now - u.fxT > 380) { u.fxT = now; b.fx.push({ k: 'spark', b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 36 }, t: now }); }
         u.dir = (Math.round(Math.atan2(((t.x + midOf(t) - u.x) - (t.y + midOf(t) - u.y)) * 2, (t.x + midOf(t) - u.x) + (t.y + midOf(t) - u.y)) / (Math.PI / 4)) + 8) % 8;
@@ -4214,9 +4237,7 @@
         if (wasAlive && t.hp <= 0) window.Sfx.play('building_destruction'); // once, when this building falls
         if (u.range > 2 && now - u.fxT > 450) {
           u.fxT = now;
-          var shot = { a: { x: u.x, y: u.y, h: 30 }, b: { x: t.x + midOf(t), y: t.y + midOf(t), h: 30 }, t: now, c: '#9fe0ff' };
-          if (u.type === 'arcer') { shot.k = 'arrow'; shot.life = 230; } // the Archer shoots a visible arrow, others keep the beam
-          b.fx.push(shot);
+          b.fx.push(shotFx(u.type, u.x, u.y, t.x + midOf(t), t.y + midOf(t), now));
         }
         return;
       }
@@ -4420,6 +4441,26 @@
           ctx.drawImage(ARROW_IMG, -w / 2, 0, w, h); // head at the tip, tail trailing behind
           ctx.restore();
         }
+        return;
+      }
+      if (f.k === 'witch_projectile' || f.k === 'mage_projectile') { // Mage/Witch projectile sheet
+        var shotDef = f.k === 'witch_projectile' ? SHOTS.witch : SHOTS.mage;
+        var shotImg = shotDef.img;
+        if (!shotImg.naturalWidth) return;
+        var s0 = G.tileCenter(f.a.x, f.a.y), s1 = G.tileCenter(f.b.x, f.b.y);
+        var q0 = { x: s0.cx, y: s0.cy - f.a.h }, q1 = { x: s1.cx, y: s1.cy - f.b.h };
+        var flight = Math.max(0, Math.min(1, (nowD - f.t) / (f.life || shotDef.life)));
+        var qx = q0.x + (q1.x - q0.x) * flight, qy = q0.y + (q1.y - q0.y) * flight;
+        var frame = ((f.seed || 0) + Math.floor((nowD - f.t) / 40)) % SHOT_COUNT;
+        var sx = (frame % SHOT_COLS) * SHOT_FRAME, sy = Math.floor(frame / SHOT_COLS) * SHOT_FRAME;
+        var scale = shotDef.size / SHOT_FRAME;
+        ctx.save();
+        ctx.translate(qx, qy);
+        ctx.rotate(Math.atan2(q1.y - q0.y, q1.x - q0.x));
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(shotImg, sx, sy, SHOT_FRAME, SHOT_FRAME, -shotDef.ax * scale, -shotDef.ay * scale, SHOT_FRAME * scale, SHOT_FRAME * scale);
+        ctx.restore();
         return;
       }
       var a = G.tileCenter(f.a.x, f.a.y), t = G.tileCenter(f.b.x, f.b.y);
