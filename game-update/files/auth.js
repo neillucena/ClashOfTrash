@@ -391,6 +391,7 @@
         };
         window.Game.getBattleHistory = function () {
           if (!hasHistoryRpc) return Promise.resolve(null);
+          // The database keeps the newest 5 attacks + 5 defenses; 30 is just "give me all of them".
           return sb.rpc('get_battle_history', { lim: 30 }).then(function (r) {
             if (r.error) { hasHistoryRpc = false; return null; }
             return r.data || [];
