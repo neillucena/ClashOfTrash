@@ -95,7 +95,8 @@ async function serve(request) {
 }
 
 function isAppUrl(u) {
-  try { return new URL(u).origin === ORIGIN; } catch (e) { return false; }
+  // Not new URL(u).origin: Node reports "null" for custom schemes like app://
+  return typeof u === 'string' && (u === ORIGIN || u.startsWith(ORIGIN + '/') || u.startsWith(ORIGIN + '?') || u.startsWith(ORIGIN + '#'));
 }
 
 function openExternal(u) {
