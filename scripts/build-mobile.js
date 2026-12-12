@@ -38,7 +38,7 @@ function save(rel, data) {
   try {
     for (let i = 0; i < 40; i++) { try { await get('/healthz'); break; } catch (e) { await sleep(250); } }
 
-    // pages (the admin panel stays web-only)
+    // pages (the admin panel is copied below like the other static files; it only works for admin accounts)
     // The preload hint points at the web server's /api/buildings, which does not exist in the app.
     const index = (await get('/index.html')).toString('utf8').replace(/^[ \t]*<link rel="preload" href="\/api\/buildings"[^>]*>\r?\n?/m, '');
     save('index.html', index);
@@ -60,7 +60,7 @@ function save(rel, data) {
   // static files: same URL layout the server uses
   const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true });
   for (const f of fs.readdirSync(path.join(root, 'public'), { withFileTypes: true })) {
-    if (f.name === 'index.html' || f.name === 'login.html' || f.name.startsWith('admin')) continue;
+    if (f.name === 'index.html' || f.name === 'login.html') continue;
     copy('public/' + f.name, f.name);
   }
   copy('images/assets', 'images/assets');

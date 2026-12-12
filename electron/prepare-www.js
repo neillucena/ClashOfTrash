@@ -38,7 +38,7 @@ function newest(dir, skip) {
   return t;
 }
 if (fs.existsSync(pub)) {
-  const pubTime = newest(pub, (n) => n.startsWith('admin'));
+  const pubTime = newest(pub);
   const wwwTime = newest(src);
   if (pubTime > wwwTime + 1000) {
     console.warn('[prepare-www] WARNING: files in public/ are newer than www/. If you changed the game, run `npm run build:mobile` first so the exe gets the changes.');

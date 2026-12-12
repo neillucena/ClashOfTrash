@@ -372,7 +372,7 @@
       sb.auth.getSession().then(function (r) {
         if (!r.data.session) {
           gate('Log in with an admin account to open the panel.',
-            [{ label: 'Log in', href: '/login.html?next=/admin', cls: 'primary' }, { label: 'Back to game', href: '/', cls: 'blue' }]);
+            [{ label: 'Log in', href: '/login.html?next=/admin.html', cls: 'primary' }, { label: 'Back to game', href: '/', cls: 'blue' }]);
           return;
         }
         me = r.data.session.user;
