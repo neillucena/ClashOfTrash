@@ -461,10 +461,27 @@
     marketSellBtn.disabled = get < 1;
   }
 
+  /* "Upgrade to lvl N" button in the Town Hall window: opens the same upgrade popup as the blue arrow. */
+  function paintMarketUpgrade() {
+    var ub = document.getElementById('marketUpgrade');
+    if (!ub) return;
+    var th = placed.filter(function (b) { return b.id === TOWN_HALL_ID; })[0];
+    var can = !!th && canUpgrade(th);
+    ub.hidden = !can;
+    if (can) ub.textContent = 'Upgrade to lvl ' + (lvlOf(th) + 1);
+    ub.onclick = function () {
+      var t = placed.filter(function (b) { return b.id === TOWN_HALL_ID; })[0];
+      if (!t || !canUpgrade(t)) return;
+      closeMarket();
+      openUpgrade(t);
+    };
+  }
+
   function openMarket() {
     marketRateEl.textContent = GRAINS_PER_GOLD + ' grains = 1 gold';
     marketAmountEl.value = '';
     marketEl.hidden = false;
+    paintMarketUpgrade();
     updateMarket();
     marketAmountEl.focus();
     if (window.Tutorial) window.Tutorial.onEvent('marketOpen');
@@ -1740,7 +1757,7 @@
     var o = spriteOrigin(b.x, b.y, b.id);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var top = o.y + artTop(b.id) * scaleOf(b.id);
-    return { x: Math.round(cx - 46), y: Math.round(top - 54), w: 92, h: 28 };
+    return { x: Math.round(cx - 23), y: Math.round(top - 54), w: 46, h: 34 };
   }
 
   function drawUpgradeBadge(c, b) {
@@ -1758,15 +1775,14 @@
     c.lineWidth = 2.5;
     c.strokeStyle = '#0d2c4a';
     c.stroke();
-    var ax = g.x + 20, ay = g.y + g.h / 2; // up arrow
+    var ax = g.x + g.w / 2, ay = g.y + g.h / 2; // up arrow, centred in the pill
     c.beginPath();
-    c.moveTo(ax, ay - 8); c.lineTo(ax + 8, ay + 1); c.lineTo(ax + 3, ay + 1); c.lineTo(ax + 3, ay + 8);
-    c.lineTo(ax - 3, ay + 8); c.lineTo(ax - 3, ay + 1); c.lineTo(ax - 8, ay + 1); c.closePath();
+    c.moveTo(ax, ay - 11); c.lineTo(ax + 11, ay + 1); c.lineTo(ax + 4, ay + 1); c.lineTo(ax + 4, ay + 11);
+    c.lineTo(ax - 4, ay + 11); c.lineTo(ax - 4, ay + 1); c.lineTo(ax - 11, ay + 1); c.closePath();
     c.fillStyle = ok ? '#9fe87a' : '#c9ccd0';
     c.lineWidth = 2;
     c.stroke();
     c.fill();
-    label(c, 'Lv ' + (lvlOf(b) + 1), g.x + 58, g.y + g.h / 2 + 1, '#ffffff', 17);
     c.restore();
   }
 
@@ -3082,6 +3098,14 @@
     guildTroopCapacity: function () {
       var g = placed.filter(function (b) { return isGuildHall(b.id) && !b.wrecked && isBuilt(b); })[0];
       return g ? (statAt(g.id, g.lvl, 'troopCapacity') || 10) : 10;
+    },
+    /* For the Guild Hall window: {text, open} when the Guild Hall can be upgraded (open() shows the upgrade popup), else null. */
+    hallUpgrade: function (kind) {
+      var b = kind === 'guild'
+        ? placed.filter(function (x) { return isGuildHall(x.id) && !x.wrecked && isBuilt(x); })[0]
+        : placed.filter(function (x) { return x.id === TOWN_HALL_ID; })[0];
+      if (!b || !canUpgrade(b)) return null;
+      return { text: 'Upgrade to lvl ' + (lvlOf(b) + 1), open: function () { if (canUpgrade(b)) openUpgrade(b); } };
     },
     ready: false,
     onSave: null,

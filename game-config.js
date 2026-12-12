@@ -34,14 +34,14 @@ module.exports = {
     'Town Hall': {
       hp: 2000, damage: 8, maxOwned: 1, buildSeconds: 0,
       upgrades: [
-        { hp: 3500, damage: 12, gold: 5000, grains: 2000, seconds: 300, playerLevel: 1 }   // -> level 2
+        { hp: 3500, damage: 12, gold: 5000, grains: 2000, seconds: 300, playerLevel: 30 }   // -> level 2 (needs player level 30)
       ]
     },
     'Guild Hall': {
       gold: 8000, grains: 2000,                          // repair price
       hp: 500, damage: 0, maxOwned: 1, buildSeconds: 120, troopCapacity: 10,
       upgrades: [
-        { hp: 1000, damage: 0, troopCapacity: 15, gold: 6000, grains: 2500, seconds: 300, playerLevel: 1 }    // -> level 2: holds 15 guild troops
+        { hp: 1000, damage: 0, troopCapacity: 15, gold: 6000, grains: 2500, seconds: 300, playerLevel: 30 }    // -> level 2: holds 15 guild troops (needs player level 30)
       ]
     },
 

@@ -103,7 +103,11 @@ window.Guild = (function () {
     clearInterval(reqTimer);
     reqTimer = setInterval(function () { if (modal.hidden) clearInterval(reqTimer); else paintReq(); }, 1000);
 
-    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), list, troopsTitle, reqBtn, troopsList, err, leave]);
+    /* "Upgrade to lvl N": opens the upgrade popup (cost, time, what you get) for the Guild Hall. */
+    var up = window.Game && window.Game.hallUpgrade ? window.Game.hallUpgrade('guild') : null;
+    var upBtn = up ? btn(up.text, 'blue', function () { close(); up.open(); }) : null;
+
+    show([h('h3', '', rows[0].guild_name), h('p', 'hint', rows.length + ' / 30 members'), upBtn, list, troopsTitle, reqBtn, troopsList, err, leave]);
   }
 
   /* ----- not in a guild: create one or pick one to join ----- */
@@ -146,7 +150,10 @@ window.Guild = (function () {
       });
     }
 
-    show([h('h3', '', 'Create a guild'), createRow, h('h3', '', 'Join a guild'), searchIn, list, err]);
+    var up = window.Game && window.Game.hallUpgrade ? window.Game.hallUpgrade('guild') : null;
+    var upBtn = up ? btn(up.text, 'blue', function () { close(); up.open(); }) : null;
+
+    show([upBtn, h('h3', '', 'Create a guild'), createRow, h('h3', '', 'Join a guild'), searchIn, list, err]);
     load();
   }
 
