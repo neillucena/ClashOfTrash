@@ -23,11 +23,15 @@
  *                    gold, grains      what the upgrade costs
  *                    seconds           how long the upgrade takes (it needs a free builder)
  *                    playerLevel       (optional) player level needed to start this upgrade
+ *                    needTownHall      (optional) Town Hall level needed to start this upgrade
+ *                  Walls also have upgrades: every wall upgrades on its own, instantly (seconds is ignored,
+ *                  no builder needed). Tap a wall in the village to upgrade it or all of them at once.
  *                  Guild Hall only: troopCapacity = how much population of donated guild troops it can hold
  *                  (set it on the base entry for level 1 and on an upgrade entry to change it at that level).
  *                  Add another entry to allow another level.
  *
  * Use whole numbers. Buildings that are not listed use the defaults at the bottom of this file.
+ * Walls: gold / grains of an upgrade are the price PER WALL.
  */
 module.exports = {
   /* TROOP STATS: save, then restart the server. The key is the troop's name.
@@ -65,14 +69,14 @@ module.exports = {
     'Town Hall': {
       hp: 2000, damage: 8, maxOwned: 1, buildSeconds: 0,
       upgrades: [
-        { hp: 3500, damage: 12, gold: 5000, grains: 2000, seconds: 300, playerLevel: 30 }   // -> level 2 (needs player level 30)
+        { hp: 3500, damage: 12, gold: 10000, grains: 2000, seconds: 20000, playerLevel: 30 }   // -> level 2 (needs player level 30)
       ]
     },
     'Guild Hall': {
       gold: 8000, grains: 2000,                          // repair price
       hp: 500, damage: 0, maxOwned: 1, buildSeconds: 120, troopCapacity: 10,
       upgrades: [
-        { hp: 1000, damage: 0, troopCapacity: 15, gold: 6000, grains: 2500, seconds: 300, playerLevel: 30 }    // -> level 2: holds 15 guild troops (needs player level 30)
+        { hp: 1000, damage: 0, troopCapacity: 15, gold: 8000, grains: 2500, seconds: 18000, playerLevel: 30 }    // -> level 2: holds 15 guild troops (needs player level 30)
       ]
     },
 
@@ -86,7 +90,11 @@ module.exports = {
     // Defences
     'Cannon':        { gold: 1500, grains: 500,  hp: 800, damage: 30, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 60 },
     'Archer Tower':  { gold: 1500, grains: 500,  hp: 800, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 60 },
-    'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3 },
+    'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3,
+      upgrades: [
+        { hp: 400, gold: 150, grains: 150, seconds: 0, needTownHall: 2 }   // -> level 2 stone wall (needs Town Hall level 2), price per wall
+      ]
+    },
 
     // Training buildings
     'Barracks':      { gold: 1300, grains: 600,  hp: 500, damage: 0,  unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 60 },

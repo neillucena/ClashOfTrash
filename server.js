@@ -269,7 +269,7 @@ function setting(name, field) {
   return D[field];
 }
 
-/* Town Hall / Guild Hall upgrades: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry. */
+/* Town Hall / Guild Hall / Wall upgrades: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry. */
 function upgradesOf(name) {
   const out = [];
   const list = (B[name] && B[name].upgrades) || [];
@@ -280,7 +280,7 @@ function upgradesOf(name) {
       console.warn(`game-config.js: "${name}" upgrade to level ${i + 2} needs whole numbers for hp, gold, grains and seconds. Ignoring it and everything after it.`);
       break;
     }
-    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1 });
+    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1, needTownHall: amount(u.needTownHall) && u.needTownHall > 0 ? u.needTownHall : 1 });
   }
   return out;
 }
@@ -294,7 +294,7 @@ CATALOG.forEach((b) => {
   b.needGuildHall = setting(b.name, 'needGuildHall');
   b.maxOwned = setting(b.name, 'maxOwned');
   b.build = b.townHall ? 0 : setting(b.name, 'buildSeconds');
-  b.upgrades = b.townHall || b.guildHall ? upgradesOf(b.name) : [];
+  b.upgrades = b.townHall || b.guildHall || b.wall ? upgradesOf(b.name) : [];
   b.troopCapacity = b.guildHall ? (amount(B[b.name] && B[b.name].troopCapacity) && B[b.name].troopCapacity > 0 ? B[b.name].troopCapacity : 10) : 0; // guild troops the Guild Hall holds at level 1
   if (b.guildHall) { // the Guild Hall is repaired, never bought: its price is the repair price
     const p = B[b.name] || {};
