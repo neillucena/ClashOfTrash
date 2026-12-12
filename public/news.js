@@ -9,9 +9,7 @@
       items: [
         'Guild Hall level 2 now holds up to 15 population of guild troops (level 1 still holds 10). Upgrade your Guild Hall, then request troops again to fill the extra space.',
         'Donating follows the Guild Hall level of the player who asked: a level 2 player can receive up to 15 population, and the request shows how many spaces are left.',
-        'Bot bases now follow game-config.js: their Town Hall upgrades to level 2 from rank 6, with the hit points and damage set there, and they obey the same Town Hall and Guild Hall requirements as players.',
-        'Bot raids on your village now read building hit points and damage from game-config.js, so stronger or upgraded defences hold raids off better.',
-        'Changed file: game-config.js (Guild Hall troopCapacity: 10 at level 1, 15 at level 2). Edit it there to tune the Guild Hall capacity for each level.'
+        'Bot raids now take into account the Guild Hall level of the player being raided: a level 2 Guild Hall can hold more guild troops, so bots can take more from it.',
       ]
     },
     {
