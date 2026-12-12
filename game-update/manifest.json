@@ -1,5 +1,5 @@
 {
- "version": "a0483bc6",
+ "version": "94134871",
  "title": "Universities and Protection shields",
  "files": {
   "admin.css": {
@@ -47,8 +47,8 @@
    "size": 19151
   },
   "config.js": {
-   "sha256": "1a67a9ce6c6ab52adf1b7068ed755b6b2d924d7f6c80842422b4adffd38a9699",
-   "size": 1641
+   "sha256": "48be93deac354fba75c87eb13141b7d2543df951e48c5eff21b4c06716581505",
+   "size": 1674
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -422,6 +422,10 @@
    "sha256": "ebb95f9c0791ead22eadf88ef86522276e11e9835848bee9d4ca050fda63caf2",
    "size": 36511
   },
+  "images/shields.png": {
+   "sha256": "d48057692c69df31d1cb7870d298055e83c11f09ef029481b576ff00e84780c7",
+   "size": 113498
+  },
   "images/townhall_level_1.png": {
    "sha256": "8c1f3c75da68d537c7f604da61471ee56deab24aecef25a6e7d6353c957cfb7f",
    "size": 47698
@@ -579,7 +583,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "174b09630177c4a7e45d87be32cc51c3716cab5c394e9aad6089cc7164da860d",
+   "sha256": "ffa87ac8edec505824110e91849b0c9058b4689ab842c2a8b20e8527cbea3942",
    "size": 23
   }
  }
