@@ -1,0 +1,181 @@
+/* Troops: bonfire camps, walking (BFS around buildings/trees) and sprites. */
+window.createArmy = function (api) {
+  'use strict';
+  var G = window.IsoMap, N = G.SIZE, units = [], defs = {}, imgs = {};
+
+  function key(x, y) { return x + ',' + y; }
+  function free(g, x, y) { return x >= 0 && y >= 0 && x < N && y < N && !g[key(x, y)]; }
+
+  /* Nearest free, untaken tile around (x, y), ring by ring. */
+  function near(g, taken, x, y) {
+    for (var r = 0; r < N; r++)
+      for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          if (free(g, x + dx, y + dy) && !taken[key(x + dx, y + dy)]) return { x: x + dx, y: y + dy };
+        }
+    return { x: x, y: y };
+  }
+
+  function path(g, from, to) {
+    var q = [from], prev = {};
+    prev[key(from.x, from.y)] = from;
+    for (var i = 0; i < q.length; i++) {
+      var c = q[i];
+      if (c.x === to.x && c.y === to.y) {
+        var out = [];
+        while (c !== from) { out.unshift(c); c = prev[key(c.x, c.y)]; }
+        return out;
+      }
+      [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(function (d) {
+        var x = c.x + d[0], y = c.y + d[1];
+        if (!free(g, x, y) || prev[key(x, y)]) return;
+        if (d[0] && d[1] && (!free(g, c.x, y) || !free(g, x, c.y))) return; // no corner cutting
+        prev[key(x, y)] = c;
+        q.push({ x: x, y: y });
+      });
+    }
+    return [to]; // walled in: go straight
+  }
+
+  function home(type) { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.train && d.train.unit === type; })[0]; }
+  /* Placed bonfires; each takes the next 5 troops in turn. */
+  function fires() { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.troops; }); }
+  function campOf(i) { var f = fires(); return f.length ? f[Math.floor(i / api.byId(f[0].id).troops)] : undefined; }
+  function door(g, b) { return near(g, {}, b.x + 3, b.y + 1); }
+
+  /* Send every unit to its bonfire; with no bonfire room it waits by its training building. */
+  function refresh(instant) {
+    var g = api.blocked(), taken = {};
+    units.forEach(function (u, i) {
+      var camp = campOf(i), b = camp || home(u.type), at;
+      at = camp ? { x: camp.x + 1, y: camp.y + 3 } : b ? door(g, b) : { x: Math.round(u.x), y: Math.round(u.y) };
+      var goal = near(g, taken, at.x, at.y);
+      taken[key(goal.x, goal.y)] = true;
+      if (instant) { u.x = goal.x; u.y = goal.y; u.path = []; }
+      else if (!u.goal || u.goal.x !== goal.x || u.goal.y !== goal.y || (u.roamed && !camp))
+        u.roamed = u.stroll = false, u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, goal);
+      u.goal = goal;
+    });
+  }
+
+  /* Idle troops stroll to random free tiles in the ring around their bonfire. */
+  function roam(u, dt) {
+    var camp = campOf(units.indexOf(u));
+    if (!camp) return;
+    u.wait = (u.wait === undefined ? Math.random() * 3 : u.wait) - dt;
+    if (u.wait > 0) return;
+    u.wait = 1 + Math.random() * 3; // pause before the next stroll
+    var g = api.blocked(), taken = {}, spots = [];
+    units.forEach(function (o) {
+      if (o === u) return;
+      var end = o.path[o.path.length - 1] || o;
+      taken[key(Math.round(end.x), Math.round(end.y))] = true;
+    });
+    for (var dx = -1; dx <= 3; dx++)
+      for (var dy = -1; dy <= 3; dy++) {
+        var x = camp.x + dx, y = camp.y + dy; // the 3x3 fire itself is blocked
+        if (free(g, x, y) && !taken[key(x, y)]) spots.push({ x: x, y: y });
+      }
+    if (!spots.length) return;
+    var to = spots[Math.floor(Math.random() * spots.length)];
+    u.path = path(g, { x: Math.round(u.x), y: Math.round(u.y) }, to);
+    u.roamed = u.stroll = true;
+  }
+
+  /* Sprite sheets: 8 columns = 8 directions. 24-row sheets: rows 0-7 walk, 9-18 attack, 23 dead.
+     12-row sheets: row 0 idle, 1-4 walk, 5-8 attack, 11 dead.
+     pose: 'attack' | 'dead' | undefined (idle/walk). alpha fades a dead unit out. */
+  function drawUnit(c, type, x, y, dir, moving, t, pose, alpha) {
+    var img = sheet(type);
+    if (!img || !img.naturalWidth) return;
+    var f = img.naturalWidth / 8, rows = img.naturalHeight / f, big = rows >= 24, row;
+    if (pose === 'dead') row = big ? 23 : 11;
+    else if (pose === 'attack') row = big ? 9 + Math.floor(t * 14) % 10 : 5 + Math.floor(t * 9) % 4;
+    else row = !moving ? 0 : big ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
+    var p = G.tileCenter(x, y), s = f * 1.4;
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
+    c.restore();
+  }
+
+  /* Unit sprites load on demand: only types the player has trained (or sends to battle) are downloaded. */
+  function sheet(type) {
+    if (imgs[type] || (!defs[type] && type !== 'peasant')) return imgs[type];
+    var img = new Image();
+    img.onload = function () { api.redraw(); };
+    img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + type + '.png');
+    imgs[type] = img;
+    return img;
+  }
+
+  function add(type, x, y) { units.push({ type: type, x: x, y: y, dir: 0, path: [], t: 0 }); }
+
+  return {
+    setDefs: function (catalog) {
+      catalog.forEach(function (b) {
+        if (!b.train) return;
+        defs[b.train.unit] = b.train; // the sprite itself is fetched the first time it is drawn (see sheet())
+      });
+    },
+    refresh: refresh,
+    load: function (types) {
+      units = [];
+      (types || []).forEach(function (t) { if (defs[t]) add(t, 14, 18); });
+      refresh(true);
+    },
+    spawn: function (b) {
+      var d = door(api.blocked(), b);
+      add(api.byId(b.id).train.unit, d.x, d.y);
+      refresh();
+    },
+    /* Put a trained troop back (a guild donation that did not go through). */
+    give: function (type) { add(type, 14, 18); refresh(); },
+    save: function () { return units.map(function (u) { return u.type; }); },
+    total: function () { return units.length; },
+    spaceOf: function (type) { return (defs[type] && defs[type].space) || 1; },
+    usedSpace: function () { return units.reduce(function (n, u) { return n + ((defs[u.type] && defs[u.type].space) || 1); }, 0); },
+    count: function (type) { return units.filter(function (u) { return u.type === type; }).length; },
+    /* Advance walkers by dt seconds; returns true if anything moved. */
+    step: function (dt) {
+      var moved = false;
+      units.forEach(function (u) {
+        if (!u.path.length) { u.stroll = false; roam(u, dt); return; }
+        moved = true;
+        u.t += dt;
+        var left = defs[u.type].speed * (u.stroll ? 0.5 : 1) * dt; // strolling is slower
+        while (left > 0 && u.path.length) {
+          var n = u.path[0], dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy);
+          if (d > 0) u.dir = (Math.round(Math.atan2((dx - dy) * 2, dx + dy) / (Math.PI / 4)) + 8) % 8;
+          if (d <= left) { u.x = n.x; u.y = n.y; u.path.shift(); left -= d; }
+          else { u.x += dx / d * left; u.y += dy / d * left; left = 0; }
+        }
+      });
+      return moved;
+    },
+    drawables: function () {
+      return units.map(function (u) {
+        return { x: u.x, y: u.y, draw: function (c) { drawUnit(c, u.type, u.x, u.y, u.dir, u.path.length > 0, u.t); } };
+      });
+    },
+    /* ---- used by battles ---- */
+    /* Seconds one attack animation takes (matches the frame timing in drawUnit). */
+    attackPeriod: function (type) {
+      var img = sheet(type);
+      return img && img.naturalWidth && img.naturalHeight / (img.naturalWidth / 8) >= 24 ? 10 / 14 : 4 / 9;
+    },
+    drawUnit: drawUnit,
+    def: function (type) { return defs[type]; },
+    sprite: function (type) { return sheet(type); },
+    counts: function () { var o = {}; units.forEach(function (u) { o[u.type] = (o[u.type] || 0) + 1; }); return o; },
+    /* Remove one trained unit of this type (it was sent to battle). Returns true if one was removed. */
+    take: function (type) {
+      for (var i = units.length - 1; i >= 0; i--) {
+        if (units[i].type === type) { units.splice(i, 1); refresh(); return true; }
+      }
+      return false;
+    }
+  };
+};

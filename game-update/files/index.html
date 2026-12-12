@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <style id="auth-gate">html { visibility: hidden; }</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#3f7a27">
+  <title>Clash of Trash</title>
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css?v=e0b8e0b9">
+  <link rel="stylesheet" href="game.css?v=44e2ec92">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div id="loading" aria-hidden="true">
+    <div class="logo">Clash<small>of</small>Trash</div>
+    <div class="bar"><i></i></div>
+  </div>
+
+  <!-- the village -->
+  <div class="viewport" id="viewport">
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="map" aria-label="Your village, a 48 by 48 tile grassland"></canvas>
+      <canvas id="buildings"></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+  </div>
+
+  <!-- top-left: player -->
+  <div class="hud-layer hud-tl">
+    <div class="player" aria-label="Player">
+      <div class="lvl" title="Experience level"><span id="hudLevel">1</span></div>
+      <div class="player-info">
+        <div class="hud-name" id="hudName">Chief</div>
+        <div class="hud-xp" id="hudXpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuenow="0" aria-valuemax="100">
+          <div class="hud-xp-fill" id="hudXpFill"></div>
+          <div class="hud-xp-text" id="hudXpText">0 / 100 XP</div>
+        </div>
+      </div>
+    </div>
+    <div class="chips">
+      <button type="button" class="rank-pill" id="hudRank" title="View trophy ranks">
+        <span class="rank-ico" id="hudRankIco" aria-hidden="true"></span>
+        <span class="rank-name" id="hudRankName">Thatch</span>
+        <span class="rank-trophies" id="hudTrophies">0</span>
+      </button>
+      <span class="chip" id="count">0 placed</span>
+      <span class="chip" id="builderCount" title="Free / total builder peasants (buy Builder's Huts in the Shop, max 2)">Builders 0/0</span>
+      <span class="chip" id="treeCount" title="Trees grow 3 per day. Tap one to cut it for 100 gold.">Trees 0/8</span>
+    </div>
+  </div>
+
+  <!-- top-right: resources + settings -->
+  <div class="hud-layer hud-tr">
+    <div class="resources">
+      <div class="res gold-res" title="Gold"><span id="gold">0</span><span id="coin"></span></div>
+      <div class="res grains" title="Grains (made by Farms)"><span id="grains">0</span><span id="grainCoin"></span></div>
+      <div class="res pop" id="popBox" title="Population: trained troops / maximum (each placed House adds +5)">
+        <span id="pop">0 / 5</span>
+        <svg class="pop-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="8" cy="8" r="3.4" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <circle cx="17" cy="9" r="2.8" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+          <path d="M14.8 14.3c.7-.2 1.4-.3 2.2-.3 2.8 0 5 2 5 5.2V20h-6.2c0-2.3-.4-4-1-5.7z" fill="currentColor" stroke="#1b0f05" stroke-width="1.2"/>
+        </svg>
+      </div>
+    </div>
+    <div style="position:relative">
+      <button type="button" class="btn gear" id="gearBtn" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" stroke="#1b0f05" stroke-width="1.4" d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>
+      </button>
+      <button type="button" class="btn blue news-btn" id="newsBtn" aria-label="News and patch notes">News<span class="news-dot" id="newsDot" hidden></span></button>
+      <div class="panel settings" id="settings" hidden>
+        <div class="panel-head"><h2>Settings</h2></div>
+        <div class="settings-body">
+          <label class="volume" title="Music and sound volume">
+            <span id="volumeIcon" aria-hidden="true">&#128266;</span>
+            <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
+          </label>
+          <span class="who" id="who" hidden></span>
+          <a class="btn small blue" id="adminLink" href="/admin" hidden>Admin panel</a>
+          <button type="button" class="btn danger small" id="logoutBtn" hidden>Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- right edge: zoom -->
+  <div class="hud-layer zoom-ctl" aria-label="Zoom">
+    <button type="button" class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+    <button type="button" class="btn" id="zoomOut" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn" id="zoomReset" title="Back to the whole village"><span id="zoomLevel">100%</span></button>
+  </div>
+
+  <!-- bottom-left: attack + fast recruit -->
+  <div class="hud-layer hud-bl">
+    <button type="button" class="btn attack-btn" id="battleBtn" title="Find a base to raid with your trained troops">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2.2" stroke-linejoin="round">
+          <path fill="#e8eef5" d="M8 5l4-1 22 22-3 3L9 9z"/>
+          <path fill="#e8eef5" d="M40 5l-4-1-22 22 3 3L39 9z"/>
+          <path fill="#ffc21a" d="M29 27l6-6 3 3-6 6zM19 27l-6-6-3 3 6 6z"/>
+          <path fill="#9c5b20" d="M33 31l3-3 6 6-3 3zM15 31l-3-3-6 6 3 3z"/>
+        </g>
+      </svg>
+      Attack!
+    </button>
+    <button type="button" class="btn blue recruit-btn" id="recruitBtn" title="Fast recruit unlocked troops">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round">
+          <path fill="#dfe6ee" d="M7 18c0-6 4-11 9-11s9 5 9 11v4H7z"/>
+          <path fill="#ffc21a" d="M14 5h4v12h-4z"/>
+          <path fill="#9fb0c4" d="M6 21h20v4H6z"/>
+        </g>
+      </svg>
+      <span class="lbl">Recruit</span>
+    </button>
+    <button type="button" class="btn history-btn" id="historyBtn" title="Attack and defense history">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round">
+          <rect x="6" y="4" width="20" height="24" rx="3" fill="#f7e8c8"/>
+          <path d="M10 10h12M10 16h12M10 22h8" stroke="#6d431b" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <span class="lbl">History</span>
+    </button>
+  </div>
+
+  <!-- bottom-right: edit + shop -->
+  <div class="hud-layer hud-br">
+    <button type="button" class="btn blue edit-btn" id="editBtn" title="Move, place and store buildings">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round"><path fill="#c98a4a" d="M6 24l12-12 3 3L9 27z"/><path fill="#dfe6ee" d="M15 5l9 1 3 6-4 2-3-4-4 4-3-3z"/></g></svg>
+      <span class="lbl">Edit</span>
+    </button>
+    <button type="button" class="btn gold shop-btn" id="shopBtn" title="Buy buildings">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#1b0f05" stroke-width="2.4" stroke-linejoin="round"><path fill="#fff" d="M4 8h7l5 22h22l5-16H13"/><circle cx="19" cy="38" r="4" fill="#fff"/><circle cx="35" cy="38" r="4" fill="#fff"/><path fill="#5fb51b" d="M18 16h22l-3 10H20z"/></g></svg>
+      Shop
+    </button>
+  </div>
+
+  <!-- chat drawer (left edge) -->
+  <aside class="chat panel" id="chat" aria-label="Chat">
+    <button type="button" class="btn blue chat-toggle" id="chatToggle" aria-expanded="false" aria-controls="chat" aria-label="Open chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" stroke="#1b0f05" stroke-width="1.6" stroke-linejoin="round" d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+      Chat
+      <span class="dot" id="chatDot" hidden>0</span>
+    </button>
+    <div class="chat-inner">
+      <div class="chat-tabs">
+        <button type="button" id="chatTabGlobal" class="on">Global</button>
+        <button type="button" id="chatTabFriends">Friends<span id="friendBadge" hidden>0</span></button>
+        <button type="button" id="chatTabGuild" hidden>Guild<span id="guildBadge" hidden>0</span></button>
+      </div>
+      <div id="chatStatus"></div>
+      <div id="chatLog" aria-live="polite"></div>
+      <div id="friendsPane" hidden></div>
+      <div id="guildTroops" hidden></div>
+      <div id="guildPane" hidden><div id="guildNote" class="chat-note"></div><div id="guildLog" aria-live="polite"></div></div>
+      <form id="chatForm" autocomplete="off">
+        <input type="text" class="field" id="chatInput" maxlength="300" placeholder="Log in to chat" disabled>
+        <button type="submit" class="btn small primary">Send</button>
+      </form>
+      <div class="chat-foot">
+        <div id="addFriendRow" hidden>
+          <input type="text" class="field" id="addFriendInput" maxlength="32" placeholder="Chief's username">
+          <button type="button" class="btn small primary" id="addFriendSend">Send</button>
+        </div>
+        <div id="addFriendMsg" class="chat-note"></div>
+        <button type="button" class="btn small blue" id="addFriendBtn" disabled>+ Add friend</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Edit mode -->
+  <div class="edit-banner" aria-live="polite">Edit mode<small>Drag buildings to move them. Drop one on the tray to store it.</small></div>
+  <aside class="sidebar panel" id="sidebar">
+    <div class="sidebar-head">
+      <h2>Storage</h2>
+      <p>Bought but not placed. Drag one onto your village.</p>
+    </div>
+    <div id="palette" aria-label="Buildings in storage"></div>
+  </aside>
+
+  <!-- training panel -->
+  <div id="trainPanel" class="panel" hidden>
+    <b id="trainTitle"></b>
+    <span id="trainInfo"></span>
+    <div class="train-actions">
+      <button type="button" class="btn primary" id="trainBtn">Train</button>
+      <button type="button" class="btn" id="trainClose">Close</button>
+    </div>
+  </div>
+
+  <!-- battle history -->
+  <div class="modal" id="historyModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="historyTitle" style="width:min(520px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="historyTitle">Battle History</h2>
+        <button type="button" class="btn close" id="historyClose" aria-label="Close history">&#10005;</button>
+      </div>
+      <div class="history-tabs" id="historyTabs">
+        <button type="button" class="btn small active" data-tab="all">All</button>
+        <button type="button" class="btn small" data-tab="attack">Attacks</button>
+        <button type="button" class="btn small" data-tab="defense">Defenses</button>
+      </div>
+      <div class="history-body" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- fast recruit (Clash-style Train Troops) -->
+  <div class="modal" id="recruitModal" hidden>
+    <div class="modal-card panel coc-recruit" role="dialog" aria-modal="true" aria-labelledby="recruitTitle">
+      <div class="coc-tabs">
+        <div class="coc-tab active" id="recruitTitle">Train Troops</div>
+        <div class="coc-tab-spacer"></div>
+        <div class="res gold-res" title="Gold"><span id="recruitGold">0</span><span id="recruitCoin"></span></div>
+        <button type="button" class="btn danger small coc-close" id="recruitClose" aria-label="Close recruit">&#10005;</button>
+      </div>
+      <div class="coc-body">
+        <div class="coc-bar">
+          <span class="coc-cap" id="recruitPop">0 / 0</span>
+          <span class="coc-time" id="recruitTime">0s</span>
+        </div>
+        <div class="coc-queue-row">
+          <div class="coc-queue" id="recruitQueue"></div>
+          <button type="button" class="btn danger small coc-trash" id="recruitClear" title="Cancel all training troops" aria-label="Clear training queue">&#128465;</button>
+        </div>
+        <div class="coc-grid" id="recruitGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- shop -->
+  <div class="modal" id="shop" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+      <div class="panel-head modal-head">
+        <h2 id="shopTitle">Shop</h2>
+        <div class="res gold-res" title="Gold"><span id="shopGold">0</span><span id="shopCoin"></span></div>
+        <div class="res grains" title="Grains"><span id="shopGrains">0</span><span id="shopGrainCoin"></span></div>
+        <button type="button" class="btn close" id="shopClose" aria-label="Close shop">&#10005;</button>
+      </div>
+      <div id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- Town Hall market -->
+  <div class="modal" id="market" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="marketTitle" style="width:min(480px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="marketTitle">Town Hall market</h2>
+        <button type="button" class="btn close" id="marketClose" aria-label="Close market">&#10005;</button>
+      </div>
+      <div class="market-body">
+        <div class="market-row">
+          <div class="res gold-res" title="Gold"><span id="marketGold">0</span><span id="marketGoldCoin"></span></div>
+          <div class="res grains" title="Grains"><span id="marketGrains">0</span><span id="marketGrainCoin"></span></div>
+        </div>
+        <div class="rate">Rate: <b id="marketRate"></b></div>
+        <div class="market-row auto-row">
+          <button type="button" class="btn small" id="autoSellBtn" aria-pressed="false">Auto-sell: OFF</button>
+          <span class="auto-hint" id="autoSellHint">Turn on to sell grains for gold automatically.</span>
+        </div>
+        <div class="market-row">
+          <input type="number" class="field" id="marketAmount" min="0" step="1" placeholder="Grains to sell" inputmode="numeric">
+          <button type="button" class="btn small" data-sell="100">100</button>
+          <button type="button" class="btn small" data-sell="1000">1,000</button>
+          <button type="button" class="btn small" data-sell="max">Max</button>
+        </div>
+        <div class="market-get"><span class="label">You get</span><span id="marketGet">0</span><span class="label">gold</span></div>
+        <button type="button" class="btn primary" id="marketSell" disabled>Sell grains</button>
+        <button type="button" class="btn blue" id="marketUpgrade" hidden>Upgrade to lvl 2</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- cut tree -->
+  <div class="modal" id="treeConfirm" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="treeTitle" style="width:min(400px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="treeTitle">Cut tree</h2>
+        <button type="button" class="btn close" id="treeConfirmClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body">
+        <p>Cutting this tree costs <b>100 gold</b> and takes <b>10 seconds</b>.</p>
+        <div><div class="res gold-res" title="Your gold"><span id="treeConfirmGold">0</span><span id="treeConfirmCoin"></span></div></div>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="treeCancel">Keep it</button>
+          <button type="button" class="btn primary" id="treeCut">Cut for 100 gold</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- repair the wrecked Guild Hall -->
+  <div class="modal" id="repairConfirm" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="repairTitle" style="width:min(420px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="repairTitle">Wrecked house</h2>
+        <button type="button" class="btn close" id="repairClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body">
+        <p>Repair it into a <b>Guild Hall</b>, where you can create or join a guild. Costs <b id="repairPrice"></b> and takes <b id="repairTime"></b>.</p>
+        <div class="market-row">
+          <div class="res gold-res" title="Your gold"><span id="repairGold">0</span><span id="repairGoldCoin"></span></div>
+          <div class="res grains" title="Your grains"><span id="repairGrains">0</span><span id="repairGrainCoin"></span></div>
+        </div>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="repairCancel">Not now</button>
+          <button type="button" class="btn primary" id="repairOk">Repair</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- News: patch notes (news.js) -->
+  <div class="modal" id="news" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="newsTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="newsTitle">News</h2>
+        <button type="button" class="btn close" id="newsClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div id="newsBody"></div>
+    </div>
+  </div>
+
+  <!-- Guild Hall: create or join a guild -->
+  <div class="modal" id="guild" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="guildTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="guildTitle">Guild Hall</h2>
+        <button type="button" class="btn close" id="guildClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body guild-body" id="guildBody"></div>
+    </div>
+  </div>
+
+  <!-- Donate: pick which of your trained troops to give a guild mate who asked for troops (guildtroops.js) -->
+  <div class="modal" id="donateModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="donateTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="donateTitle">Donate troops</h2>
+        <button type="button" class="btn close" id="donateClose" aria-label="Close">&#10005;</button>
+      </div>
+      <div class="tree-confirm-body guild-body" id="donateBody"></div>
+    </div>
+  </div>
+
+  <!-- trophy ranks -->
+  <div class="modal" id="ranksModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="ranksTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="ranksTitle">Trophy Ranks</h2>
+        <button type="button" class="btn close" id="ranksClose" aria-label="Close ranks">&#10005;</button>
+      </div>
+      <div class="ranks-body">
+        <p class="ranks-hint">Attack bases in your rank to earn trophies (3&#9733; = +250, 2&#9733; = +100, 1&#9733; = +50, 0&#9733; = -50). Trophies never go below 0.</p>
+        <div class="ranks-list" id="ranksList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- battle: search -->
+  <div class="modal" id="battleFound" hidden>
+    <div class="modal-card panel search-card" role="dialog" aria-modal="true" aria-labelledby="foundTitle" style="width:min(460px,100%)">
+      <div class="panel-head modal-head"><h2 id="foundTitle">Find a match</h2></div>
+      <div class="search-scene" id="searchScene" aria-hidden="true">
+        <div class="search-sun"></div>
+        <span class="search-cloud sc1"></span>
+        <span class="search-cloud sc2"></span>
+        <span class="search-cloud sc3"></span>
+        <span class="search-cloud sc4"></span>
+        <span class="search-cloud sc5"></span>
+        <span class="search-cloud sc6"></span>
+        <div class="search-lens">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="27" cy="27" r="16" fill="rgba(255,255,255,0.45)" stroke="#1b0f05" stroke-width="4"/>
+            <circle cx="27" cy="27" r="16" fill="none" stroke="#8fd6ff" stroke-width="2"/>
+            <path d="M39 39L54 54" stroke="#1b0f05" stroke-width="10" stroke-linecap="round"/>
+            <path d="M39 39L54 54" stroke="#b07a3e" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="search-label">Searching for a base<span class="search-dots"><i></i><i></i><i></i></span></span>
+      </div>
+      <div class="tree-confirm-body search-body">
+        <p id="battleFoundText" aria-live="polite">Searching…</p>
+        <p class="search-hint">You have <b>3 minutes</b> to raid. Troops you deploy are used up.</p>
+        <div class="tree-confirm-actions">
+          <button type="button" class="btn" id="battleCancel">Cancel</button>
+          <button type="button" class="btn blue" id="battleNext">Next base</button>
+          <button type="button" class="btn danger" id="battleAttack" disabled>Attack!</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- battle: clouds that sweep over the screen when a raid starts -->
+  <div id="cloudWipe" class="cloud-wipe" hidden aria-hidden="true">
+    <div class="cw-bank cw-left"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="cw-bank cw-right"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- battle: HUD (children are placed around the screen by game.css) -->
+  <div id="battleHud" hidden>
+    <div class="battle-enemy">
+      <span id="battleVs"></span>
+      <div id="battleLoot" hidden></div>
+    </div>
+    <div class="battle-clock">
+      <span id="battleTimer">3:00</span>
+      <span id="battleSpectators" hidden>&#128065; 0</span>
+    </div>
+    <span id="battleDestroy">0% destroyed</span>
+    <span id="battleStars" class="stars" role="img"></span>
+    <button type="button" class="btn blue" id="battleNextBase" hidden>Next</button>
+    <button type="button" class="btn danger" id="battleEnd">Return home</button>
+  </div>
+  <div id="battleTray" hidden></div>
+
+  <!-- looking at a friend's base (read only) -->
+  <div id="visitBar" hidden>
+    <span id="visitName"></span>
+    <button type="button" class="btn primary" id="visitHome">Return home</button>
+  </div>
+
+  <!-- battle: result -->
+  <div class="modal" id="battleResult" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="battleResultTitle" style="width:min(420px,100%)">
+      <div class="panel-head modal-head"><h2 id="battleResultTitle">Battle over</h2></div>
+      <div class="tree-confirm-body">
+        <div id="battleResultStars" class="stars big" role="img"></div>
+        <p id="battleResultText"></p>
+        <button type="button" class="btn primary" id="battleResultClose">Return home</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- shown next to a freshly bought building: move it, then confirm or cancel -->
+  <div id="placeBar" class="place-bar" hidden>
+    <div class="place-info" id="placeInfo"></div>
+    <div class="place-btns">
+      <button type="button" class="place-btn no" id="placeNo" aria-label="Cancel" title="Cancel">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 8l16 16M24 8L8 24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="place-btn ok" id="placeOk" aria-label="Build here" title="Build here">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 17l7 7 12-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- global announcement posted from the admin panel -->
+  <div class="announce" id="announce" hidden role="status" aria-live="polite">
+    <span class="announce-icon" aria-hidden="true">&#128227;</span>
+    <div class="announce-text">
+      <span class="announce-tag">Announcement <span id="announceWho" hidden></span></span>
+      <span id="announceBody"></span>
+    </div>
+    <button type="button" class="announce-x" id="announceClose" aria-label="Dismiss announcement">&#10005;</button>
+  </div>
+
+  <!-- Seto tutorial card -->
+  <aside id="tutorialCard" class="tut-card panel" hidden role="region" aria-label="Tutorial">
+    <div class="tut-avatar" aria-hidden="true">
+      <img id="tutAvatar" alt="Seto" draggable="false">
+    </div>
+    <div class="tut-body">
+      <div class="tut-head">
+        <span class="tut-name">Seto</span>
+        <span class="tut-role">Base Manager</span>
+        <button type="button" class="tut-skip" id="tutSkip">Skip</button>
+      </div>
+      <p class="tut-text" id="tutText"></p>
+      <div class="tut-actions" id="tutActions" hidden>
+        <button type="button" class="btn small primary" id="tutNext">Next</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- incoming raid alert (live spectate) -->
+  <div id="spectateBanner" class="spectate-banner panel" hidden role="status" aria-live="polite">
+    <span class="spectate-msg" id="spectateMsg">Your village is under attack!</span>
+    <button type="button" class="btn small danger" id="spectateWatchBtn">Spectate</button>
+    <button type="button" class="btn small" id="spectateDismissBtn" aria-label="Dismiss">&#10005;</button>
+  </div>
+
+  <div id="toast" role="status"></div>
+  <img id="ghost" alt="" draggable="false">
+
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js?v=2.45.4" defer></script>
+  <script src="grassland.js?v=6896aede" defer></script>
+  <script src="render.js?v=50a6f93c" defer></script>
+  <script src="sfx.js?v=f72aa05a" defer></script>
+  <script src="army.js?v=bc22c0f6" defer></script>
+  <script src="wall.js?v=217869f1" defer></script>
+  <script src="game.js?v=8cc727bb" defer></script>
+  <script src="zoom.js?v=e5c0fffd" defer></script>
+  <script src="tutorial.js?v=69e1a454" defer></script>
+  <script src="guild.js?v=3196fe0d" defer></script>
+  <script src="guildtroops.js?v=3218411a" defer></script>
+  <script src="chat.js?v=e507b2c2" defer></script>
+  <script src="announce.js?v=7fe2683b" defer></script>
+  <script src="ui.js?v=877190c5" defer></script>
+  <script src="news.js?v=c0bbe348" defer></script>
+  <script src="session.js?v=598ca617" defer></script>
+  <script src="auth.js?v=8c1268ea" defer></script>
+</body>
+</html>

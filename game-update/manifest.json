@@ -1,0 +1,549 @@
+{
+ "version": "63493f19",
+ "files": {
+  "announce.js": {
+   "sha256": "8e6b21653a429c496f44b72885dd1576b06edbdc5420beb1dbf42d4b706e1e44",
+   "size": 2851
+  },
+  "api/buildings.json": {
+   "sha256": "a4326a02700d1c61a0990689b08d6b1909ab70431187b2af76ea6062e9c86a65",
+   "size": 39455
+  },
+  "api/config.json": {
+   "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
+   "size": 125
+  },
+  "api/currency.json": {
+   "sha256": "832d695b838495cfc4ea361360aab32bf53a4d918c0adec81407c6d2929b69e9",
+   "size": 55
+  },
+  "apk_logo.jpeg": {
+   "sha256": "444887829823e2cc3d7c4aa93597f221c64a00723d068628be771b6f5b1d4d11",
+   "size": 742326
+  },
+  "army.js": {
+   "sha256": "1b3a3ee255365acd2f19499a2157d7a35bbb73857a8507b46a401ddac3c453ca",
+   "size": 8221
+  },
+  "auth.js": {
+   "sha256": "36b7650451ca85c8b5536125a05689d4e36a41f67d0033cd7ccb812605e0c543",
+   "size": 18198
+  },
+  "chat.js": {
+   "sha256": "db7bbf12636a9c0e92c741c68bad0be9a868a95de9afc4761ce5ecba69a6ca9f",
+   "size": 19151
+  },
+  "config.js": {
+   "sha256": "7e84647b8aff29b12174cf2d6121aff966f7dd85f04324b8ba2499950fe2c2e9",
+   "size": 1477
+  },
+  "fonts/OFL-Lilita.txt": {
+   "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
+   "size": 4392
+  },
+  "fonts/OFL-Nunito.txt": {
+   "sha256": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65",
+   "size": 4385
+  },
+  "fonts/lilita-one.woff2": {
+   "sha256": "5e44bea771563305c1ccb7282a18eea410c93c0a30914d71381abc1413bf745e",
+   "size": 10528
+  },
+  "fonts/nunito.woff2": {
+   "sha256": "2eabd2e2b07c99f62b6c9f38be9fc137900b331d898bd4a328ca2f1d43a99252",
+   "size": 38764
+  },
+  "game.css": {
+   "sha256": "18809940d347665191ea476bec8568a1deb526e7f98ef9fb4c4942b323867e48",
+   "size": 55379
+  },
+  "game.js": {
+   "sha256": "0adba69c9d94a2a37ce2c93d33091a2af8f582607a687d43349dbace21524f82",
+   "size": 209353
+  },
+  "grassland.js": {
+   "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
+   "size": 2823
+  },
+  "grassland.json": {
+   "sha256": "64c55b79b792fd0660ee81da80c3cdac65ca38f80508e5fc7b73faf4bc243d97",
+   "size": 21628
+  },
+  "guild.js": {
+   "sha256": "2b171c6c254fdbffdc9dfee25f6c5d3cffae346b631e7d5f99235f0f351fd1f0",
+   "size": 8388
+  },
+  "guildtroops.js": {
+   "sha256": "8e2eafd40c678c7f21a96b699d44516d9fa32e97a387b839f3fc8e0ddf513668",
+   "size": 14411
+  },
+  "images/assets/currency/gem-3.gif": {
+   "sha256": "0e503c4d3977bd204f719eb455115d0a56103826351c0ee94ef665e587ece287",
+   "size": 427
+  },
+  "images/assets/currency/grains.png": {
+   "sha256": "dd7371d9b0738da08cbd6abd4b0373866b6c736c1d4a1da70ceb2906b6956bbf",
+   "size": 12974
+  },
+  "images/assets/currency/rice-plant.webp": {
+   "sha256": "25095b29345e2234be32e7704c1ac517eb7b82d56e98085c3a22706a44fb9ddb",
+   "size": 9282
+  },
+  "images/bonfire-anim.png": {
+   "sha256": "96aeb608e09106c0eea6e322be7bb166aec232843604963b012084d887877652",
+   "size": 75108
+  },
+  "images/bonfire-build-1.png": {
+   "sha256": "e3e36be7bc1136612f5e55ae8af7c9ccec112140c35528b029ec94369e227b8e",
+   "size": 16180
+  },
+  "images/bonfire-build-2.png": {
+   "sha256": "9beb90581112b7cab5206aa49e9c7e98cc4b2290f1471728521436b2c1f44ac3",
+   "size": 18369
+  },
+  "images/buildings/archer-tower.png": {
+   "sha256": "e9da6197d2f5fcee77059160ca184cbd83656d55aa2af57055718ec62e0439fb",
+   "size": 147380
+  },
+  "images/buildings/bonfire.png": {
+   "sha256": "a63443acd193e66fdbb3a0bede209f7cac32749e3cebd5454a6bd3d6a164415c",
+   "size": 226495
+  },
+  "images/buildings/builders-hut.png": {
+   "sha256": "b86f7301d69400a6fd2ba7bcc7d9350c50d87563212bb4521ed8d1c1ba2e2f28",
+   "size": 102414
+  },
+  "images/buildings/cannon.png": {
+   "sha256": "9181f570cd0559b0778008db989c21815cae0da8e6d91b38e1202fb0f2786970",
+   "size": 7195
+  },
+  "images/buildings/house.png": {
+   "sha256": "dae5e63d15b183a6624d5928e5925c42cef10ea4f2a4b78ea94b48c209bf4349",
+   "size": 22766
+  },
+  "images/buildings/isometricroomtileset (1).png": {
+   "sha256": "6f836f46108d6607467dfe2aa641d01fcf593f26edb8b7a4348d44830004a7c4",
+   "size": 20718
+  },
+  "images/buildings/isometricroomtileset (10).png": {
+   "sha256": "82ebd89066338aaa59abc419a29ec28dfab2b73f84d4cf69caeb2e77d17e350c",
+   "size": 24433
+  },
+  "images/buildings/isometricroomtileset (11).png": {
+   "sha256": "e2fa84ff9f187e7aef8c5ea42e8344703b0a20d43fbd7228032b6593a9fdb5f9",
+   "size": 24797
+  },
+  "images/buildings/isometricroomtileset (12).png": {
+   "sha256": "82ebd89066338aaa59abc419a29ec28dfab2b73f84d4cf69caeb2e77d17e350c",
+   "size": 24433
+  },
+  "images/buildings/isometricroomtileset (13).png": {
+   "sha256": "9acd61afd5898d692466f4fd4ed5d8b7077e7f19b366467ba2bc5ad18d398ff8",
+   "size": 25327
+  },
+  "images/buildings/isometricroomtileset (14).png": {
+   "sha256": "de4fd5ee243f5e63c279bd1f2184cfac3a086deb9403dc7df3b3dc01491f9b49",
+   "size": 23935
+  },
+  "images/buildings/isometricroomtileset (15).png": {
+   "sha256": "bf20080888ece4427c03f52db9ec5a9503bedcb062c733f68ea80180964705a9",
+   "size": 21876
+  },
+  "images/buildings/isometricroomtileset (16).png": {
+   "sha256": "cd19fb3d87bb3e08de3e56fd31b6b2b56527fae43e9c5958680f3e9ea9c62db2",
+   "size": 22446
+  },
+  "images/buildings/isometricroomtileset (17).png": {
+   "sha256": "a91f3b92fe2ace9c4fd20a7639d835774eff3c1a87676c057962d639049e4c51",
+   "size": 23643
+  },
+  "images/buildings/isometricroomtileset (18).png": {
+   "sha256": "19e7e3c19e0a3dd1063a475d78098821ddf52b3eb3764a573e3c3f2512ef2aaf",
+   "size": 25377
+  },
+  "images/buildings/isometricroomtileset (19).png": {
+   "sha256": "4787ae59c66837650fb8c8590bbe5690d1ba4209fda792b8580efebf686a8ba2",
+   "size": 22298
+  },
+  "images/buildings/isometricroomtileset (2).png": {
+   "sha256": "99d0592ec01b31f0408c962608990ea489c39ebd8155093fa4ee69f59f84a1ab",
+   "size": 21078
+  },
+  "images/buildings/isometricroomtileset (20).png": {
+   "sha256": "efb143af906ef7c522ed17ff674efdc3e8a01315ee3fee84f7a9a073a8bd7c37",
+   "size": 26236
+  },
+  "images/buildings/isometricroomtileset (21).png": {
+   "sha256": "2a3ff2bc5a4f70d82cd06df9af121f3765eec9990b169a9eeb357a692313511b",
+   "size": 24838
+  },
+  "images/buildings/isometricroomtileset (22).png": {
+   "sha256": "a6289beec20666ea27383a5872b7849bc201659cb6069bf4f81f8184de349fab",
+   "size": 24687
+  },
+  "images/buildings/isometricroomtileset (23).png": {
+   "sha256": "f86a48373a307f7305d818ab5f8f5f0d06e2fc13932d44c7626dccbabecb11bd",
+   "size": 23793
+  },
+  "images/buildings/isometricroomtileset (24).png": {
+   "sha256": "5422d82de755873f4d9cbb94f3404bc2e7693fdb8ddc95c0220d4f0659fc034c",
+   "size": 24389
+  },
+  "images/buildings/isometricroomtileset (25).png": {
+   "sha256": "1cf8143e469c42b62cde78ce43f2e2e2344a55e7c65ad85eb7191747b7702746",
+   "size": 25988
+  },
+  "images/buildings/isometricroomtileset (26).png": {
+   "sha256": "859dd5631fc3a841dccdfb145946e5b35017bb451cca1d18ecc2390ea0b9ef56",
+   "size": 24789
+  },
+  "images/buildings/isometricroomtileset (27).png": {
+   "sha256": "75fa3f5d7d662069a11536b6adb536fed43a343f160aa915b8a99ba2cbecfd87",
+   "size": 23248
+  },
+  "images/buildings/isometricroomtileset (28).png": {
+   "sha256": "2343be341c1bcaef842096c4c96f942ff1286a56678c9da1d07e7e069f656368",
+   "size": 22253
+  },
+  "images/buildings/isometricroomtileset (29).png": {
+   "sha256": "098da58ea96aef031024d640bf8e940f9f9de84e3a67f997cb9c657c0c6caf03",
+   "size": 25010
+  },
+  "images/buildings/isometricroomtileset (3).png": {
+   "sha256": "1fb580ac80bf4ab4c4f6ca1caa8567b3ffbcaaa9886d25227beee1b8b4cda510",
+   "size": 26111
+  },
+  "images/buildings/isometricroomtileset (30).png": {
+   "sha256": "efff5fb24cf0498d28d2501891f9fd848cdd79e2720879b69041d48ad7ca4d36",
+   "size": 19363
+  },
+  "images/buildings/isometricroomtileset (31).png": {
+   "sha256": "dd6a114d4e5a1eaaae982b5fd149a4c0197b47758cc95a54518868cbfc45e2f7",
+   "size": 24299
+  },
+  "images/buildings/isometricroomtileset (32).png": {
+   "sha256": "9369111157e14089898c1bdddf358bbf3c7ae56ea79aa914c252fda75d127f6e",
+   "size": 27248
+  },
+  "images/buildings/isometricroomtileset (33).png": {
+   "sha256": "3a53a9686c09f9791029f73620ec929f96d0c8d1f320e67e7afed1db9127e580",
+   "size": 23417
+  },
+  "images/buildings/isometricroomtileset (34).png": {
+   "sha256": "03d5adfd5ff19c8dc943389ad66f786ad3c1fc5ccd467742e4410c9b582cd5e2",
+   "size": 22470
+  },
+  "images/buildings/isometricroomtileset (35).png": {
+   "sha256": "4a784c110cad663325b38da47d17cb8be15af14beec7dad24b23750c7ce5c9d4",
+   "size": 23968
+  },
+  "images/buildings/isometricroomtileset (36).png": {
+   "sha256": "1b364c00586353e2145db9569ab58fa06e80b1c7e26467948b4233b55568075a",
+   "size": 20206
+  },
+  "images/buildings/isometricroomtileset (37).png": {
+   "sha256": "7583f6d7b880dc993ce301be7da73249faac72f2ce2d2a3f067e9b305b28792b",
+   "size": 21824
+  },
+  "images/buildings/isometricroomtileset (38).png": {
+   "sha256": "73256bc284e694b5f96b3bffe72d00ab4c19547fe71d3f3981423a7db1624270",
+   "size": 23170
+  },
+  "images/buildings/isometricroomtileset (39).png": {
+   "sha256": "dc327b800792f1d86a2faf30cfc3f02236f4f7ea4feb1b7a1cf7aff80662c27a",
+   "size": 23180
+  },
+  "images/buildings/isometricroomtileset (4).png": {
+   "sha256": "0a64e99cc37f27b4e9d7a96b36800d39fdeec7012014e1dccbd41e33e238945f",
+   "size": 21582
+  },
+  "images/buildings/isometricroomtileset (40).png": {
+   "sha256": "add9baba6f24ab3c5e1c12092343290bcc1dd88b7bf5e57b8ad630c59d6f5de7",
+   "size": 24174
+  },
+  "images/buildings/isometricroomtileset (41).png": {
+   "sha256": "eaae5551673cb57896b9334d55e136a0beec171595bd7eaa8fa1bfda4c3ceecf",
+   "size": 23498
+  },
+  "images/buildings/isometricroomtileset (42).png": {
+   "sha256": "219e4be5c76990447cbbf2ab741b61f1270d6a3a61cc956215ee72ec5c7db25b",
+   "size": 24378
+  },
+  "images/buildings/isometricroomtileset (43).png": {
+   "sha256": "794cbedc5e9dcf5132c2379bae91df843cd694b84ed5b4a775f1e7af10edffb5",
+   "size": 20550
+  },
+  "images/buildings/isometricroomtileset (44).png": {
+   "sha256": "ea27f6234e5c698885cf53863c3aaf022b640d2e56ccee5c9d5cf6063f76434d",
+   "size": 23942
+  },
+  "images/buildings/isometricroomtileset (45).png": {
+   "sha256": "ea5974f033ea87504b6806457b7145e645ba47b5aa8d1d81d063be0f1bbf21d6",
+   "size": 23885
+  },
+  "images/buildings/isometricroomtileset (46).png": {
+   "sha256": "2641617f88c4fbf21d916a3dccebd5e0e2e1f340d2848e2149155c742395a478",
+   "size": 23289
+  },
+  "images/buildings/isometricroomtileset (47).png": {
+   "sha256": "1a124d2f9cf703cf8f447c265f8d96fecc047b52fbc514fdf910145afdf0ff27",
+   "size": 22882
+  },
+  "images/buildings/isometricroomtileset (48).png": {
+   "sha256": "93e80bd197fc2ea35383e9d7e9607ebfa47d29b662db95c89f74a0460b470a7d",
+   "size": 23657
+  },
+  "images/buildings/isometricroomtileset (49).png": {
+   "sha256": "8e59a2be594e920b0b869f648562a87fe2604d61ff999a098e6464b9ae853293",
+   "size": 21963
+  },
+  "images/buildings/isometricroomtileset (5).png": {
+   "sha256": "0a56b5edc729a4c3b483118af52ff9191bf087fa5fc0ded8c94768f0420b2915",
+   "size": 24967
+  },
+  "images/buildings/isometricroomtileset (50).png": {
+   "sha256": "8c94073bbab35d2b10bf615037df23cb42b661718c2dc35bd158746a066af0fe",
+   "size": 26256
+  },
+  "images/buildings/isometricroomtileset (51).png": {
+   "sha256": "287f88f139bd3f39ae7b143b48e1535c4193be1dedc7dfdc33980a9e92754400",
+   "size": 22756
+  },
+  "images/buildings/isometricroomtileset (52).png": {
+   "sha256": "d88075cc223eda853fc0192699aadf0bc8cbc493e871a207b4c2cca99d9b8ff0",
+   "size": 21757
+  },
+  "images/buildings/isometricroomtileset (53).png": {
+   "sha256": "47065ace95320e212fdaad7484a98cc015872de67b14aa67b28037d87527aaed",
+   "size": 25206
+  },
+  "images/buildings/isometricroomtileset (54).png": {
+   "sha256": "6f52e38b0831625d5c506c426ce6ab356a9f1b0dddfb5294e133ea03af48b65b",
+   "size": 23471
+  },
+  "images/buildings/isometricroomtileset (55).png": {
+   "sha256": "85222306dd75f391e622e3688bb3278d6b1620454e1d92e667fe13f9e4884cda",
+   "size": 25870
+  },
+  "images/buildings/isometricroomtileset (56).png": {
+   "sha256": "8b1e3adf5021031ec67be2e31d89126315fafccd36eb0c25b41a812024253cf7",
+   "size": 22374
+  },
+  "images/buildings/isometricroomtileset (57).png": {
+   "sha256": "9ee2ee3ff3b6d983c0931ac4ee719d125275a3efe5c433db9f56a3a3516bfcf1",
+   "size": 22003
+  },
+  "images/buildings/isometricroomtileset (58).png": {
+   "sha256": "78000bd425c367b8aa456ebdca2b93f4c035bafe028c40d6141dc49abc0b2d7c",
+   "size": 22640
+  },
+  "images/buildings/isometricroomtileset (59).png": {
+   "sha256": "e68afc5127c512852c886f925ba3132fde1353df6aa9666f5b4c96f568e6979a",
+   "size": 23624
+  },
+  "images/buildings/isometricroomtileset (6).png": {
+   "sha256": "b625efb48ad4b71a735fa77ecf18298739a7350d205e19c754cf7d8cc3a3a4b0",
+   "size": 25009
+  },
+  "images/buildings/isometricroomtileset (60).png": {
+   "sha256": "cb3182ed2b5e0ec012660192a81214df2392f272ba560e62a02486064600c833",
+   "size": 23990
+  },
+  "images/buildings/isometricroomtileset (61).png": {
+   "sha256": "9c8d45835e00f4962dba094db03da6167f3a25d59c3b93f7096dede4b03d127d",
+   "size": 23885
+  },
+  "images/buildings/isometricroomtileset (62).png": {
+   "sha256": "e0dd01ba935f594e160ffb2cbc12fc30fff669dc0e9b398f9ff9b04299b02fb7",
+   "size": 22669
+  },
+  "images/buildings/isometricroomtileset (63).png": {
+   "sha256": "deb7e175a9b2398552be39ce16c09f6bcfcaa3a015d86285c7f5d5703ec0672f",
+   "size": 22387
+  },
+  "images/buildings/isometricroomtileset (64).png": {
+   "sha256": "3b19b36f7b9f50b78d505e560b397beea06b9c494ddbb9a0f8ad6e6d5464c802",
+   "size": 24612
+  },
+  "images/buildings/isometricroomtileset (65).png": {
+   "sha256": "0210d1aef35fe773421ced6a7fc8d0d3f319a8a59e37b7b4d85424fed01c2428",
+   "size": 24004
+  },
+  "images/buildings/isometricroomtileset (66).png": {
+   "sha256": "cdf27ee4c74cdada5211bb6487eef4c4c3bc0e4634326d49e33d100eab4f31bf",
+   "size": 22970
+  },
+  "images/buildings/isometricroomtileset (67).png": {
+   "sha256": "0b7b351d78b20c491994938193f8a84404898301b77944652d7d4ffda1bf34cc",
+   "size": 25088
+  },
+  "images/buildings/isometricroomtileset (7).png": {
+   "sha256": "f75247f909c72b2547c8afeea43cf2d56aeb0881f8af078b807824dbd357933f",
+   "size": 22937
+  },
+  "images/buildings/isometricroomtileset (8).png": {
+   "sha256": "b246c784b79dbf864046bdb45b4fa849b574cd2830891c9983d3608a982964d5",
+   "size": 29282
+  },
+  "images/buildings/isometricroomtileset (9).png": {
+   "sha256": "cc5d0891e94f172b0c3db3c46b1100bac6f2b97b3a03d6057bf74f5d32062052",
+   "size": 27617
+  },
+  "images/buildings/wall.png": {
+   "sha256": "6d14392357d940c7c7c0d631139d4b26c603e0c626fb2940811d52a51b85cab7",
+   "size": 4569
+  },
+  "images/cannon-anim.png": {
+   "sha256": "66e7d86f822ea3f660022d1f225bace6473c0677f136d2539c19a3122f490ee5",
+   "size": 112221
+  },
+  "images/grains.png": {
+   "sha256": "7b95a1c696680cd5e6e0aeeeb5efb75b9a3ffa67afe684354795143ee82cab33",
+   "size": 4482
+  },
+  "images/ranks.png": {
+   "sha256": "5b8d5e4546536508f64d6da4e0029dcac1d7d759d76b730ea1e0bdcec9ea8904",
+   "size": 83426
+  },
+  "images/seto.png": {
+   "sha256": "ebb95f9c0791ead22eadf88ef86522276e11e9835848bee9d4ca050fda63caf2",
+   "size": 36511
+  },
+  "images/townhall_level_1.png": {
+   "sha256": "8c1f3c75da68d537c7f604da61471ee56deab24aecef25a6e7d6353c957cfb7f",
+   "size": 47698
+  },
+  "images/units/arcer.png": {
+   "sha256": "46ccb885557f81cb74c1fcc92cd39837b4576f9d31e33c490a69aeaefd265559",
+   "size": 20005
+  },
+  "images/units/arrow.png": {
+   "sha256": "5c95240c9f06fe5c8e80cca2a73a50ad180dce8ab2173b5ad70d3ce5c734f29c",
+   "size": 2333
+  },
+  "images/units/fastFreddy.png": {
+   "sha256": "1d1707087e6b24ec169e6b2fc05fc733e86ccb602f454e5deb3cf6d7c94a1048",
+   "size": 81622
+  },
+  "images/units/frozenFranky.png": {
+   "sha256": "eacbd30a7ed7d1bb1a8820ff3bd87cf791ed5c53159743c34b06ac342d5ad135",
+   "size": 87617
+  },
+  "images/units/horseMan.png": {
+   "sha256": "4e14f024490c96a1aeabaa437a0b3f1e93424da5bc8d9726579ad8c42c4a3860",
+   "size": 39867
+  },
+  "images/units/invincible.png": {
+   "sha256": "b637cda08e37211b334f8d7700c7b1176e62adb791b1d349b089364ffd9aea8c",
+   "size": 77405
+  },
+  "images/units/mage.png": {
+   "sha256": "50a78b7edd6611050183f632d84832bbdaa094dd49a6224f5f1481696b74743d",
+   "size": 16097
+  },
+  "images/units/peasant.png": {
+   "sha256": "c1b3884566568e07d4c1326b09f34c32300c2534c8eabe93f314594d2ab06fa6",
+   "size": 18724
+  },
+  "images/units/peasantGold.png": {
+   "sha256": "b7647b774e636905ccf87612afc3f6f10fd8a2d72226552e379bfc1a50db6dc2",
+   "size": 16093
+  },
+  "images/units/pikeman.png": {
+   "sha256": "38a233bba9e777c1beb93693193781a072c8b7d5abd2ce034b0231d53c656942",
+   "size": 19837
+  },
+  "images/units/swordsMan.png": {
+   "sha256": "b399a1b432013e4ce0e1dff9977a690bd14af026e2cd7a8e602420a58c37b6ee",
+   "size": 41957
+  },
+  "images/units/witch.png": {
+   "sha256": "f82eb8d383dab0fb316a2d4534422ae7f8c2e90f3b3000d08e35ad4e71762606",
+   "size": 36885
+  },
+  "index.html": {
+   "sha256": "0ff16c962f1ab7a1576487761ca6f2e9d89b1c7621d40c400b13f85c3fd425bf",
+   "size": 26456
+  },
+  "login.html": {
+   "sha256": "45478292c01332ff6903eec4aabf4c5b3cb9f3bb14a305cb8fb7da60f84162fd",
+   "size": 6010
+  },
+  "login.js": {
+   "sha256": "7659eff30dba3ec8d68090672d1d842d0c16814402abd6876e8af271c44454c6",
+   "size": 4927
+  },
+  "news.js": {
+   "sha256": "ca316a5794a858d0a6ed54cefd49d05d24c3965d8c4525cd1aa7e886b86fe241",
+   "size": 4023
+  },
+  "render.js": {
+   "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
+   "size": 7966
+  },
+  "session.js": {
+   "sha256": "c9720be9474ef9222bc806ebb7e2d9de6f648a2d096ce67fab9648c993c8f4d0",
+   "size": 1420
+  },
+  "sfx.js": {
+   "sha256": "bb6f0d22486c63280d48436a522455c3c1a1c0e645436a86f3006db6986edcb3",
+   "size": 7024
+  },
+  "sounds/archer_sfx.mp3": {
+   "sha256": "0a4f7e03401729445f5a3fed344cbda40d9136805c694778d7d5367793dec15a",
+   "size": 3596
+  },
+  "sounds/attack_background.mp3": {
+   "sha256": "5ead6b7ff245bf235dd30d58d7c9dea52dc7ad9f70edbaf223549be20265db79",
+   "size": 1386623
+  },
+  "sounds/base_background.mp3": {
+   "sha256": "30815bde5e90f1186cedc84ed3489f1a1b0e371066218aa2ff3d7383d68a6103",
+   "size": 1103247
+  },
+  "sounds/building_destruction.mp3": {
+   "sha256": "19ab576571c39893c0c9eb9dd63c5b3ebd861d664772a1609033bda69915250c",
+   "size": 14463
+  },
+  "sounds/building_sfx.mp3": {
+   "sha256": "8fd371e49bd2b60e6e11e3e508773860b26e71ab9b8c69cc3e8e364c62c4776d",
+   "size": 57121
+  },
+  "sounds/canon_fire.mp3": {
+   "sha256": "6199a43c4d940637a2119ec9e9f8439ea1186503eb4a8aa8b72b8eae971c7883",
+   "size": 161280
+  },
+  "sounds/pikeman_bash.mp3": {
+   "sha256": "2a738b9421347bc60f18e20c0e4c4f12ee764414a9fad8f58724705b43a3d5df",
+   "size": 49920
+  },
+  "sounds/swordman_slash.mp3": {
+   "sha256": "8c5841ab349da1a0f483806f9c945b69d7acf45032d31c6580c9f7581611a6c5",
+   "size": 17179
+  },
+  "theme.css": {
+   "sha256": "681d03f8a060dc9b167ff3622d5d6dfe989d4085cc782af99f223a2d37e2109c",
+   "size": 6828
+  },
+  "tutorial.js": {
+   "sha256": "63a9293c5cad89d2fbe70c1caa8e543681f7ee7e48f623232d245092e80cacb5",
+   "size": 5326
+  },
+  "ui.js": {
+   "sha256": "18c41d7e8f4f4f80b9832e3751fb9958752d85ea060fa92919a1af827279fec1",
+   "size": 2544
+  },
+  "vendor/supabase.js": {
+   "sha256": "8596965fe918e656600a1b568d3a168f5c0d3d22a600886bb6f44a6555db01e7",
+   "size": 110797
+  },
+  "wall.js": {
+   "sha256": "350d21df938c6f06a85dee2b0b88bda7598c3762c89a3c20c787d4f738e32b4c",
+   "size": 4953
+  },
+  "zoom.js": {
+   "sha256": "2a385715639ab1f5f0a9f34776a30e8101e196e33096a48c5b0a2a8cdcd7e020",
+   "size": 7370
+  }
+ }
+}

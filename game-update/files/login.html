@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#69c3ff">
+  <title>Clash of Trash: log in</title>
+  <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css?v=e0b8e0b9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <style>
+    body {
+      height: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: calc(24px + var(--safe-t)) calc(18px + var(--safe-r)) calc(24px + var(--safe-b)) calc(18px + var(--safe-l));
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse 60% 22% at 18% 100%, #4c9a2c 98%, transparent 100%),
+        radial-gradient(ellipse 70% 26% at 85% 102%, #3f8a25 98%, transparent 100%),
+        radial-gradient(ellipse 120% 30% at 50% 112%, #5fb33a 98%, transparent 100%),
+        radial-gradient(ellipse 14% 6% at 22% 22%, rgba(255, 255, 255, 0.9) 96%, transparent 100%),
+        radial-gradient(ellipse 10% 4.5% at 28% 20%, rgba(255, 255, 255, 0.9) 96%, transparent 100%),
+        radial-gradient(ellipse 16% 6% at 80% 14%, rgba(255, 255, 255, 0.85) 96%, transparent 100%),
+        linear-gradient(#5bb8f5, #a9e0ff 70%, #d6f2ff);
+      background-attachment: fixed;
+    }
+
+    .logo {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: clamp(56px, 13vw, 112px);
+      line-height: 0.86;
+      text-align: center;
+      color: var(--gold);
+      transform: rotate(-3deg);
+      text-shadow:
+        0 4px 0 #7a3d00, 4px 4px 0 #7a3d00, -4px 4px 0 #7a3d00, 4px -4px 0 #7a3d00, -4px -4px 0 #7a3d00,
+        0 8px 0 var(--outline), 5px 8px 0 var(--outline), -5px 8px 0 var(--outline), 0 14px 22px rgba(0, 0, 0, 0.35);
+    }
+    .logo small { display: block; font-size: 0.4em; color: #fff; }
+
+    .card { width: min(420px, 100%); overflow: hidden; flex: none; }
+    .logo, footer { flex: none; }
+
+    .tabs { display: flex; gap: 6px; padding: 12px 12px 0; background: linear-gradient(var(--wood-300), var(--wood-500)); border-bottom: 3px solid var(--outline); }
+    .tabs button {
+      flex: 1;
+      padding: 10px 6px 9px;
+      font-family: var(--display);
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.8);
+      text-shadow: var(--stroke-sm);
+      background: var(--wood-700);
+      border: 2px solid var(--outline);
+      border-bottom: 0;
+      border-radius: 11px 11px 0 0;
+      cursor: pointer;
+    }
+    .tabs button.active { color: var(--ink); text-shadow: none; background: var(--parch); }
+
+    form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 22px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-family: var(--display); font-size: 16px; color: var(--ink); }
+    .msg { min-height: 20px; font-size: 14px; line-height: 1.45; color: var(--green-lo); }
+    .msg:empty { display: none; }
+    .msg.err { color: var(--red-lo); }
+    .msg a { color: var(--blue-lo); }
+    #submit { min-height: 56px; font-size: 24px; border-width: 3px; border-radius: 14px; }
+
+    /* Phone turned sideways: not enough height to stack everything, so put the logo beside the form. */
+    @media (max-height: 520px) {
+      body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+        align-content: center;
+        align-items: center;
+        justify-items: center;
+        column-gap: 28px;
+        row-gap: 8px;
+        padding-top: calc(10px + var(--safe-t));
+        padding-bottom: calc(10px + var(--safe-b));
+      }
+      .logo { grid-column: 1; grid-row: 1 / span 2; font-size: clamp(44px, 24vh, 96px); }
+      .card { grid-column: 2; grid-row: 1; align-self: center; width: min(400px, 100%); }
+      footer { grid-column: 2; grid-row: 2; align-self: start; font-size: 12px; }
+      .tabs { padding: 8px 10px 0; }
+      .tabs button { padding: 6px 6px 5px; font-size: 16px; }
+      form { gap: 8px; padding: 10px 14px 12px; }
+      label { gap: 3px; font-size: 14px; }
+      .field { min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: 16px; }
+      #submit { min-height: 44px; font-size: 20px; }
+      .msg { font-size: 12px; min-height: 0; }
+    }
+
+    footer { font-size: 13px; color: #1f4c10; text-align: center; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
+  </style>
+</head>
+<body>
+  <h1 class="logo">Clash<small>of</small>Trash</h1>
+
+  <main class="card panel">
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" id="tabLogin" role="tab">Log in</button>
+      <button type="button" id="tabSignup" role="tab">New village</button>
+    </div>
+    <form onsubmit="return false" novalidate>
+      <label id="userRow" hidden>Chief name
+        <input class="field" id="user" type="text" autocomplete="username" maxlength="24" placeholder="What should rivals call you?">
+      </label>
+      <label>Email
+        <input class="field" id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>Password
+        <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+      </label>
+      <div class="msg" id="msg" role="status"></div>
+      <button type="button" class="btn primary" id="submit">Enter village</button>
+    </form>
+  </main>
+
+  <footer>Your gold, grains and buildings are saved to your account.</footer>
+
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase.js?v=2.45.4" defer></script>
+  <script src="session.js?v=598ca617" defer></script>
+  <script src="login.js?v=b7ee55cb" defer></script>
+</body>
+</html>

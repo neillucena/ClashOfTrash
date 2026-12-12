@@ -1,0 +1,72 @@
+/* News button: patch notes. To announce an update, add a new entry at the TOP of NOTES with a new id;
+   players then see a red dot on the button until they open it. */
+(function () {
+  'use strict';
+
+  var NOTES = [
+    {
+      id: '2026-12-12', date: 'December 12, 2026', title: 'Bigger Guild Hall',
+      items: [
+        'Guild Hall level 2 now holds up to 15 population of guild troops (level 1 still holds 10). Upgrade your Guild Hall, then request troops again to fill the extra space.',
+        'Donating follows the Guild Hall level of the player who asked: a level 2 player can receive up to 15 population, and the request shows how many spaces are left.',
+        'Bot raids now take into account the Guild Hall level of the player being raided: a level 2 Guild Hall can hold more guild troops, so bots can take more from it.',
+      ]
+    },
+    {
+      id: '2026-12-11-b', date: 'December 11, 2026', title: 'Bot raids, tougher bases and a new Bonfire',
+      items: [
+        'Bot raids: if you are away for 1 hour or more, bots raid your village. You get one raid for every full hour away, up to 3. Each raid can take up to 30% of your stored gold and grains, and you can win or lose trophies.',
+        'When you come back, a report shows what the bots took. The raids also appear under Defenses in History.',
+        'Strong defences (Cannons, Archer Towers, Guard Towers, Archery Lodges, Walls) protect you from raids, so build them before you log off.',
+        'Tougher enemy bases: bots now place more Cannons, Towers and Lodges around their Town Hall, cover every side of the base, build thicker walls, and get stronger as your rank goes up.',
+        'Bots follow the same building limits as players.',
+        'Bots now build Bonfires too.',
+        'New Bonfire art: a camp with a tent, seat and fire pit. It now sits properly on its tiles.',
+        'Guild Hall window: see the troops guildmates donated to you and who gave them, and request troops without opening the chat.',
+        'Guild chat: troop requests now appear in the chat with a Donate button. Tap it to see all your trained troops and choose which to give.'
+      ]
+    },
+    {
+      id: '2026-12-11', date: 'December 11, 2026', title: 'Guild troops update',
+      items: [
+        'Request troops from your guild: open Chat, then the Guild tab.',
+        'Donate your trained troops to guildmates. Each player can hold up to 10 population of guild troops, on top of their own army.',
+        'Guild troops appear in battle marked (Guild).',
+        'Chat now fills the full height of the screen.',
+        'Smoother play on low-end phones.',
+        'New: this News button, for patch notes.'
+      ]
+    }
+  ];
+
+  var KEY = 'clashoftrash.news';
+  var btn = document.getElementById('newsBtn');
+  var dot = document.getElementById('newsDot');
+  var modal = document.getElementById('news');
+  var body = document.getElementById('newsBody');
+
+  function seen() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function el(tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; return e; }
+
+  NOTES.forEach(function (n) {
+    var box = el('section');
+    box.appendChild(el('h3', n.title));
+    box.appendChild(el('small', n.date));
+    var list = el('ul');
+    n.items.forEach(function (t) { list.appendChild(el('li', t)); });
+    box.appendChild(list);
+    body.appendChild(box);
+  });
+  dot.hidden = seen() === NOTES[0].id;
+
+  function close() { modal.hidden = true; }
+  btn.addEventListener('click', function () {
+    modal.hidden = false;
+    body.scrollTop = 0;
+    dot.hidden = true;
+    try { localStorage.setItem(KEY, NOTES[0].id); } catch (e) { /* storage blocked: the dot comes back */ }
+  });
+  document.getElementById('newsClose').addEventListener('click', close);
+  modal.addEventListener('pointerdown', function (e) { if (e.target === modal) close(); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
+})();
