@@ -1,5 +1,5 @@
 {
- "version": "3998c172",
+ "version": "fea4f166",
  "title": "Level 2 Guild Hall",
  "files": {
   "admin.css": {
@@ -71,8 +71,8 @@
    "size": 64412
   },
   "game.js": {
-   "sha256": "569fa98c511b6391ae4f36bbdbd371e599f27fc00ff6f4603174c84a7f10c1b6",
-   "size": 246676
+   "sha256": "0d3d40542683044df5facd2d48e3947ed1206e1c2cfb7db28d4e8001ed19dcc9",
+   "size": 246677
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -495,7 +495,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "b5aa620a5136afea32dc00fded5ee5f7c62789faee0f783f2d7d4f9c13a31f45",
+   "sha256": "7c54981cf63be260b92b66a29ba489693a3a4690f2e5a0a836bc652210e64b50",
    "size": 28280
   },
   "leaderboard.js": {
@@ -595,7 +595,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "70b9375c14a7efd6f69d03c6d294a0e3d779adc7eb6425d6cc4ce0b488ef8e0e",
+   "sha256": "30ba0df06e7fdc8f4d9efdf385976b85406d14132a12f522b68b4a71705e5fdc",
    "size": 23
   }
  }

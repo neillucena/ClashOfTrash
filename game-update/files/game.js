@@ -33,7 +33,7 @@
   var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
   var HP_DEFAULT = 500;                 // fallback hit points only. Every building's real HP, damage, unlock level, limit and build time come from game-config.js (through the catalog)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
-  var ARCHER_TOWER_RANGE = 7;           // attack radius of an Archer Tower, in tiles from its centre
+  var ARCHER_TOWER_RANGE = 10;           // attack radius of an Archer Tower, in tiles from its centre
   var ARCHER_TOWER_RELOAD_MS = 800;     // time between arrows
   var ARCHER_TOWER_SHOT_H = 95;         // height (canvas px) the arrows leave from: the archer platform at the top
   var FONT = '"Lilita One", "Arial Black", sans-serif'; // canvas labels match the HUD font
