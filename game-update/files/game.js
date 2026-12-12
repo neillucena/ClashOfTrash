@@ -2631,12 +2631,62 @@
     });
   });
 
+  /* Name + level tag floating above a hovered building, e.g. "Cannon  Lv 2".
+     Drawn on the overlay canvas, so it follows zoom and pan with the village. */
+  function drawNameTag(b) {
+    var d = byId[b.id];
+    if (!d || !d.name) return;
+    var name = d.name;
+    var lvl = b.wrecked ? 'Wrecked' : 'Lv ' + lvlOf(b) + (isBuilding(b) ? ' \u00b7 Building' : '');
+    var cx, y;
+    if (isWall(b.id)) {
+      var wp = G.tileCenter(b.x, b.y);
+      cx = wp.cx; y = wp.cy - window.Wall.HEIGHT - 28;
+    } else {
+      var o = spriteOrigin(b.x, b.y, b.id);
+      cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
+      y = o.y + artTop(b.id) * scaleOf(b.id) - 40;
+      if (isUpgrading(b)) y -= 34;                                  // clear the "Upgrading" bar
+      var t = trainOf(b);
+      if (t && b.queue && b.queue.length) y -= 16;                  // clear the training bar
+      if (isFire(b.id) && isBuilt(b)) y -= 14;                      // clear the troop counter
+    }
+    var size = 22, gap = 12, padX = 14, h = 34;
+    octx.save();
+    octx.font = size + 'px ' + FONT;
+    var wName = octx.measureText(name).width, wLvl = octx.measureText(lvl).width;
+    var w = wName + gap + wLvl + padX * 2;
+    var x = clamp(cx - w / 2, 4, Math.max(4, W - w - 4));
+    y = Math.max(h / 2 + 4, y);
+    var r = h / 2, top = y - h / 2;
+    octx.beginPath();
+    octx.moveTo(x + r, top);
+    octx.arcTo(x + w, top, x + w, top + h, r);
+    octx.arcTo(x + w, top + h, x, top + h, r);
+    octx.arcTo(x, top + h, x, top, r);
+    octx.arcTo(x, top, x + w, top, r);
+    octx.closePath();
+    octx.fillStyle = 'rgba(27,15,5,0.88)';
+    octx.fill();
+    octx.lineWidth = 2;
+    octx.strokeStyle = 'rgba(255,217,90,0.9)';
+    octx.stroke();
+    octx.textBaseline = 'middle';
+    octx.textAlign = 'left';
+    octx.fillStyle = '#ffffff';
+    octx.fillText(name, x + padX, y + 1);
+    octx.fillStyle = b.wrecked ? '#ff9a5a' : '#ffd95a';
+    octx.fillText(lvl, x + padX + wName + gap, y + 1);
+    octx.restore();
+  }
+
   /* Highlight a building: its footprint plus a soft white glow over the sprite's own pixels. */
   var tintCanvas = document.createElement('canvas');
   function highlightBuilding(b) {
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
     if (rangeOf(b.id)) drawRange(octx, b.id, b.x, b.y);
+    drawNameTag(b);
     if (isWall(b.id) || isBuilding(b)) return;
     var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(b.id);
     var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
@@ -2761,6 +2811,7 @@
       overlay.style.cursor = 'grab';
       drawOverlay(null);
       footprint(octx, hb.id, hb.x, hb.y, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)');
+      drawNameTag(hb);
     } else if (tree) {
       overlay.style.cursor = 'pointer';
       highlightTree(tree);

@@ -1,5 +1,5 @@
 {
- "version": "a79e22bc",
+ "version": "9ec19576",
  "title": "Bigger Guild Hall",
  "files": {
   "admin.css": {
@@ -71,8 +71,8 @@
    "size": 55379
   },
   "game.js": {
-   "sha256": "0adba69c9d94a2a37ce2c93d33091a2af8f582607a687d43349dbace21524f82",
-   "size": 209353
+   "sha256": "682ed64fa4bfd086bd1b2d699368bc986d8223db35d997e8a2111ef89491100e",
+   "size": 211391
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -475,7 +475,7 @@
    "size": 36885
   },
   "index.html": {
-   "sha256": "10c303be09093e20aad8fc707ffd12d798c7ee9041d46a711cc63a693f9f94f1",
+   "sha256": "2297da50f4b7a7b16f6b7b69ce20c13aaa1f0452f01c7972544e1d4cf8079dfb",
    "size": 26520
   },
   "login.html": {
@@ -563,7 +563,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "28517199297a9aebb20e78fd6eda63d01c2388da9264eba394a44bd13bee467d",
+   "sha256": "6840cfa6d2bf9afbae6f8715369412558ea5239cf2c82d648ce62e0fb9756c15",
    "size": 23
   }
  }
