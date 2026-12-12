@@ -1,5 +1,5 @@
 {
- "version": "480714fd",
+ "version": "2e5f85ab",
  "title": "Bigger Guild Hall",
  "files": {
   "admin.css": {
@@ -47,8 +47,8 @@
    "size": 19151
   },
   "config.js": {
-   "sha256": "7e84647b8aff29b12174cf2d6121aff966f7dd85f04324b8ba2499950fe2c2e9",
-   "size": 1477
+   "sha256": "1a67a9ce6c6ab52adf1b7068ed755b6b2d924d7f6c80842422b4adffd38a9699",
+   "size": 1641
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 56575
   },
   "game.js": {
-   "sha256": "2ae7e1c5f11801b67f64db36634d71bead698809d3ea1ac0123d6b8e32bac0fb",
-   "size": 219992
+   "sha256": "1c66fc331d31e385468076e3d0b385b5f34ca9f3839eab10f41fa4fc548ec5f3",
+   "size": 222260
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -454,6 +454,10 @@
    "sha256": "50a78b7edd6611050183f632d84832bbdaa094dd49a6224f5f1481696b74743d",
    "size": 16097
   },
+  "images/units/mage_projectile.png": {
+   "sha256": "52109ad73ae3440bd1ac99e882321558d28a1b1c2e29d656da8cfd6e273b163c",
+   "size": 106136
+  },
   "images/units/peasant.png": {
    "sha256": "c1b3884566568e07d4c1326b09f34c32300c2534c8eabe93f314594d2ab06fa6",
    "size": 18724
@@ -474,8 +478,12 @@
    "sha256": "f82eb8d383dab0fb316a2d4534422ae7f8c2e90f3b3000d08e35ad4e71762606",
    "size": 36885
   },
+  "images/units/witch_projectile.png": {
+   "sha256": "ac894cdd6ff94397b976993eb152a78cfd8cb3d25f7ebc13c93b6da45809592a",
+   "size": 102561
+  },
   "index.html": {
-   "sha256": "b1564fb73a26a7648f7b3a579bbf3b61b8634b4eed2024f98676fd1fe4682232",
+   "sha256": "5ce80e24c2ad1035e0e2ec8550c4f50b6955009044d745018feba95ea07f3bf5",
    "size": 27057
   },
   "login.html": {
@@ -499,8 +507,8 @@
    "size": 1420
   },
   "sfx.js": {
-   "sha256": "bb6f0d22486c63280d48436a522455c3c1a1c0e645436a86f3006db6986edcb3",
-   "size": 7024
+   "sha256": "34ec9ebe4211faf49d3f579efd9a1e9cd771caa15d2b96564bd6739033012642",
+   "size": 7212
   },
   "sounds/archer_sfx.mp3": {
    "sha256": "0a4f7e03401729445f5a3fed344cbda40d9136805c694778d7d5367793dec15a",
@@ -526,6 +534,10 @@
    "sha256": "6199a43c4d940637a2119ec9e9f8439ea1186503eb4a8aa8b72b8eae971c7883",
    "size": 161280
   },
+  "sounds/mage_sfx.mp3": {
+   "sha256": "dce1ca672345ab39483a70806a7ed9001077e1afe42353da2ee41ccd2e058df8",
+   "size": 36141
+  },
   "sounds/pikeman_bash.mp3": {
    "sha256": "2a738b9421347bc60f18e20c0e4c4f12ee764414a9fad8f58724705b43a3d5df",
    "size": 49920
@@ -533,6 +545,10 @@
   "sounds/swordman_slash.mp3": {
    "sha256": "8c5841ab349da1a0f483806f9c945b69d7acf45032d31c6580c9f7581611a6c5",
    "size": 17179
+  },
+  "sounds/witch_sfx.mp3": {
+   "sha256": "6b010b3c68121dd7cc1c6b3759a1144d26daa17f61057de3019dfa09a793e4f3",
+   "size": 29613
   },
   "theme.css": {
    "sha256": "681d03f8a060dc9b167ff3622d5d6dfe989d4085cc782af99f223a2d37e2109c",
@@ -563,7 +579,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "ac8c5bfc4731b5ab70f8ffe11d752dbec4752c0c1049fd69e8abf23d98da96d8",
+   "sha256": "cd64d6f17ddfa837a0702bd57d6ffca8574418e723dca99a029d9bb41c17b7e8",
    "size": 23
   }
  }

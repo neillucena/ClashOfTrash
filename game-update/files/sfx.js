@@ -33,6 +33,8 @@ window.Sfx = (function () {
     pikeman:   { src: asset('/sounds/pikeman_bash.mp3'),   volume: 0.45, skip: 0.1, max: 3 },
     swordsMan: { src: asset('/sounds/swordman_slash.mp3'), volume: 0.45, skip: 0,   max: 3 },
     arcer:     { src: asset('/sounds/archer_sfx.mp3'),     volume: 0.45, skip: 0,   max: 3 }, // 'arcer' is the unit type (sprite name)
+    mage:      { src: asset('/sounds/mage_sfx.mp3'),       volume: 0.45, skip: 0,   max: 2 },
+    witch:     { src: asset('/sounds/witch_sfx.mp3'),      volume: 0.45, skip: 0,   max: 2 },
     building_destruction: { src: asset('/sounds/building_destruction.mp3'), volume: 0.55, skip: 0, max: 2 }
   };
   var Ctx = window.AudioContext || window.webkitAudioContext;
