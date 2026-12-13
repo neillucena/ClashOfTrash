@@ -35,6 +35,7 @@ window.Sfx = (function () {
     arcer:     { src: asset('/sounds/archer_sfx.mp3'),     volume: 0.45, skip: 0,   max: 3 }, // 'arcer' is the unit type (sprite name)
     mage:      { src: asset('/sounds/mage_sfx.mp3'),       volume: 0.45, skip: 0,   max: 2 },
     witch:     { src: asset('/sounds/witch_sfx.mp3'),      volume: 0.45, skip: 0,   max: 2 },
+    heal:      { src: asset('/sounds/healer_sfx.mp3'),     volume: 0.5,  skip: 0,   max: 2 }, // Sagebloom's healing pulse
     building_destruction: { src: asset('/sounds/building_destruction.mp3'), volume: 0.55, skip: 0, max: 2 }
   };
   var Ctx = window.AudioContext || window.webkitAudioContext;

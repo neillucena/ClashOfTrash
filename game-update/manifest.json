@@ -1,6 +1,6 @@
 {
- "version": "7d8884e2",
- "title": "Stronger bot bases and raids",
+ "version": "63402c06",
+ "title": "New troop: Sagebloom the healer",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "013ea42e9b45f980b18dfd034805ca638e1058a88b6c9c3ef210df711653eb47",
-   "size": 43225
+   "sha256": "b8412737147af2f3044209ea0c65a058e620594405b93199e4d8a2ae52aac971",
+   "size": 43550
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "59b21cb309c04ef13d2f40195b4c2cf292c18edb0d034aa1b11eb96f9b4f8993",
-   "size": 2041
+   "sha256": "8622be848d9e4d643143c38e0fe799a6f73f6939361e3fabf59f6c1001a5d2cb",
+   "size": 2118
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "b01a46db5424fccdb75577cef48d81fe4cb7ed5cea8607a300dca34c4f16c102",
-   "size": 65513
+   "sha256": "19ee8ca4dabbf688a5d5acb9516d9eb5811ab792ef934ac1106f04add6bd97dc",
+   "size": 65691
   },
   "game.js": {
-   "sha256": "76eb4993e02679ca5350bf3f7a238c134039ce23d827d620b34f9149e98d6b69",
-   "size": 269094
+   "sha256": "549fc7aa148184607cf88e3b3a99f16df28597268a00d4c6ea6b476ae3803d5b",
+   "size": 272339
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -514,6 +514,10 @@
    "sha256": "38a233bba9e777c1beb93693193781a072c8b7d5abd2ce034b0231d53c656942",
    "size": 19837
   },
+  "images/units/sagebloom.png": {
+   "sha256": "5dd396a53e56c75f996d82a37f69f45ad956d92c26a3c5299cacf92b42ec95e5",
+   "size": 135037
+  },
   "images/units/swordsMan.png": {
    "sha256": "b399a1b432013e4ce0e1dff9977a690bd14af026e2cd7a8e602420a58c37b6ee",
    "size": 41957
@@ -527,7 +531,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "95e55d6ea0d7e63b901f1c98e776dda871eec5f4e1eb3bcf489bda32f1e849c4",
+   "sha256": "8d29ae1feb02a78fa7d2be4d100030e4e2b5c036a719626839e3d5d3aa1cae33",
    "size": 28373
   },
   "leaderboard.js": {
@@ -543,8 +547,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "2892ad8dfd31868cc0f15b36eae83f551e34a7570a4b1fae56546410c54cc1dc",
-   "size": 11646
+   "sha256": "e4e08affb1c0766a5eadd015d1081f14947e744d817d3f3949ab308dfba4a0fe",
+   "size": 12483
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -555,8 +559,8 @@
    "size": 1420
   },
   "sfx.js": {
-   "sha256": "34ec9ebe4211faf49d3f579efd9a1e9cd771caa15d2b96564bd6739033012642",
-   "size": 7212
+   "sha256": "b90c7a206727a26a29a5762b1ccadae3da5993ea86ab768494c7e4e7b49210e9",
+   "size": 7335
   },
   "sounds/archer_sfx.mp3": {
    "sha256": "0a4f7e03401729445f5a3fed344cbda40d9136805c694778d7d5367793dec15a",
@@ -581,6 +585,10 @@
   "sounds/canon_fire.mp3": {
    "sha256": "6199a43c4d940637a2119ec9e9f8439ea1186503eb4a8aa8b72b8eae971c7883",
    "size": 161280
+  },
+  "sounds/healer_sfx.mp3": {
+   "sha256": "7827a9ecaeae030b4dfa5d0b5ee85b71805337486de7d22e3602165e24ebd11c",
+   "size": 201984
   },
   "sounds/mage_sfx.mp3": {
    "sha256": "dce1ca672345ab39483a70806a7ed9001077e1afe42353da2ee41ccd2e058df8",
@@ -627,7 +635,7 @@
    "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "3df1466f5c8628b51379481ef1e881907b666063a3acb09fd5d18642ec6dbc20",
+   "sha256": "046581a16a8aa099ba1035fc4ea4f90da20b11fb85d3a831edca7d6456db705e",
    "size": 23
   }
  }

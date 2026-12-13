@@ -5,6 +5,17 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-d', date: 'December 13, 2026', title: 'New troop: Sagebloom the healer',
+      items: [
+        'New building: the Church (player level 22). Train Sagebloom there for 800 gold. She takes 10 population.',
+        'Sagebloom heals allies: every 5 seconds she restores 10% of the max HP of every wounded ally within 7x7 tiles of her. She does not heal herself.',
+        'She also fights, but only for low damage: she shoots a green bolt from 3 tiles away at buildings and enemy defenders.',
+        'Level her up at the Magical University, like the Mage, Witch and Frozen Franky.',
+        'Healing has its own sound, a green pulse on the ground and a green plus over every healed troop.',
+        'Guildmates can donate Sagebloom too. She fills the whole 10 population of a level 1 Guild Hall.'
+      ]
+    },
+    {
       id: '2026-12-13-c', date: 'December 13, 2026', title: 'Stronger bot bases and raids',
       items: [
         'From rank 6, bot bases use level 2 buildings, including Cannons, Archer Towers, Houses and Bonfires.',
