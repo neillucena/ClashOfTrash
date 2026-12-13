@@ -10,14 +10,15 @@
  *   hp             max hit points at level 1.
  *   damage         attack strength at level 1. Only buildings that shoot use it:
  *                    Town Hall, Guard Tower, Archery Lodge = damage per second
- *                    Cannon = damage of one cannonball      Archer Tower = damage of one arrow
+ *                    Cannon = damage of one cannonball      Mortar = damage of one shell (splashes)
+ *                    Archer Tower = damage of one arrow
  *                  Every other building ignores it (leave 0).
  *   unlockLevel    PLAYER level (the XP level in the HUD) needed before it can be bought. 1 = from the start.
  *   needTownHall   Town Hall level needed before it can be bought. 1 = no requirement.
  *   needGuildHall  Guild Hall level needed before it can be bought. 0 = no requirement.
  *   maxOwned       how many you may own at once. 0 = unlimited.
  *   buildSeconds   construction time in seconds after placing it. 0 = built instantly.
- *   upgrades       (Town Hall, Guild Hall, Farm, Bank, House, Bonfire, Cannon and Archer Tower) one entry per extra level. The first entry is the
+ *   upgrades       (Town Hall, Guild Hall, Farm, Bank, House, Bonfire, Cannon, Mortar and Archer Tower) one entry per extra level. The first entry is the
  *                  upgrade to level 2, the second to level 3, and so on. Each entry has:
  *                    hp, damage        the new stats at that level
  *                    goldCap           (Bank only) gold storage of this one Bank at that level
@@ -137,6 +138,11 @@ module.exports = {
     'Archer Tower':  { gold: 1500, grains: 500,  hp: 800, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 60,
       upgrades: [
         { hp: 1300, damage: 20, gold: 5000, grains: 2000, seconds: 900, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
+    'Mortar':        { gold: 2200, grains: 900,  hp: 700, damage: 55, unlockLevel: 14, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 90,
+      upgrades: [
+        { hp: 1150, damage: 85, gold: 6000, grains: 2500, seconds: 1200, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
       ]
     },
     'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3,

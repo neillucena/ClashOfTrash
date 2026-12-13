@@ -5,6 +5,17 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-g', date: 'December 13, 2026', title: 'New defence: the Mortar',
+      items: [
+        'New building: the Mortar (player level 14). It lobs shells over walls from 11 tiles away, but it cannot hit troops closer than 3 tiles.',
+        'Each shell explodes where it lands and damages every enemy troop within 1.5 tiles of the impact point. The shell takes a moment to arrive, so fast troops can walk out of the blast.',
+        'The Mortar has 700 HP and hits for 55 damage per shell. It costs 2,200 gold and 900 grains, takes 90 seconds to build, and you may own 2.',
+        'Level 2 needs Town Hall level 2: 1,150 HP and 85 damage per shell. Upgrading costs 6,000 gold and 2,500 grains and takes 20 minutes.',
+        'Bot bases start using Mortars from rank 4, and higher ranks get a second one.',
+        'In Edit Base the Mortar shows its range as a ring with a hole in the middle, so the blind spot is easy to see.'
+      ]
+    },
+    {
       id: '2026-12-13-f', date: 'December 13, 2026', title: 'Witch skill: Summon Skeletons',
       items: [
         'The Witch now raises 5 skeletons next to her as soon as she joins a battle. Every time all of her skeletons are dead, she raises 5 new ones after a short pause. If the Witch dies, no more skeletons come.',
