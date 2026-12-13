@@ -103,7 +103,7 @@ window.createArmy = function (api) {
     var row = 1, col = moving ? Math.floor(t * 10) % 8 : 0;
     if (pose === 'spawn') { row = 0; col = Math.min(7, Math.floor(t * 8 / SKEL_RISE_S)); }
     else if (pose === 'attack') { row = 2; col = Math.floor(t * 12) % 8; }
-    var p = G.tileCenter(x, y), s = SKEL_F * 0.78, flip = dir >= 5 && dir <= 7; // smaller than the Witch
+    var p = G.tileCenter(x, y), s = SKEL_F * 0.5, flip = dir >= 5 && dir <= 7; // small, like a Clash of Clans skeleton
     c.save();
     if (alpha != null) c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
