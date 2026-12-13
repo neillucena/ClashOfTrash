@@ -1,5 +1,5 @@
 {
- "version": "87ad303e",
+ "version": "420cec95",
  "title": "Witch skill: Summon Skeletons",
  "files": {
   "admin.css": {
@@ -19,8 +19,8 @@
    "size": 3143
   },
   "api/buildings.json": {
-   "sha256": "9655fcfbb6a89d09bc7ae39bef6812b2be43106934dda3bef65b634197935a3f",
-   "size": 43822
+   "sha256": "003aeb79a404f87753fe9f353120b94bc98be855bcd12e35841fcd1ce21bf78c",
+   "size": 43821
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -643,7 +643,7 @@
    "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "3cc9b4f62d8fcf1a6bf4d3e62dc6232008c033e3b2282d952dc4700d1f1dca13",
+   "sha256": "835b883d7d42c68d2010ea18661ccf7c5a2d910662f5d42e6933a467889caee4",
    "size": 23
   }
  }
