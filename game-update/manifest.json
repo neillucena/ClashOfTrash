@@ -1,5 +1,5 @@
 {
- "version": "b7920f70",
+ "version": "e2a32bcb",
  "title": "Balance update: troops, upgrades and halls",
  "files": {
   "admin.css": {
@@ -47,7 +47,7 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "8622be848d9e4d643143c38e0fe799a6f73f6939361e3fabf59f6c1001a5d2cb",
+   "sha256": "93833505ee4d7fa810508eeeb12e41afec263d0a1f160b0f60dc86246996207b",
    "size": 2118
   },
   "fonts/OFL-Lilita.txt": {
@@ -67,8 +67,8 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "7cfbfd7583100befd8dc8327ee57620f296e7644229f9d7316bc93e51b81cf3a",
-   "size": 70050
+   "sha256": "31f53b32ffb2344880a990395859f27151210ff175d355a68b69d42f11f01069",
+   "size": 70204
   },
   "game.js": {
    "sha256": "549fc7aa148184607cf88e3b3a99f16df28597268a00d4c6ea6b476ae3803d5b",
@@ -523,15 +523,15 @@
    "size": 41957
   },
   "images/units/witch.png": {
-   "sha256": "f82eb8d383dab0fb316a2d4534422ae7f8c2e90f3b3000d08e35ad4e71762606",
-   "size": 36885
+   "sha256": "475c843e987669e2cec423e07396837193056f79afa91fe706b4df9441d57b5c",
+   "size": 169527
   },
   "images/units/witch_projectile.png": {
    "sha256": "ac894cdd6ff94397b976993eb152a78cfd8cb3d25f7ebc13c93b6da45809592a",
    "size": 102561
   },
   "index.html": {
-   "sha256": "563fa3ae1cd478a98ff6d3696eafe0674fd73e8b4704d7dcff3a10d4ecf410ef",
+   "sha256": "2b4f9d242a43eb82efa225d815cbe9cecdb9f6940985dff89d14a7fd678eb649",
    "size": 28915
   },
   "leaderboard.js": {
@@ -635,7 +635,7 @@
    "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "152d493de5c4c9d8495a72c2490e07d132a190aa05faad941d5648285f12d796",
+   "sha256": "6740f0d0bbf676497fbcf85a9d29e41755934d5a759b052a81b6b97a282ea810",
    "size": 23
   }
  }
