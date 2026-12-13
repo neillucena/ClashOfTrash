@@ -1,5 +1,5 @@
 {
- "version": "d4105cb5",
+ "version": "b7920f70",
  "title": "Balance update: troops, upgrades and halls",
  "files": {
   "admin.css": {
@@ -67,8 +67,8 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "19ee8ca4dabbf688a5d5acb9516d9eb5811ab792ef934ac1106f04add6bd97dc",
-   "size": 65691
+   "sha256": "7cfbfd7583100befd8dc8327ee57620f296e7644229f9d7316bc93e51b81cf3a",
+   "size": 70050
   },
   "game.js": {
    "sha256": "549fc7aa148184607cf88e3b3a99f16df28597268a00d4c6ea6b476ae3803d5b",
@@ -531,8 +531,8 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "24fdc005423a39d8252758feddb62f8020eb70018197bbe8f3266cceb3f4e2fb",
-   "size": 28373
+   "sha256": "563fa3ae1cd478a98ff6d3696eafe0674fd73e8b4704d7dcff3a10d4ecf410ef",
+   "size": 28915
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
@@ -611,8 +611,8 @@
    "size": 6828
   },
   "tutorial.js": {
-   "sha256": "63a9293c5cad89d2fbe70c1caa8e543681f7ee7e48f623232d245092e80cacb5",
-   "size": 5326
+   "sha256": "183dfbf9a6a523df4eddceeb586b5c0da4fdbc1d3f255582376c6cc012ab2318",
+   "size": 10747
   },
   "ui.js": {
    "sha256": "18c41d7e8f4f4f80b9832e3751fb9958752d85ea060fa92919a1af827279fec1",
@@ -631,11 +631,11 @@
    "size": 22450
   },
   "zoom.js": {
-   "sha256": "055f3e07998a1fc349ed7054e356679429eb8ac71545f4c553b92f81e240aa98",
-   "size": 7633
+   "sha256": "091f176e32a00bccf2cf75eeed8bce49615449af2cdfc5db75e3a63349bb770c",
+   "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "2d1034d802fa13e2d44ac0cd3e543bf11cd517bb20625c1e1b6dfaa669b75936",
+   "sha256": "152d493de5c4c9d8495a72c2490e07d132a190aa05faad941d5648285f12d796",
    "size": 23
   }
  }
