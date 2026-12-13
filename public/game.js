@@ -21,7 +21,7 @@
   var FARM_RATES = [10, 20];            // grains per second produced by EACH placed Farm: level 1, level 2
   var FARM_RATE = FARM_RATES[0];
   function farmRateAt(lvl) { return FARM_RATES[Math.min(Math.max(1, lvl || 1), FARM_RATES.length) - 1]; }
-  var FARM_CAPS = [10000, 15000];       // most grains ONE Farm can stack up before it is collected: level 1, level 2
+  var FARM_CAPS = [20000, 30000];       // most grains ONE Farm can stack up before it is collected: level 1, level 2
   function farmCapAt(lvl) { return FARM_CAPS[Math.min(Math.max(1, lvl || 1), FARM_CAPS.length) - 1]; }
   var START_POP = 5;                    // population of a new game
   var MAX_POP = 20;                     // population can never go above this
@@ -977,6 +977,42 @@
     toast('Cancelled training (+' + refunded.toLocaleString() + ' gold refunded)');
   }
 
+  /* Hover card on a Recruit tile: the troop's own HP, damage per hit and damage per second at its current
+     level, and what each becomes at the next level (green). Same numbers the battle uses (unitStats). */
+  var unitTipEl = null;
+  function hideUnitTip() { if (unitTipEl) unitTipEl.hidden = true; }
+  function tipNum(n) { return (Math.round(n * 10) / 10).toLocaleString(); }
+  function showUnitTip(tile, t, unlocked, b) {
+    var lv = unitLevel(t.unit), cur = unitStats(t.unit, lv), nxt = lv < MAX_UNIT_LEVEL ? unitStats(t.unit, lv + 1) : null;
+    if (!unitTipEl) {
+      unitTipEl = document.createElement('div');
+      unitTipEl.style.cssText = 'position:fixed;z-index:9500;pointer-events:none;min-width:190px;max-width:240px;background:#2b2118;color:#fff;border:2px solid #f2c14e;border-radius:10px;padding:10px 12px;font-family:' + FONT + ';font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.5);';
+      document.body.appendChild(unitTipEl);
+    }
+    function row(label, a, n) {
+      return '<div style="display:flex;justify-content:space-between;gap:12px"><span>' + label + '</span><span>' + tipNum(a) +
+        (nxt ? ' \u2192 <b style="color:#9fe87a">' + tipNum(n) + '</b>' : '') + '</span></div>';
+    }
+    unitTipEl.innerHTML =
+      '<div style="font-size:17px;color:#f2c14e;text-align:center">' + t.name + ' \u00b7 Level ' + lv + '</div>' +
+      (unlocked ? '' : '<div style="text-align:center;color:#ff9c8a;font-size:12px">Requires ' + b.name + '</div>') +
+      '<div style="margin-top:4px">' +
+        row('HP', cur.hp, nxt && nxt.hp) +
+        row('Attack', cur.hit, nxt && nxt.hit) +
+        row('Damage / sec', cur.hit / cur.every, nxt && nxt.hit / nxt.every) +
+        '<div style="display:flex;justify-content:space-between;gap:12px"><span>Attack speed</span><span>every ' + tipNum(cur.every) + 's</span></div>' +
+      '</div>' +
+      '<div style="margin-top:4px;font-size:12px;opacity:.85;text-align:center">' + unitSpace(t.unit) + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's to train</div>' +
+      '<div style="margin-top:2px;font-size:12px;text-align:center;color:' + (nxt ? '#9fe87a' : '#f2c14e') + '">' + (nxt ? 'Green = next level (Lv ' + (lv + 1) + ')' : 'Max level') + '</div>';
+    unitTipEl.hidden = false;
+    var r = tile.getBoundingClientRect(), w = unitTipEl.offsetWidth, h = unitTipEl.offsetHeight;
+    var x = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+    var y = r.top - h - 8;
+    if (y < 6) y = Math.min(window.innerHeight - h - 6, r.bottom + 8); // no room above: show below
+    unitTipEl.style.left = x + 'px';
+    unitTipEl.style.top = y + 'px';
+  }
+
   function renderRecruitModal() {
     if (!recruitModalEl || recruitModalEl.hidden) return;
     el('recruitGold').textContent = Math.floor(gold).toLocaleString();
@@ -1046,6 +1082,7 @@
       return ua - ub;
     });
 
+    hideUnitTip(); // the tiles are rebuilt below, so a card for an old tile must not stay
     recruitGridEl.innerHTML = '';
     trainers.forEach(function (b) {
       var t = b.train;
@@ -1054,9 +1091,15 @@
       var tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'coc-tile' + (unlocked ? '' : ' locked');
-      tile.disabled = !unlocked || !canTrain(t);
+      var cantTrain = !unlocked || !canTrain(t); // not the disabled attribute: a disabled button gets no hover, and the stat card needs it
+      tile.setAttribute('aria-disabled', cantTrain ? 'true' : 'false');
+      if (cantTrain) tile.classList.add('cant');
       var sp = unitSpace(t.unit);
       tile.title = unlocked ? (t.name + ' \u00b7 ' + sp + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's') : ('Requires ' + b.name + ' (' + sp + ' pop)');
+
+      tile.removeAttribute('title'); // the hover card below replaces the plain browser tooltip
+      tile.addEventListener('pointerenter', function () { showUnitTip(tile, t, unlocked, b); });
+      tile.addEventListener('pointerleave', hideUnitTip);
 
       var readyN = army.count(t.unit);
       if (readyN > 0) {
@@ -1100,7 +1143,7 @@
       tile.appendChild(costEl);
 
       if (unlocked) {
-        tile.addEventListener('click', function () { trainUnitOn(trainer, t); });
+        tile.addEventListener('click', function () { if (!canTrain(t)) return; trainUnitOn(trainer, t); });
       }
       recruitGridEl.appendChild(tile);
     });
@@ -1112,7 +1155,7 @@
     recruitModalEl.hidden = false;
     renderRecruitModal();
   }
-  function closeRecruitModal() { if (recruitModalEl) recruitModalEl.hidden = true; }
+  function closeRecruitModal() { hideUnitTip(); if (recruitModalEl) recruitModalEl.hidden = true; }
   if (recruitBtn) recruitBtn.addEventListener('click', openRecruitModal);
   if (el('recruitClear')) el('recruitClear').addEventListener('click', clearAllQueues);
   if (recruitModalEl) {
