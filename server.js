@@ -177,6 +177,9 @@ Object.values(TRAIN).forEach((t) => {
     if (Number.isFinite(own[k]) && own[k] > 0) t[k] = own[k];
     else console.warn(`game-config.js: troop "${t.name}" needs a number above 0 for ${k}. Using the built-in value.`);
   });
+  /* Population (army space) from game-config.js. */
+  if (Number.isInteger(own.population) && own.population > 0) t.space = own.population;
+  else console.warn(`game-config.js: troop "${t.name}" needs a whole number above 0 for population. Using ${t.space}.`);
   /* Healing skill (Sagebloom): passed through untouched when game-config.js gives it. */
   const h = own.heal;
   if (h && Number(h.percent) > 0 && Number(h.everySeconds) > 0 && Number(h.tiles) > 0) t.heal = { percent: Number(h.percent), everySeconds: Number(h.everySeconds), tiles: Number(h.tiles) };

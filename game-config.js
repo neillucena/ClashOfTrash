@@ -41,6 +41,8 @@ module.exports = {
    *   hp           health at level 1
    *   attack       damage of ONE hit at level 1
    *   attackSpeed  seconds between hits (smaller = faster; 1.5 = every 1.5 seconds)
+   *   population   army space one troop takes (whole number, 1 or more). If you change it, also change
+   *                guild_troop_space in supabase/guild_troops.sql and run that file again (donated guild troops).
    *   upgrades     university upgrade price and time, one entry per level. The first entry is the upgrade to
    *                level 2, the second to level 3, and so on, up to level 5 (4 entries).
    *                  gold      what the upgrade costs (whole number)
@@ -50,28 +52,28 @@ module.exports = {
    * Damage per second = attack / attackSpeed. University levels add 10% of hp and attack each.
    */
   troops: {
-    'Swordsman': { hp: 170, attack: 11, attackSpeed: 1,
+    'Swordsman': { population: 1, hp: 170, attack: 11, attackSpeed: 1,
       upgrades: [ { gold: 120, seconds: 300 }, { gold: 1000, seconds: 1000 }, { gold: 1200, seconds: 1500 }, { gold: 1700, seconds: 1800 } ] },
-    'Archer': { hp: 193, attack: 12.5, attackSpeed: 0.8,
+    'Archer': { population: 1, hp: 193, attack: 12.5, attackSpeed: 0.8,
       upgrades: [ { gold: 150, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3000, seconds: 1800 } ] },
-    'Pikeman': { hp: 215, attack: 14, attackSpeed: 1,
+    'Pikeman': { population: 2, hp: 215, attack: 14, attackSpeed: 1,
       upgrades: [ { gold: 180, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3200, seconds: 1800 } ] },
-    'Mage': { hp: 305, attack: 30, attackSpeed: 1.5,
+    'Mage': { population: 3, hp: 305, attack: 30, attackSpeed: 1.5,
       upgrades: [ { gold: 300, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
-    'Witch': { hp: 343, attack: 34, attackSpeed: 1.5,
+    'Witch': { population: 4, hp: 343, attack: 34, attackSpeed: 1.5,
       upgrades: [ { gold: 350, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
-    'Frozen Franky': { hp: 1000, attack: 60, attackSpeed: 1,
+    'Frozen Franky': { population: 8, hp: 1000, attack: 60, attackSpeed: 1,
       upgrades: [ { gold: 400, seconds: 300 }, { gold: 5000, seconds: 1000 }, { gold: 5500, seconds: 1500 }, { gold: 7000, seconds: 1800 } ] },
-    'Horseman': { hp: 410, attack: 27, attackSpeed: 1,
+    'Horseman': { population: 3, hp: 410, attack: 27, attackSpeed: 1,
       upgrades: [ { gold: 440, seconds: 300 }, { gold: 2500, seconds: 1000 }, { gold: 3000, seconds: 1500 }, { gold: 4000, seconds: 1800 } ] },
-    'Invincible': { hp: 830, attack: 55, attackSpeed: 1,
+    'Invincible': { population: 5, hp: 830, attack: 55, attackSpeed: 1,
       upgrades: [ { gold: 1000, seconds: 300 }, { gold: 4000, seconds: 1000 }, { gold: 4500, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] },
     /* Sagebloom (healer, trained at the Church, upgraded at the Magical University). Low damage on purpose.
      *   heal.percent       share of each ally's MAX hp restored per pulse (10 = 10%)
      *   heal.everySeconds  seconds between pulses
      *   heal.tiles         the heal covers a square of tiles x tiles centred on her (10 = 10x10)
      * A pulse heals every wounded ally in the square at once (not herself), then waits everySeconds. */
-    'Sagebloom': { hp: 450, attack: 6, attackSpeed: 1.5,
+    'Sagebloom': { population: 5, hp: 450, attack: 6, attackSpeed: 1.5,
       heal: { percent: 15, everySeconds: 4, tiles: 10 },
       upgrades: [ { gold: 1600, seconds: 300 }, { gold: 3500, seconds: 1000 }, { gold: 4000, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
   },
@@ -85,9 +87,9 @@ module.exports = {
     },
     'Guild Hall': {
       gold: 8000, grains: 2000,                          // repair price
-      hp: 500, damage: 0, maxOwned: 1, buildSeconds: 120, troopCapacity: 10,
+      hp: 500, damage: 0, maxOwned: 1, buildSeconds: 120, troopCapacity: 15,
       upgrades: [
-        { hp: 1000, damage: 0, troopCapacity: 15, gold: 8000, grains: 2500, seconds: 18000, playerLevel: 30 }    // -> level 2: holds 15 guild troops (needs player level 30)
+        { hp: 1000, damage: 0, troopCapacity: 20, gold: 8000, grains: 2500, seconds: 18000, playerLevel: 30 }    // -> level 2: holds 20 guild troops (needs player level 30)
       ]
     },
 
@@ -99,12 +101,12 @@ module.exports = {
     },
     'House':         { gold: 1000, grains: 200,  hp: 500, damage: 0, unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 45,
       upgrades: [
-        { hp: 800, pop: 10, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: adds 10 population instead of 5 (needs Town Hall level 2; needs a free builder)
+        { hp: 800, pop: 15, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: adds 10 population instead of 5 (needs Town Hall level 2; needs a free builder)
       ]
     },
     'Bonfire':       { gold: 1200, grains: 300,  hp: 300, damage: 0, unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 20,
       upgrades: [
-        { hp: 500, troops: 10, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: holds 10 troops instead of 5 (needs Town Hall level 2; needs a free builder)
+        { hp: 500, troops: 15, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: holds 10 troops instead of 5 (needs Town Hall level 2; needs a free builder)
       ]
     },
     'Bank':          { gold: 925,  grains: 450,  hp: 500, damage: 0, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 45,

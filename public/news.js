@@ -5,6 +5,24 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-e', date: 'December 13, 2026', title: 'Balance update: troops, upgrades and halls',
+      items: [
+        'Troop attack speeds changed. Mage and Witch now hit every 1.5 seconds, Archer every 0.8 seconds, and all other troops every second.',
+        'Swordsman: 170 HP, 11 damage per hit, 1 population. Upgrades: 120 / 1,000 / 1,200 / 1,700 gold.',
+        'Archer: 193 HP, 12.5 damage per hit, 1 population. Upgrades: 150 / 2,000 / 2,300 / 3,000 gold.',
+        'Pikeman: 215 HP, 14 damage per hit, 2 population. Upgrades: 180 / 2,000 / 2,300 / 3,200 gold.',
+        'Mage: 305 HP, 30 damage per hit, 3 population. Upgrades: 300 / 3,000 / 3,100 / 4,100 gold.',
+        'Witch: 343 HP, 34 damage per hit, 4 population. Upgrades: 350 / 3,000 / 3,100 / 4,100 gold.',
+        'Frozen Franky: 1,000 HP, 60 damage per hit, 10 population. Upgrades: 400 / 5,000 / 5,500 / 7,000 gold.',
+        'Horseman: 410 HP, 27 damage per hit, 3 population. Upgrades: 440 / 2,500 / 3,000 / 4,000 gold.',
+        'Invincible: 830 HP, 55 damage per hit, 5 population. Upgrades: 1,000 / 4,000 / 4,500 / 5,000 gold.',
+        'Sagebloom: 450 HP, 6 damage per hit, 10 population. Upgrades: 1,600 / 3,500 / 4,000 / 5,000 gold.',
+        'Troop upgrade times changed: level 2 takes 5 minutes, level 3 takes 16m 40s, level 4 takes 25 minutes and level 5 takes 30 minutes. Prices are listed above, in order from level 2 to level 5.',
+        'Town Hall level 2: needs player level 30. It costs 10,000 gold and 2,000 grains and takes 5h 33m 20s. HP goes from 2,000 to 3,500 and damage from 8 to 12.',
+        'Guild Hall level 2: needs player level 30. It costs 8,000 gold and 2,500 grains and takes 5 hours. HP goes from 500 to 1,000 and guild troop space from 10 to 15 population. Repairing the wrecked Guild Hall costs 8,000 gold and 2,000 grains.'
+      ]
+    },
+    {
       id: '2026-12-13-d', date: 'December 13, 2026', title: 'New troop: Sagebloom the healer',
       items: [
         'New building: the Church (player level 22). Train Sagebloom there for 800 gold. She takes 10 population.',
