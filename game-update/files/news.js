@@ -5,6 +5,15 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-f', date: 'December 13, 2026', title: 'Witch skill: Summon Skeletons',
+      items: [
+        'The Witch now raises 5 skeletons next to her as soon as she joins a battle. Every time all of her skeletons are dead, she raises 5 new ones after a short pause. If the Witch dies, no more skeletons come.',
+        'Skeletons rise out of the ground for about a second before they move. They are melee fighters, as fast as a Swordsman, and smaller than the Witch.',
+        'Skeletons level up with the Witch, from level 1 to level 5 at the Magical University. Skeleton stats by level (HP / damage per hit, one hit per second): level 1: 110 / 10, level 2: 125 / 12, level 3: 140 / 14, level 4: 155 / 16, level 5: 170 / 18. Each batch is 5 skeletons.',
+        'The Witch\'s walk animation was fixed: she no longer glides along the ground.'
+      ]
+    },
+    {
       id: '2026-12-13-e', date: 'December 13, 2026', title: 'Balance update: troops, upgrades and halls',
       items: [
         'Troop attack speeds changed. Mage and Witch now hit every 1.5 seconds, Archer every 0.8 seconds, and all other troops every second.',

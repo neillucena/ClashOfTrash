@@ -93,24 +93,94 @@ window.createArmy = function (api) {
   /* Sprite sheets: 8 columns = 8 directions. 24-row sheets: rows 0-7 walk, 9-18 attack, 23 dead.
      12-row sheets: row 0 idle, 1-4 walk, 5-8 attack, 11 dead.
      pose: 'attack' | 'dead' | undefined (idle/walk). alpha fades a dead unit out. */
+  /* Skeleton (summoned by the Witch): its own 128 px grid, 8 columns, saved as images/units/skeleton.png.
+     Row 0 rises out of the ground (pose 'spawn'), row 1 walks, row 2 attacks. The art faces right,
+     so it is flipped for the left-facing directions (5 to 7). */
+  var SKEL_F = 128, SKEL_RISE_S = 0.9;
+  function drawSkeleton(c, x, y, dir, moving, t, pose, alpha) {
+    var img = sheet('skeleton');
+    if (!img || !img.naturalWidth) return;
+    var row = 1, col = moving ? Math.floor(t * 10) % 8 : 0;
+    if (pose === 'spawn') { row = 0; col = Math.min(7, Math.floor(t * 8 / SKEL_RISE_S)); }
+    else if (pose === 'attack') { row = 2; col = Math.floor(t * 12) % 8; }
+    var p = G.tileCenter(x, y), s = SKEL_F * 0.5, flip = dir >= 5 && dir <= 7; // small, like a Clash of Clans skeleton
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = false;
+    c.translate(p.cx, p.cy);
+    if (pose === 'dead') c.rotate(flip ? -1.45 : 1.45); // topples over
+    if (flip) c.scale(-1, 1);
+    c.drawImage(img, col * SKEL_F, row * SKEL_F, SKEL_F, SKEL_F, -s / 2, -s * 0.95, s, s);
+    c.restore();
+  }
+
+  /* Draw size multiplier per troop (1 = normal). */
+  var UNIT_SCALE = { sagebloom: 0.7, witch: 0.7, swordsMan: 0.7 };
+
+  /* Witch walk: 4 frames in images/units/witch_walk.png (128 px cells, one row, art faces right, flipped for
+     the left-facing directions 5 to 7). Used instead of the 8-direction sheet while she walks. */
+  function drawWitchWalk(c, x, y, dir, t, alpha) {
+    var img = sheet('witch_walk');
+    if (!img || !img.naturalWidth) return false; // not loaded (or missing): the caller draws the old walk
+    var F = 128 * (UNIT_SCALE.witch || 1), col = Math.floor(t * 8) % 4, p = G.tileCenter(x, y), flip = dir >= 5 && dir <= 7;
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = false;
+    c.translate(p.cx, p.cy + 10 * (UNIT_SCALE.witch || 1));
+    if (flip) c.scale(-1, 1);
+    c.drawImage(img, col * 128, 0, 128, 128, -F / 2, -F * 0.95, F, F);
+    c.restore();
+    return true;
+  }
+
+  /* Strip units: one hand-made sheet instead of the 8-direction sheet. The art faces right and is flipped for the
+     left-facing directions 5 to 7. Rows: idle, walk, attack (n frames each, played at fps). The old sheet is the
+     fallback while the strip image has not loaded. */
+  var STRIPS = {
+    swordsMan: { img: 'swordsman_strip', F: 192, idle: { row: 0, n: 4, fps: 4 }, walk: { row: 1, n: 8, fps: 10 }, attack: { row: 2, n: 8, fps: 12 } }
+  };
+  function drawStrip(c, type, x, y, dir, moving, t, pose, alpha) {
+    var d = STRIPS[type], img = sheet(d.img);
+    if (!img || !img.naturalWidth) return false;
+    var a = pose === 'attack' ? d.attack : moving ? d.walk : d.idle, F = d.F, sc = UNIT_SCALE[type] || 1, D = F * sc;
+    var col = Math.floor(t * a.fps) % a.n, p = G.tileCenter(x, y), flip = dir >= 5 && dir <= 7;
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = false;
+    c.translate(p.cx, p.cy + 10 * sc);
+    if (pose === 'dead') { c.rotate(flip ? -1.45 : 1.45); col = 0; } // topples over
+    if (flip) c.scale(-1, 1);
+    c.drawImage(img, col * F, (pose === 'dead' ? d.idle.row : a.row) * F, F, F, -D / 2, -D * 0.958, D, D);
+    c.restore();
+    return true;
+  }
+
   function drawUnit(c, type, x, y, dir, moving, t, pose, alpha) {
+    if (type === 'skeleton') { drawSkeleton(c, x, y, dir, moving, t, pose, alpha); return; }
+    if (STRIPS[type] && drawStrip(c, type, x, y, dir, moving, t, pose, alpha)) return;
+    if (type === 'witch' && moving && !pose && drawWitchWalk(c, x, y, dir, t, alpha)) return;
     var img = sheet(type);
     if (!img || !img.naturalWidth) return;
     var f = img.naturalWidth / 8, rows = img.naturalHeight / f, big = rows >= 24, row;
     if (pose === 'dead') row = big ? 23 : 11;
     else if (pose === 'attack') row = big ? 9 + Math.floor(t * 14) % 10 : 5 + Math.floor(t * 9) % 4;
     else row = !moving ? 0 : big ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
-    var p = G.tileCenter(x, y), s = f * 1.4;
+    var p = G.tileCenter(x, y), s = f * 1.4 * (UNIT_SCALE[type] || 1), lift = 0, lean = 0;
+    /* Witch walk: the sheet's walk rows barely change, so she looked like she was gliding. A tiny hop on each
+       step (two per 4-frame cycle) keeps her feet in step with the ground. No sway: it made her look drunk. */
+    if (type === 'witch' && moving && !pose) lift = Math.abs(Math.sin(t * Math.PI * 4)) * 2;
     c.save();
     if (alpha != null) c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, dir * f, row * f, f, f, p.cx - s / 2, p.cy - s * 0.74, s, s);
+    c.translate(p.cx, p.cy - lift);
+    if (lean) c.rotate(lean);
+    c.drawImage(img, dir * f, row * f, f, f, -s / 2, -s * 0.74, s, s);
     c.restore();
   }
 
   /* Unit sprites load on demand: only types the player has trained (or sends to battle) are downloaded. */
   function sheet(type) {
-    if (imgs[type] || (!defs[type] && type !== 'peasant')) return imgs[type];
+    if (imgs[type] || (!defs[type] && type !== 'peasant' && type !== 'skeleton' && type !== 'witch_walk' && type !== 'swordsman_strip')) return imgs[type];
     var img = new Image();
     img.onload = function () { api.redraw(); };
     img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + type + '.png');
@@ -179,6 +249,8 @@ window.createArmy = function (api) {
     /* ---- used by battles ---- */
     /* Seconds one attack animation takes (matches the frame timing in drawUnit). */
     attackPeriod: function (type) {
+      if (type === 'skeleton') return 8 / 12;
+      if (type === 'swordsMan') { var si = sheet('swordsman_strip'); if (si && si.naturalWidth) return 8 / 12; }
       var img = sheet(type);
       return img && img.naturalWidth && img.naturalHeight / (img.naturalWidth / 8) >= 24 ? 10 / 14 : 4 / 9;
     },
