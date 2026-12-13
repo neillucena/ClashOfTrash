@@ -36,6 +36,8 @@
   var GUILD_HALL_POS = { x: Math.max(4, Math.floor(SIZE / 4)), y: Math.max(4, Math.floor(SIZE / 4)) };  // where the wrecked Guild Hall sits in a new village
   var HP_DEFAULT = 500;                 // fallback hit points only. Every building's real HP, damage, unlock level, limit and build time come from game-config.js (through the catalog)
   var CANNON_RANGE = 8;                 // attack radius of a Cannon, in tiles from its centre
+  var MORTAR_RANGE = 11;                // attack radius of a Mortar, in tiles from its centre
+  var MORTAR_MIN_RANGE = 3;             // a Mortar cannot hit troops closer than this (its blind spot)
   var ARCHER_TOWER_RANGE = 10;           // attack radius of an Archer Tower, in tiles from its centre
   var ARCHER_TOWER_RELOAD_MS = 800;     // time between arrows
   var ARCHER_TOWER_SHOT_H = 95;         // height (canvas px) the arrows leave from: the archer platform at the top
@@ -432,7 +434,7 @@
         '<div class="build-time"></div><div class="price"></div><button type="button" class="btn small primary buy">Buy</button>' +
         (b.wall ? '<button type="button" class="btn small buy-many" data-qty="10">Buy x10</button>' : '');
       el.querySelector('img').dataset.src = b.src; // fetched when the shop is first opened
-      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '') + (b.archerTower ? ' (shoots arrows)' : '') + (b.university ? ' (upgrades ' + b.upgradeUnits.map(function (u) { return army.def(u) ? army.def(u).name : u; }).join(', ') + ')' : '');
+      el.querySelector('.name').textContent = b.name + (b.farm ? ' (+' + FARM_RATE + '/s, tap to collect)' : '') + (b.pop ? ' (+' + b.pop + ' pop)' : '') + (b.wall ? ' (blocks troops)' : '') + (b.train ? ' (trains ' + b.train.name + ')' : '') + (b.troops ? ' (holds ' + b.troops + ' troops)' : '') + (b.goldCap ? ' (+' + b.goldCap.toLocaleString() + ' gold storage)' : '') + (b.cannon ? ' (shoots cannonballs)' : '') + (b.mortar ? ' (lobs splash shells)' : '') + (b.archerTower ? ' (shoots arrows)' : '') + (b.university ? ' (upgrades ' + b.upgradeUnits.map(function (u) { return army.def(u) ? army.def(u).name : u; }).join(', ') + ')' : '');
       el.querySelector('.build-time').textContent = !locked && b.build > 0 ? 'Build time: ' + fmtLeft(b.build * 1000) : '';
       el.querySelector('.price').innerHTML = locked
         ? '<span class="soon">&#128274; Coming soon</span>'
@@ -1422,7 +1424,7 @@
     };
   }
 
-  /* Animation sheets are only fetched once a cannon is actually drawn. */
+  /* Animation sheets are only fetched once a defence is actually drawn. */
   function loadSheet(path) {
     var im = new Image();
     im.onload = queueArtRedraw;
@@ -1431,14 +1433,18 @@
   }
   function isFire(id) { return !!(byId[id] && byId[id].troops); }
 
-  /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
+  /* Cannon and Mortar sheets: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
   var cannonSheet = null;
   var cannonSheet2 = null; // level 2 Cannon sheet (public/images/cannon-anim-2.png): same 4 x 4 layout, 302 x 256 per frame
+  var mortarSheet = null;  // public/images/mortar-anim.png: same 4 x 4 layout
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
+  function isMortar(id) { return !!(byId[id] && byId[id].mortar); }
   function isArcherTower(id) { return !!(byId[id] && byId[id].archerTower); }
   function isBank(id) { return !!(byId[id] && byId[id].bank); }
   /* Attack radius shown in Edit Base for defences that have one (0 = none). */
-  function rangeOf(id) { return isCannon(id) ? CANNON_RANGE : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
+  function rangeOf(id) { return isCannon(id) ? CANNON_RANGE : isMortar(id) ? MORTAR_RANGE : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
+  /* A Mortar's blind spot, shown as a hole in its range circle (0 = no minimum). */
+  function minRangeOf(id) { return isMortar(id) ? MORTAR_MIN_RANGE : 0; }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
   function isFarm(id) { return !!(byId[id] && byId[id].farm); }
   function isGuildHall(id) { return !!(byId[id] && byId[id].guildHall); }
@@ -1572,7 +1578,7 @@
   function isFunctional(b) {
     if (!b) return false;
     if (typeof b.functional === 'boolean') return b.functional;
-    return !!(b.townHall || b.farm || b.house || b.cannon || b.archerTower || b.wall || b.train || b.troops || b.bank || b.university);
+    return !!(b.townHall || b.farm || b.house || b.cannon || b.mortar || b.archerTower || b.wall || b.train || b.troops || b.bank || b.university);
   }
 
   /* Walls are drawn with canvas shapes (public/wall.js) and join up with the walls next to them.
@@ -1600,7 +1606,7 @@
   /* The level 2 wall art decodes after the page loads: repaint the village once it is ready. */
   window.Wall.onReady = function () { drawBuildings(); };
 
-  /* pose (cannons only): { dir: sheet row, frame: sheet column } */
+  /* pose (Cannons and Mortars): { dir: sheet row, frame: sheet column } */
   function drawSprite(c, id, x, y, alpha, pose, lvl) {
     if (isWall(id)) { drawWall(c, x, y, alpha, null, lvl); return; }
     var key = artKey(id, lvl), img = getArt(key), sx = 0, sy = 0;
@@ -1612,6 +1618,9 @@
         sheet = cannonSheet;
       }
       if (pose && sheet.complete && sheet.naturalWidth) { img = sheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
+    } else if (isMortar(id)) {
+      if (!mortarSheet) mortarSheet = loadSheet('/images/mortar-anim.png');
+      if (pose && mortarSheet.complete && mortarSheet.naturalWidth) { img = mortarSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
     }
     if (!img || !img.complete || !img.naturalWidth) return;
     var o = spriteOrigin(x, y, key), k = scaleOf(id);
@@ -2054,7 +2063,7 @@
     return v;
   }
   function maxHp(id, lvl) { return statAt(id, lvl, 'hp') || HP_DEFAULT; }
-  /* Damage: per second for halls and lodges/towers that shoot, per shot for Cannons and Archer Towers. */
+  /* Damage: per second for halls and lodges/towers that shoot, per shot for Cannons, Mortars and Archer Towers. */
   function damageOf(id, lvl) { return statAt(id, lvl, 'damage') || 0; }
   function hpOf(b) { var m = maxHp(b.id, b.lvl); return b.hp == null ? m : Math.max(0, Math.min(m, b.hp)); }
 
@@ -2157,7 +2166,7 @@
           row('Hit points', maxHp(b.id, lv), u.hp) +
           (isFarm(b.id) ? row('Grains per second', farmRateAt(lv), farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv), farmCapAt(lv + 1)) : '') +
           (isBank(b.id) ? row('Gold storage', stat('goldCap'), u.goldCap || stat('goldCap')) : '') +
-          (dmg || nextDmg ? row(isCannon(b.id) || isArcherTower(b.id) ? 'Damage per shot' : 'Damage per second', dmg, nextDmg) : '') +
+          (dmg || nextDmg ? row(isCannon(b.id) || isMortar(b.id) || isArcherTower(b.id) ? 'Damage per shot' : 'Damage per second', dmg, nextDmg) : '') +
           (d.house ? row('Population', stat('pop'), u.pop || stat('pop')) : '') +
           (isFire(b.id) ? row('Troops held', troopsOf(b), u.troops || troopsOf(b)) : '') +
           (d.guildHall ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity || statAt(b.id, lv, 'troopCapacity') || 10) : '') +
@@ -2301,8 +2310,8 @@
   /* The blue "Lv N" pill floating over a Town Hall / Guild Hall that can be upgraded (grey while you cannot afford it yet). */
   function upgradeBadgeRect(b) {
     if (isWall(b.id) || editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null; // walls have their own popup (tap a wall)
-    var fu = isFarm(b.id) || isBank(b.id) || byId[b.id].house || isFire(b.id) || isCannon(b.id) || isArcherTower(b.id) ? nextUpgrade(b) : null;
-    if (fu && townHallLevel() < (fu.needTownHall || 1)) return null; // a Farm's, House's, Bonfire's, Cannon's or tower's upgrade pill stays hidden until the Town Hall is high enough
+    var fu = isFarm(b.id) || isBank(b.id) || byId[b.id].house || isFire(b.id) || isCannon(b.id) || isMortar(b.id) || isArcherTower(b.id) ? nextUpgrade(b) : null;
+    if (fu && townHallLevel() < (fu.needTownHall || 1)) return null; // a Farm's, House's, Bonfire's, Cannon's, Mortar's or tower's upgrade pill stays hidden until the Town Hall is high enough
     var ak = artKey(b.id, lvlOf(b));
     var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
@@ -2734,14 +2743,17 @@
     c.restore();
   }
 
-  /* Attack radius of a Cannon anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen. */
+  /* Attack radius of a defence anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen.
+     A Mortar also shows its blind spot as a hole in the middle of the ring. */
   function drawRange(c, id, x, y) {
     var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = rangeOf(id) * Math.SQRT2;
+    var inner = minRangeOf(id) * Math.SQRT2;
     c.save();
     c.beginPath();
     c.ellipse(p.cx, p.cy, r * TW / 2, r * TH / 2, 0, 0, Math.PI * 2);
+    if (inner > 0) c.ellipse(p.cx, p.cy, inner * TW / 2, inner * TH / 2, 0, 0, Math.PI * 2);
     c.fillStyle = 'rgba(255,90,60,0.10)';
-    c.fill();
+    c.fill('evenodd');
     c.setLineDash([10, 7]);
     c.strokeStyle = 'rgba(255,225,200,0.9)';
     c.lineWidth = 2.5;
@@ -3548,8 +3560,9 @@
       if (hp < max) html += row('HP left', hp);
       if (isFarm(b.id)) html += row('Grains / sec', farmRateAt(lv), u && farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv), u && farmCapAt(lv + 1));
       if (isBank(b.id)) html += row('Gold storage', statAt(b.id, lv, 'goldCap') || d.goldCap, u && u.goldCap);
-      if (damageOf(b.id, lv)) html += row(isCannon(b.id) || isArcherTower(b.id) ? 'Damage / shot' : 'Damage / sec', damageOf(b.id, lv), u && u.damage);
+      if (damageOf(b.id, lv)) html += row(isCannon(b.id) || isMortar(b.id) || isArcherTower(b.id) ? 'Damage / shot' : 'Damage / sec', damageOf(b.id, lv), u && u.damage);
       if (rangeOf(b.id)) html += row('Range (tiles)', rangeOf(b.id));
+      if (minRangeOf(b.id)) html += row('Blind spot (tiles)', minRangeOf(b.id));
       if (d.house) html += row('Population', statAt(b.id, lv, 'pop') || d.pop, u && u.pop);
       if (isFire(b.id)) html += row('Troops held', troopsOf(b), u && u.troops);
       if (d.guildHall) html += row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u && u.troopCapacity);
@@ -4006,7 +4019,7 @@
     r.raids.forEach(function (x) { lines.push(x.name + (x.army ? ' (' + x.army + ')' : '') + ': ' + x.pct + '% destroyed, ' + x.stars + (x.stars === 1 ? ' star' : ' stars')); });
     lines.push('Lost: ' + r.gold.toLocaleString() + ' gold, ' + r.grains.toLocaleString() + ' grains');
     lines.push('Trophies: ' + (r.trophies >= 0 ? '+' : '') + r.trophies);
-    lines.push('Build more cannons, towers and walls to hold them off.');
+    lines.push('Build more cannons, mortars, towers and walls to hold them off.');
     lines.forEach(function (t) { var p = document.createElement('div'); p.textContent = t; p.style.marginTop = '4px'; body.appendChild(p); });
     var ok = document.createElement('button');
     ok.textContent = 'OK';
@@ -4142,6 +4155,12 @@
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var CANNON_MUZZLE_2 = [[228, 118], [76, 118], [224, 82], [76, 90]]; // same for the level 2 sheet (its barrel is a bit longer)
+  /* Mortar: slow, long-range lobs with a blind spot and a splash where the shell lands. */
+  var MORTAR_RELOAD_MS = 3200; // time between shells
+  var MORTAR_FUSE_MS = 420, MORTAR_FLASH_MS = 240, MORTAR_SMOKE_MS = 650, MORTAR_FLIGHT_MS = 760;
+  var MORTAR_SPLASH = 1.5;    // tiles from the landing spot that take the shell damage
+  var MORTAR_ARC = 115;       // screen px the shell rises above a straight line
+  var MORTAR_MUZZLE = [[152, 78], [102, 78], [148, 74], [102, 76]]; // barrel mouth in each sheet row (art pixels)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5, sagebloom: 3 }; // attack range in tiles (everyone else is melee, 1.5)
   /* Witch skill, Summon Skeletons: she raises SKEL_COUNT skeletons beside her when the fight starts and again
      every time ALL of her skeletons are dead (only while she is alive). They rise out of the ground for
@@ -4297,6 +4316,7 @@
     var lodge = find(function (b) { return b.train && b.train.building === 'Archery Lodge'; });
     var rax = find(function (b) { return b.train && b.train.building === 'Barracks'; });
     var cannon = find(function (b) { return b.cannon; });
+    var mortar = find(function (b) { return b.mortar; });
     var archerTower = find(function (b) { return b.archerTower; });
     var wall = find(function (b) { return b.wall; });
     var bonfire = find(function (b) { return b.troops > 0; }); // the Bonfire building (bonfire.png)
@@ -4381,8 +4401,10 @@
     }
 
     for (var c = 0; c < numCannons; c++) putQuarter(cannon, spin + c, 4, 7, 80);
+    var numMortars = tier <= 3 ? 0 : tier <= 7 ? 1 : 2; // long-range splash defences from rank 4
+    for (var mo = 0; mo < numMortars; mo++) putQuarter(mortar, spin + 1 + mo * 2, 5, 8, 80);
     var numArcherTowers = tier <= 2 ? 1 : 2; // the most a player can own
-    for (var at = 0; at < numArcherTowers; at++) putQuarter(archerTower, spin + 1 + at * 2, 4, 8, 80);
+    for (var at = 0; at < numArcherTowers; at++) putQuarter(archerTower, spin + 2 + at * 2, 4, 8, 80);
     for (var tw = 0; tw < numTowers; tw++) putQuarter(tower, spin + 2 + tw, 5, 9, 80);
     for (var ld = 0; ld < numLodges; ld++) putQuarter(lodge, spin + 3 + ld, 5, 9, 80);
     putNear(rax, 6, 11, 80);
@@ -4552,7 +4574,7 @@
         var max = Math.round(maxHp(b.id, b.lvl) * mul);
         return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl) * mul, fxT: 0,
           upgrading: !!b.upgrading, upgradeEnd: b.upEnd || 0, // an upgrading building is out of action: it does not shoot
-          cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+          cannon: isCannon(b.id), mortar: isMortar(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
     };
@@ -4897,6 +4919,34 @@
     }
   }
 
+  /* Mortar: like the Cannon, but it cannot hit troops in its blind spot and its shell lands where the
+     target stood, splashing every attacker near the impact point. */
+  function mortarStep(d, units, now) {
+    var cx = d.x + midOf(d), cy = d.y + midOf(d);
+    var inRange = function (u) {
+      if (u.hp <= 0) return false;
+      var q = Math.hypot(u.x - cx, u.y - cy);
+      return q <= MORTAR_RANGE && q >= MORTAR_MIN_RANGE;
+    };
+    if (!d.aim || !inRange(d.aim)) {
+      var bd = 1e9;
+      d.aim = null;
+      units.forEach(function (u) {
+        if (!inRange(u)) return;
+        var dist = Math.hypot(u.x - cx, u.y - cy);
+        if (dist < bd) { bd = dist; d.aim = u; }
+      });
+    }
+    if (!d.aim) { d.fired = true; return; } // nothing in range: put the fuse out
+    d.dir = cannonDir(d, d.aim);
+    if (d.fired && now - d.shotAt >= MORTAR_RELOAD_MS) { d.shotAt = now; d.fired = false; }
+    if (!d.fired && now - d.shotAt >= MORTAR_FUSE_MS) {
+      d.fired = true;
+      battle.shells.push({ kind: 'mortar', from: d, dir: d.dir, to: { x: d.aim.x, y: d.aim.y }, t: now });
+      window.Sfx.play('cannon');
+    }
+  }
+
   /* Archer Tower: keeps one target while it is alive and in range, and fires an arrow (the Archer's arrow
      art and sound) every ARCHER_TOWER_RELOAD_MS. */
   function archerTowerStep(d, units, now) {
@@ -4919,13 +4969,26 @@
     if (u.hp <= 0) { u.hp = 0; if (!u.diedAt) u.diedAt = now; }
   }
 
-  /* Cannonballs follow their target and do their damage when they arrive. */
+  /* Cannonballs follow their target and do their damage when they arrive. Mortar shells land where the
+     target stood and hit every attacker inside MORTAR_SPLASH. */
   function shellStep(now) {
     battle.shells = battle.shells.filter(function (s) {
-      if (now - s.t < CANNON_FLIGHT_MS) return true;
+      var flight = s.kind === 'mortar' ? MORTAR_FLIGHT_MS : CANNON_FLIGHT_MS;
+      if (now - s.t < flight) return true;
+      var dmg = damageOf(s.from.id, s.from.lvl); // one shot, from game-config.js
+      if (s.kind === 'mortar') {
+        battle.units.forEach(function (u) {
+          if (u.hp <= 0 || Math.hypot(u.x - s.to.x, u.y - s.to.y) > MORTAR_SPLASH) return;
+          u.hp -= dmg;
+          if (u.hp <= 0) { u.hp = 0; u.diedAt = now; }
+          battle.fx.push({ k: 'spark', b: { x: u.x, y: u.y, h: 30 }, t: now });
+        });
+        battle.fx.push({ k: 'mortar_boom', b: { x: s.to.x, y: s.to.y }, t: now, life: 620 });
+        return false;
+      }
       var u = s.to;
       if (u.hp > 0) {
-        u.hp -= damageOf(s.from.id, s.from.lvl); // damage of one cannonball, from game-config.js
+        u.hp -= dmg;
         if (u.hp <= 0) u.diedAt = now;
         battle.fx.push({ k: 'spark', b: { x: u.x, y: u.y, h: 30 }, t: now });
       }
@@ -4943,10 +5006,44 @@
     return { dir: d.dir, frame: frame };
   }
 
+  function mortarPose(d) {
+    var age = Date.now() - d.shotAt, frame = 0;
+    if (!battle.over && d.shotAt) {
+      if (age < MORTAR_FUSE_MS) frame = d.fired ? 0 : 1;
+      else if (d.fired && age < MORTAR_FUSE_MS + MORTAR_FLASH_MS) frame = 2;
+      else if (d.fired && age < MORTAR_FUSE_MS + MORTAR_FLASH_MS + MORTAR_SMOKE_MS) frame = 3;
+    }
+    return { dir: d.dir, frame: frame };
+  }
+
   function drawShells(c) {
     if (battle.over) return;
     var now = Date.now();
     battle.shells.forEach(function (s) {
+      if (s.kind === 'mortar') {
+        var mk = Math.min(1, (now - s.t) / MORTAR_FLIGHT_MS);
+        var mo = spriteOrigin(s.from.x, s.from.y, s.from.id), mm = MORTAR_MUZZLE[s.dir];
+        var ms = scaleOf(s.from.id);
+        var sax = mo.x + mm[0] * ms, say = mo.y + mm[1] * ms;
+        var mp = G.tileCenter(s.to.x, s.to.y), mty = mp.cy - 12;
+        var mx = sax + (mp.cx - sax) * mk;
+        var my = say + (mty - say) * mk - Math.sin(mk * Math.PI) * MORTAR_ARC;
+        // shadow on the ground, growing as the shell comes down
+        c.save();
+        c.fillStyle = 'rgba(0,0,0,' + (0.08 + 0.22 * mk) + ')';
+        c.beginPath();
+        c.ellipse(sax + (mp.cx - sax) * mk, mp.cy - 3, 5 + 9 * mk, 2.5 + 4.5 * mk, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(mx, my, 6.5, 0, Math.PI * 2);
+        c.fillStyle = '#2b2b30';
+        c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.55)';
+        c.lineWidth = 1.4;
+        c.stroke();
+        c.restore();
+        return;
+      }
       var k = Math.min(1, (now - s.t) / CANNON_FLIGHT_MS);
       var o = spriteOrigin(s.from.x, s.from.y, s.from.id), m = (lvlOf(s.from) >= 2 ? CANNON_MUZZLE_2 : CANNON_MUZZLE)[s.dir];
       var ax = o.x + m[0] * scaleOf(s.from.id), ay = o.y + m[1] * scaleOf(s.from.id);
@@ -5108,8 +5205,9 @@
     healStep(guildUnits(), now);              // ... and donated / bot ones inside the defender's Guild Hall
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
-      if (d.upgrading) return; // being upgraded: Cannons, towers and halls do not fire until the upgrade is done
+      if (d.upgrading) return; // being upgraded: Cannons, Mortars, towers and halls do not fire until the upgrade is done
       if (d.cannon) { cannonStep(d, liveUnits, now); return; }
+      if (d.mortar) { mortarStep(d, liveUnits, now); return; }
       if (d.archer) { archerTowerStep(d, liveUnits, now); return; }
       if (!d.dps) return;
       var best = null, bd = 1e9;
@@ -5220,7 +5318,7 @@
       if (b.hp > 0) list.push({ x: b.x + midOf(b), y: b.y + midOf(b), draw: function (c) {
         var shake = Date.now() - (b.hitT || 0) < 150;
         if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
-        drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : null, b.lvl);
+        drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : b.mortar ? mortarPose(b) : null, b.lvl);
         if (shake) c.restore();
       } });
     });
@@ -5288,6 +5386,34 @@
           ctx.lineTo(sp.cx + Math.cos(ang) * r, sp.cy - f.b.h + Math.sin(ang) * r);
         }
         ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (f.k === 'mortar_boom') { // where a Mortar shell lands: flash, dust ring and smoke puffs
+        var mb = G.tileCenter(f.b.x, f.b.y), bAge = Math.min(1, (nowD - f.t) / (f.life || 620)), gy = mb.cy - 8;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - bAge);
+        ctx.strokeStyle = 'rgba(255,226,176,0.9)';
+        ctx.lineWidth = 3 + 4 * (1 - bAge);
+        ctx.beginPath();
+        ctx.ellipse(mb.cx, gy, 8 + bAge * 62, 4 + bAge * 30, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (bAge < 0.5) {
+          var mg = ctx.createRadialGradient(mb.cx, gy - 6, 1, mb.cx, gy - 6, 40);
+          mg.addColorStop(0, 'rgba(255,255,220,' + (0.95 * (1 - bAge / 0.5)) + ')');
+          mg.addColorStop(0.45, 'rgba(255,180,70,' + (0.65 * (1 - bAge / 0.5)) + ')');
+          mg.addColorStop(1, 'rgba(255,120,40,0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(mb.cx, gy - 6, 40, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = Math.max(0, 0.55 * (1 - bAge));
+        ctx.fillStyle = '#d9d2c4';
+        for (var mi = 0; mi < 6; mi++) {
+          var ma = mi * Math.PI / 3 + 0.35, mr = 8 + bAge * 38;
+          ctx.beginPath();
+          ctx.arc(mb.cx + Math.cos(ma) * mr, gy - 10 - bAge * (18 + (mi % 3) * 8) + Math.sin(ma) * 8, 7 + bAge * 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
         return;
       }
@@ -5543,7 +5669,7 @@
         var max = maxHp(b.id, b.lvl);
         return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl), fxT: 0,
           upgrading: !!b.upgrading, upgradeEnd: b.upEnd || 0,
-          cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
+          cannon: isCannon(b.id), mortar: isMortar(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
     };

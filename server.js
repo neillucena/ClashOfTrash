@@ -140,6 +140,11 @@ const BONFIRE_TROOPS = 5;
 /* Cannon: defends the base by aiming and firing at attacking troops (HP and damage: game-config.js). */
 const CANNON = 'cannon.png';
 
+/* Mortar: 3 x 3 long-range defence that lobs exploding shells. Its animation sheet (public/images/mortar-anim.png)
+   uses the same 4 x 4 layout as the Cannon: columns idle, aim, fire, smoke; rows the four facing directions.
+   Range, blind spot, reload and splash: MORTAR_* in public/game.js. */
+const MORTAR = 'mortar.png';
+
 /* Archer Tower: 2 x 2 defence that shoots arrows at attacking troops (HP and damage: game-config.js; range and reload: ARCHER_TOWER_* in public/game.js). */
 const ARCHER_TOWER = 'archer-tower.png';
 
@@ -242,7 +247,7 @@ function buildCatalog() {
     .sort((a, b) => num(a) - num(b) || a.localeCompare(b));
   return files.map((file, i) => ({
     id: file,
-    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === ARCHER_TOWER ? 'Archer Tower' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : file === BANK ? 'Bank' : TRAIN[file] ? TRAIN[file].building : file === MAGIC_UNI ? 'Magical University' : file === KNIGHT_UNI ? 'Knights University' : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
+    name: file === WALL ? 'Wall' : file === CANNON ? 'Cannon' : file === MORTAR ? 'Mortar' : file === ARCHER_TOWER ? 'Archer Tower' : file === BONFIRE ? 'Bonfire' : file === BUILDER_HUT ? "Builder's Hut" : file === BANK ? 'Bank' : TRAIN[file] ? TRAIN[file].building : file === MAGIC_UNI ? 'Magical University' : file === KNIGHT_UNI ? 'Knights University' : file === TOWN_HALL ? 'Town Hall' : file === FARM ? 'Farm' : file === HOUSE ? 'House' : file === GUILD_HALL ? 'Guild Hall' : 'Building ' + (num(file) || i + 1),
     price: priceOf(num(file) || i + 1), // replaced from prices.js below
     townHall: file === TOWN_HALL,
     farm: file === FARM,
@@ -253,6 +258,7 @@ function buildCatalog() {
     goldCap: file === BANK ? BANK_GOLD : 0, // gold storage this building adds once it is finished
     repair: null, // cost to fix the wrecked Guild Hall, set from game-config.js below
     cannon: file === CANNON,
+    mortar: file === MORTAR,
     archerTower: file === ARCHER_TOWER,
     wall: file === WALL,
     size: file === WALL ? 1 : (file === CANNON || file === ARCHER_TOWER || file === BUILDER_HUT) ? 2 : 3, // footprint in tiles per side
@@ -266,7 +272,7 @@ function buildCatalog() {
     upgradeUnits: UNIVERSITIES[file] ? UNIVERSITIES[file].units : null,
     // A building is functional when it does something for the village. The rest are art only:
     // the Shop lists them as "Coming soon" and they cannot be bought (see public/game.js).
-    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || file === BANK || file === ARCHER_TOWER || TRAIN[file] || UNIVERSITIES[file]),
+    functional: !!(file === TOWN_HALL || file === FARM || file === HOUSE || file === CANNON || file === MORTAR || file === BONFIRE || file === WALL || file === GUILD_HALL || file === BUILDER_HUT || file === BANK || file === ARCHER_TOWER || TRAIN[file] || UNIVERSITIES[file]),
     src: withVer('/images/buildings/' + encodeURIComponent(file), path.join(buildingsDir, file))
   }));
 }
@@ -284,7 +290,7 @@ function setting(name, field) {
   return D[field];
 }
 
-/* Town Hall / Guild Hall / Wall / Farm / Cannon / Archer Tower upgrades: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry. */
+/* Town Hall / Guild Hall / Wall / Farm / Cannon / Mortar / Archer Tower upgrades: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry. */
 function upgradesOf(name) {
   const out = [];
   const list = (B[name] && B[name].upgrades) || [];
@@ -309,7 +315,7 @@ CATALOG.forEach((b) => {
   b.needGuildHall = setting(b.name, 'needGuildHall');
   b.maxOwned = setting(b.name, 'maxOwned');
   b.build = b.townHall ? 0 : setting(b.name, 'buildSeconds');
-  b.upgrades = b.townHall || b.guildHall || b.wall || b.farm || b.bank || b.house || b.troops > 0 || b.cannon || b.archerTower ? upgradesOf(b.name) : [];
+  b.upgrades = b.townHall || b.guildHall || b.wall || b.farm || b.bank || b.house || b.troops > 0 || b.cannon || b.mortar || b.archerTower ? upgradesOf(b.name) : [];
   b.troopCapacity = b.guildHall ? (amount(B[b.name] && B[b.name].troopCapacity) && B[b.name].troopCapacity > 0 ? B[b.name].troopCapacity : 10) : 0; // guild troops the Guild Hall holds at level 1
   if (b.guildHall) { // the Guild Hall is repaired, never bought: its price is the repair price
     const p = B[b.name] || {};
