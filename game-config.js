@@ -72,7 +72,7 @@ module.exports = {
      *   heal.tiles         the heal covers a square of tiles x tiles centred on her (10 = 10x10)
      * A pulse heals every wounded ally in the square at once (not herself), then waits everySeconds. */
     'Sagebloom': { hp: 450, attack: 6, attackSpeed: 1.5,
-      heal: { percent: 10, everySeconds: 4, tiles: 10 },
+      heal: { percent: 15, everySeconds: 4, tiles: 10 },
       upgrades: [ { gold: 1600, seconds: 300 }, { gold: 3500, seconds: 1000 }, { gold: 4000, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
   },
 

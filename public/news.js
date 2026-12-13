@@ -8,7 +8,7 @@
       id: '2026-12-13-d', date: 'December 13, 2026', title: 'New troop: Sagebloom the healer',
       items: [
         'New building: the Church (player level 22). Train Sagebloom there for 800 gold. She takes 10 population.',
-        'Sagebloom heals allies: every 5 seconds she restores 10% of the max HP of every wounded ally within 7x7 tiles of her. She does not heal herself.',
+        'Sagebloom heals allies: every 4 seconds she restores 15% of the max HP of every wounded ally within 10x10 tiles of her. She does not heal herself.',
         'She also fights, but only for low damage: she shoots a green bolt from 3 tiles away at buildings and enemy defenders.',
         'Level her up at the Magical University, like the Mage, Witch and Frozen Franky.',
         'Healing has its own sound, a green pulse on the ground and a green plus over every healed troop.',
