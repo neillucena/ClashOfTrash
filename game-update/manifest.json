@@ -1,6 +1,6 @@
 {
- "version": "823f8dbe",
- "title": "Balance update: troops, upgrades and halls",
+ "version": "4f98d0cd",
+ "title": "Witch skill: Summon Skeletons",
  "files": {
   "admin.css": {
    "sha256": "e329ad7727a543dd65b74ed1351face955dc4564709414d1f206c95f2c746568",
@@ -19,8 +19,8 @@
    "size": 3143
   },
   "api/buildings.json": {
-   "sha256": "64ac8c4fbfebc4d4c1516ec7eb49735dc0e3c0ff655947abc0a8678c304263d5",
-   "size": 43646
+   "sha256": "9655fcfbb6a89d09bc7ae39bef6812b2be43106934dda3bef65b634197935a3f",
+   "size": 43822
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -35,8 +35,8 @@
    "size": 742326
   },
   "army.js": {
-   "sha256": "526cf6970f25c1478f52604c97081561bd833261d91c85f36d1a4fcae1cbaae5",
-   "size": 10449
+   "sha256": "ec0bf1ba8c25bb3f545cb7023dd9be4be16bf9445b65efcb5ae82935618148d1",
+   "size": 11295
   },
   "auth.js": {
    "sha256": "2dea76f23769187f51af3981a036231ecad90ea999132d2ca15bf2b8b4b72460",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "fea8e0b23745069911771e8e95a3f1122843b5bf185ce54ee82f5547d99ce5ea",
-   "size": 2158
+   "sha256": "50bf7b0f4f69d979b49c7d9132d86faff252ead97e717aae7a5553d182090692",
+   "size": 2200
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 70204
   },
   "game.js": {
-   "sha256": "98976690e6772ecc28bcc1ef0b9e8838cd3a21f80186ed07ee96fcb13479055e",
-   "size": 275386
+   "sha256": "f0e8ff9d75c9236bfcc6d24fb20d06a48be57ece87c2dcfdf595bf2db87134ec",
+   "size": 275608
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -534,8 +534,12 @@
    "sha256": "ac894cdd6ff94397b976993eb152a78cfd8cb3d25f7ebc13c93b6da45809592a",
    "size": 102561
   },
+  "images/units/witch_walk.png": {
+   "sha256": "cdb58af98a2648eb440110a92fceb81e9d7e0574a9e219c395d8eaedc19c0a63",
+   "size": 67858
+  },
   "index.html": {
-   "sha256": "2486f6157d627f68c00a50c8edf440ed4f4aa6984a0ca02ad94792c572c9a7b6",
+   "sha256": "3881830790332b94240c4fd8a272c8e86bb9ac175c68b587b5828a06a0ef2088",
    "size": 28915
   },
   "leaderboard.js": {
@@ -551,8 +555,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "827f0231d91d31c53b36555e1e927b2c25dd9b014b9301fa799c9da567e37284",
-   "size": 14350
+   "sha256": "82d59188581bd0b12babe6d4a077a112093d7eeac698b73f77f6ceaf5a994d49",
+   "size": 15226
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -639,7 +643,7 @@
    "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "c4fb2f1fe26e8f7e775bbb784a57c841cf4e35e51c40fd64d121cecb127fdd66",
+   "sha256": "d30137172d417f3e4fc4a0b6199fd66d2006c0b84c802927e9130d6687e7e998",
    "size": 23
   }
  }

@@ -4982,15 +4982,18 @@
   }
 
   /* Raise the Witch's skeletons on open tiles around her. Stats come from game-config.js (troops > Witch > summon). */
-  function skelCfg() {
-    var s = (army.def('witch') || {}).summon || {};
-    return {
+  function skelCfg(lv) {
+    var s = (army.def('witch') || {}).summon || {}, L = (s.levels || [])[(lv || 1) - 1];
+    var base = {
       count: s.count || SKEL_COUNT, hp: s.hp || SKEL_HP, attack: s.attack || SKEL_HIT, attackSpeed: s.attackSpeed || SKEL_EVERY,
-      riseMs: s.riseSeconds >= 0 ? s.riseSeconds * 1000 : SKEL_RISE_MS, resummonMs: s.resummonSeconds >= 0 ? s.resummonSeconds * 1000 : SKEL_RESUMMON_MS
+      riseMs: s.riseSeconds >= 0 ? s.riseSeconds * 1000 : SKEL_RISE_MS, resummonMs: s.resummonSeconds >= 0 ? s.resummonSeconds * 1000 : SKEL_RESUMMON_MS,
+      bonus: 1 + UNIT_LEVEL_BONUS * ((lv || 1) - 1)
     };
+    if (L) { base.count = L.count; base.hp = L.hp; base.attack = L.attack; base.bonus = 1; } // explicit level entry: no extra bonus
+    return base;
   }
   function raiseSkeletons(w, now) {
-    var sk = skelCfg(), g = battleGrid(), mul = 1 + UNIT_LEVEL_BONUS * ((w.lv || 1) - 1), out = [];
+    var sk = skelCfg(w.lv), g = battleGrid(), mul = sk.bonus, out = [];
     var spd = (army.def('swordsMan') || {}).speed || 2; // as fast as a Swordsman
     for (var i = 0; i < sk.count; i++) {
       var ang = 0.6 + i * (Math.PI * 2 / sk.count), sx = Math.round(w.x + Math.cos(ang) * 1.6), sy = Math.round(w.y + Math.sin(ang) * 1.6);
@@ -5012,7 +5015,7 @@
       if (w.type !== 'witch' || w.hp <= 0) return;
       var minions = w.minions || (w.minions = []);
       if (minions.some(function (m) { return m.hp > 0; })) { w.resummonAt = 0; return; }
-      if (!w.resummonAt) w.resummonAt = now + (minions.length ? skelCfg().resummonMs : 0); // the first batch comes out at once
+      if (!w.resummonAt) w.resummonAt = now + (minions.length ? skelCfg(w.lv).resummonMs : 0); // the first batch comes out at once
       if (now < w.resummonAt) return;
       w.resummonAt = 0;
       w.minions = raiseSkeletons(w, now);
