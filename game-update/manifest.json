@@ -1,5 +1,5 @@
 {
- "version": "db674dad",
+ "version": "e053f6b4",
  "title": "New troop: Sagebloom the healer",
  "files": {
   "admin.css": {
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "9fe4f8068bf0cdffba169209421df49e2f289dd388c856cef60f2bdf8cdfef25",
-   "size": 43550
+   "sha256": "6d335b739283f9e1a26044469ea73a2bc7da0a0d5a0f6c3bc431b39b20fd83bb",
+   "size": 43551
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -635,7 +635,7 @@
    "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "ebe1a9ba582f6b4ec9cb35d9ba0b62207690e080f97374dc981e1a635aa6c281",
+   "sha256": "3b8bbbc7d3d8d3c872acac879f5f73b4517173c48f7506c288440f3b645b0a66",
    "size": 23
   }
  }
