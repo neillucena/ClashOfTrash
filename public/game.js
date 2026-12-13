@@ -4968,6 +4968,9 @@
           for (var wi = 0; open && wi < open.length && !gate; wi++) gate = wallBuildingAt(open[wi].x, open[wi].y);
           if (gate) { u.target = t = gate; route = bfs(g, from, near(gate)); }
         }
+        /* Between two tiles the rounded tile can already be in reach while the troop itself is not: step onto it,
+           or it would get an empty route every frame and stand there for the rest of the battle. */
+        if (route && !route.length) route = [from];
         u.path = route || [{ x: t.x + 1, y: t.y + 1 }]; // last resort: a real tile inside the footprint
       }
       var left = u.speed * dt;
