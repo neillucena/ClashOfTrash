@@ -296,10 +296,10 @@ body.chat-open .chat { transform: none; }
   position: absolute;
   left: 100%;
   top: 50%;
-  transform: translateY(-50%);
+  transform: none;                 /* keep transforms free for the press effect */
   width: 46px;
   height: 74px;
-  margin-left: -3px;
+  margin: -37px 0 0 -3px;          /* centre it without translateY, so :active can't move it out from under the pointer */
   padding: 0 0 4px;
   border-radius: 0 14px 14px 0;
   flex-direction: column;
