@@ -1,5 +1,5 @@
 {
- "version": "74da26d5",
+ "version": "7d8884e2",
  "title": "Stronger bot bases and raids",
  "files": {
   "admin.css": {
@@ -71,8 +71,8 @@
    "size": 65513
   },
   "game.js": {
-   "sha256": "e46ffe0016c3eebe5ba86391ec5f6d5cd366706be55e23c77ea4777a49073b49",
-   "size": 267368
+   "sha256": "76eb4993e02679ca5350bf3f7a238c134039ce23d827d620b34f9149e98d6b69",
+   "size": 269094
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -527,8 +527,8 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "01e48226fc987005c1551ce888fa725fdd13d44e51ab65e225ca01ea86b16ee0",
-   "size": 28280
+   "sha256": "95e55d6ea0d7e63b901f1c98e776dda871eec5f4e1eb3bcf489bda32f1e849c4",
+   "size": 28373
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
@@ -627,7 +627,7 @@
    "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "b452047188fbdeb51ecda116feea0922d2a1ed2077783ff01de0ea6969c2a386",
+   "sha256": "3df1466f5c8628b51379481ef1e881907b666063a3acb09fd5d18642ec6dbc20",
    "size": 23
   }
  }
