@@ -2080,27 +2080,39 @@
     upgradeEl.addEventListener('pointerdown', function (e) { if (e.target === upgradeEl) closeUpgrade(); });
     var card = document.createElement('div');
     card.style.cssText = 'max-width:340px;width:100%;background:#2b2118;color:#fff;border:3px solid #f2c14e;border-radius:14px;padding:18px;font-family:' + FONT + ';';
+    card.style.maxHeight = '100%'; card.style.overflowY = 'auto'; // short phone screens can scroll
+    /* One line of the stats table: the value now and the value at the next level (green when it changes). */
     function row(label, from, to) {
-      return '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>' + label + '</span><span>' + from + ' \u2192 <b style="color:#9fe87a">' + to + '</b></span></div>';
+      var cell = 'padding:5px 0 5px 8px;text-align:right;border-top:1px solid #4a3b2c;';
+      return '<tr><td style="padding:5px 0;border-top:1px solid #4a3b2c">' + label + '</td><td style="' + cell + '">' + from.toLocaleString() + '</td>' +
+        '<td style="' + cell + (to !== from ? 'color:#9fe87a;font-weight:bold' : '') + '">' + to.toLocaleString() + '</td></tr>';
     }
+    function line(label, value) { return '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>' + label + '</span><span>' + value + '</span></div>'; }
+    function stat(field) { return statAt(b.id, lv, field) || d[field]; }
+    var dmg = damageOf(b.id, lv), nextDmg = u.damage != null ? u.damage : dmg;
     var unlocks = !(d.townHall || d.guildHall) ? [] : catalog.filter(function (c) { return c.functional && (d.townHall ? c.needTownHall === lv + 1 : c.needGuildHall === lv + 1); })
       .map(function (c) { return c.name; });
     if (d.townHall) catalog.forEach(function (c) { // wall upgrades that this Town Hall level opens
       (c.wall && c.upgrades || []).forEach(function (wu, i) { if (wu.needTownHall === lv + 1) unlocks.push('Level ' + (i + 2) + ' ' + c.name + 's'); });
     });
     card.innerHTML =
-      '<div style="font-size:22px;color:#f2c14e;text-align:center">Upgrade ' + d.name + '</div>' +
-      '<div style="text-align:center;margin:4px 0 10px;font-size:16px">Level ' + lv + ' \u2192 <b style="color:#9fe87a">Level ' + (lv + 1) + '</b></div>' +
+      '<div style="font-size:22px;color:#f2c14e;text-align:center">' + d.name + '</div>' +
+      '<div style="text-align:center;margin:4px 0 10px;font-size:16px">Level ' + lv + '</div>' +
       '<div style="font-size:15px;line-height:1.5">' +
-        row('Hit points', maxHp(b.id, lv).toLocaleString(), u.hp.toLocaleString()) +
-        (isFarm(b.id) ? row('Grains per second', farmRateAt(lv), farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv).toLocaleString(), farmCapAt(lv + 1).toLocaleString()) : '') +
-        (isBank(b.id) ? row('Gold storage', (statAt(b.id, lv, 'goldCap') || d.goldCap).toLocaleString(), (u.goldCap || statAt(b.id, lv, 'goldCap') || d.goldCap).toLocaleString()) : '') +
-        ((u.damage || damageOf(b.id, lv)) ? row('Damage', damageOf(b.id, lv), u.damage) : '') +
-        (u.pop ? row('Population', statAt(b.id, lv, 'pop') || d.pop, u.pop) : '') +
-        (u.troops ? row('Troops held', troopsOf(b), u.troops) : '') +
-        (u.troopCapacity ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity) : '') +
-        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Time</span><span>' + (u.seconds > 0 ? fmtLeft(u.seconds * 1000) : 'Instant') + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Cost</span><span>' + coinHTML() + u.gold.toLocaleString() + ' ' + grainHTML() + u.grains.toLocaleString() + '</span></div>' +
+        '<table style="width:100%;border-collapse:collapse;color:inherit"><tr style="color:#c9b99a"><th style="text-align:left">Stat</th>' +
+          '<th style="text-align:right">Now</th><th style="text-align:right">Level ' + (lv + 1) + '</th></tr>' +
+          row('Hit points', maxHp(b.id, lv), u.hp) +
+          (isFarm(b.id) ? row('Grains per second', farmRateAt(lv), farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv), farmCapAt(lv + 1)) : '') +
+          (isBank(b.id) ? row('Gold storage', stat('goldCap'), u.goldCap || stat('goldCap')) : '') +
+          (dmg || nextDmg ? row(isCannon(b.id) || isArcherTower(b.id) ? 'Damage per shot' : 'Damage per second', dmg, nextDmg) : '') +
+          (d.house ? row('Population', stat('pop'), u.pop || stat('pop')) : '') +
+          (isFire(b.id) ? row('Troops held', troopsOf(b), u.troops || troopsOf(b)) : '') +
+          (d.guildHall ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity || statAt(b.id, lv, 'troopCapacity') || 10) : '') +
+        '</table>' +
+        (hpOf(b) < maxHp(b.id, lv) ? line('Current hit points', Math.ceil(hpOf(b)).toLocaleString()) : '') +
+        '<div style="margin-top:12px;color:#f2c14e">Upgrade to level ' + (lv + 1) + '</div>' +
+        line('Time', u.seconds > 0 ? fmtLeft(u.seconds * 1000) : 'Instant') +
+        line('Cost', coinHTML() + u.gold.toLocaleString() + ' ' + grainHTML() + u.grains.toLocaleString()) +
         (u.playerLevel > 1 ? '<div style="margin-top:4px">Needs player level ' + u.playerLevel + '</div>' : '') +
         (unlocks.length ? '<div style="margin-top:8px;color:#9fe87a">Unlocks: ' + unlocks.join(', ') + '</div>' : '') +
       '</div>';
@@ -2111,7 +2123,7 @@
     upgradeBtn.style.cssText = btnCss + 'background:#f2c14e;color:#2b2118;';
     upgradeBtn.addEventListener('click', confirmUpgrade);
     var cancel = document.createElement('button');
-    cancel.textContent = 'Cancel';
+    cancel.textContent = 'Close';
     cancel.style.cssText = btnCss + 'background:#5a4a3a;color:#fff;';
     cancel.addEventListener('click', closeUpgrade);
     btns.appendChild(upgradeBtn); btns.appendChild(cancel);
