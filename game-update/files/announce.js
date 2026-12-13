@@ -18,6 +18,7 @@ window.Announce = (function () {
   if (!el || !bodyEl) return { start: function () {} };
 
   var seen = {};
+  var shownId = null; // the announcement in the banner, so it can be taken down if an admin deletes it
   var hideTimer = null;
   var lastSeen = 0;
   var lastKey = LAST_KEY;
@@ -38,6 +39,7 @@ window.Announce = (function () {
     if (!a || a.id == null || seen[a.id] || (lastSeen && a.id <= lastSeen)) return;
     seen[a.id] = true;
     markSeen(a.id);
+    shownId = a.id;
     bodyEl.textContent = a.body || '';
     if (whoEl) {
       whoEl.textContent = a.username ? '- ' + a.username : '';
@@ -68,6 +70,9 @@ window.Announce = (function () {
 
     sb.channel('global-announcements')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, function (p) { show(p.new); })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'announcements' }, function (p) {
+        if (p.old && p.old.id === shownId) hide();
+      })
       .subscribe();
   }
 
