@@ -1,5 +1,5 @@
 {
- "version": "dc4331d4",
+ "version": "74da26d5",
  "title": "Stronger bot bases and raids",
  "files": {
   "admin.css": {
@@ -527,7 +527,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "9700d9015e52c8021112e81c7ce000d3255fcb90ba3efa273c716f2c23dabad7",
+   "sha256": "01e48226fc987005c1551ce888fa725fdd13d44e51ab65e225ca01ea86b16ee0",
    "size": 28280
   },
   "leaderboard.js": {
@@ -611,8 +611,8 @@
    "size": 2544
   },
   "update-check.js": {
-   "sha256": "9249a00df8b95af13948af50b3d5ed8ad655c5d9292501ccd972a66a1fcd6902",
-   "size": 4946
+   "sha256": "73679b6fe820c035d2d68f5e28e90b0ce1d16816001d06c4fd2fd02532200e0c",
+   "size": 6688
   },
   "vendor/supabase.js": {
    "sha256": "8596965fe918e656600a1b568d3a168f5c0d3d22a600886bb6f44a6555db01e7",
@@ -627,7 +627,7 @@
    "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "b26944b5f087510716e783ad0b5820a13e26f8c2f965e023bc1f237d6cd2f3cc",
+   "sha256": "b452047188fbdeb51ecda116feea0922d2a1ed2077783ff01de0ea6969c2a386",
    "size": 23
   }
  }
