@@ -5,6 +5,15 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-c', date: 'December 13, 2026', title: 'Stronger bot bases and raids',
+      items: [
+        'From rank 6, bot bases use level 2 buildings, including Cannons, Archer Towers, Houses and Bonfires.',
+        'From rank 3, bot bases have a Guild Hall with troops that come out to defend. Their troops get stronger as your rank goes up.',
+        'Bot bases now have Banks from rank 3.',
+        'Bot raids now depend on the size of the bot army, and the raid report shows which troops attacked.'
+      ]
+    },
+    {
       id: '2026-12-13-b', date: 'December 13, 2026', title: 'Level 2 House and Bonfire',
       items: [
         'The House has a new look at level 2. It adds 10 population (up from 5) and has 800 HP (up from 500). Your total population is still capped at 20.',

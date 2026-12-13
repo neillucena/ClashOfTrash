@@ -3734,6 +3734,48 @@
     return s + Math.min(4, walls);
   }
 
+  /* ---------- bots: the same building levels and army space as a player ---------- */
+  /* Troops a bot uses: [lowest rank that fields it, unit]. */
+  var BOT_TROOPS = [[1, 'swordsMan'], [3, 'arcer'], [4, 'pikeman'], [5, 'mage'], [6, 'witch'], [6, 'horseMan'], [7, 'invincible'], [9, 'frozenFranky']];
+  /* Town Hall level, camp buildings and troop level of a bot of this rank (1-10). */
+  function botPlan(tier) {
+    var thMax = maxLevelOf(TOWN_HALL_ID);
+    return {
+      th: Math.max(1, Math.min(thMax, 1 + Math.floor((tier - 1) * (thMax - 1) / 9 + 0.5))), // level 2 from rank 6
+      houses: tier <= 3 ? 2 : tier <= 7 ? 3 : 4,
+      bonfires: tier <= 3 ? 1 : tier <= 7 ? 2 : 3, // max 4 per base
+      troopLevel: Math.min(MAX_UNIT_LEVEL, 1 + Math.floor((tier - 1) / 2.25))
+    };
+  }
+  /* A bot's building takes every upgrade its Town Hall allows (all level 1 while its Town Hall is level 1). */
+  function botLevel(b, thLvl) {
+    var lv = 1;
+    (b.upgrades || []).forEach(function (u, i) { if (thLvl > 1 && lv === i + 1 && thLvl >= (u.needTownHall || 1)) lv = i + 2; });
+    return lv;
+  }
+  /* Army space of a bot: the smaller of its population (Houses) and Bonfire spots, like a player. */
+  function botRoom(plan) {
+    var h = catalog.filter(function (b) { return b.house; })[0], f = catalog.filter(function (b) { return b.troops > 0; })[0];
+    var pop = START_POP + (h ? plan.houses * (statAt(h.id, botLevel(h, plan.th), 'pop') || h.pop) : 0);
+    var camp = f ? plan.bonfires * (statAt(f.id, botLevel(f, plan.th), 'troops') || f.troops) : 0;
+    return Math.min(MAX_POP, pop, camp);
+  }
+  /* A mixed army of this rank's troops that fits in `room` spaces. */
+  function botArmy(tier, room) {
+    var pool = BOT_TROOPS.filter(function (t) { return tier >= t[0] && army.def(t[1]); }).map(function (t) { return t[1]; });
+    var out = [], used = 0, misses = 0;
+    for (var i = Math.floor(Math.random() * pool.length); pool.length && misses < pool.length; i++) {
+      var unit = pool[i % pool.length], space = army.spaceOf(unit);
+      if (used + space <= room) { out.push(unit); used += space; misses = 0; } else misses++;
+    }
+    return out;
+  }
+  function armyText(units) {
+    var n = {};
+    units.forEach(function (u) { var name = army.def(u).name; n[name] = (n[name] || 0) + 1; });
+    return Object.keys(n).map(function (name) { return n[name] + ' ' + name; }).join(', ');
+  }
+
   function offlineRaids(savedAt) {
     if (!tutDone || !(savedAt > 0)) return; // new players are left alone until the tutorial is done
     var from = Math.max(savedAt, shieldUntil); // no raids while a Protection shield is up
@@ -3742,7 +3784,8 @@
     var report = { raids: [], gold: 0, grains: 0, trophies: 0 };
     for (var i = 0; i < raids; i++) {
       var tier = rankFor(trophies).level; // the bots get stronger as the player ranks up
-      var power = 8 + tier * 2.5;
+      var room = botRoom(botPlan(tier)), squad = botArmy(tier, room); // bigger camps and Houses mean a bigger raid
+      var power = 5 + room * 0.5 + tier * 2.3;
       var pct = clamp(Math.round(100 * power / (power + defenceScore()) + (Math.random() * 20 - 10)), 5, 90);
       var stars = (pct >= 50 ? 1 : 0) + (pct >= 70 ? 1 : 0); // 70% or more takes the Town Hall
       var k = OFFLINE_LOOT_SHARE * pct / 100;
@@ -3757,7 +3800,7 @@
         is_bot: true, stars: stars, pct: pct, gold_looted: lostGold, grains_looted: lostGrains, trophy_delta: delta,
         created_at: new Date(from + (i + 1) * OFFLINE_RAID_MS).toISOString()
       });
-      report.raids.push({ name: name, pct: pct, stars: stars });
+      report.raids.push({ name: name, pct: pct, stars: stars, army: armyText(squad) });
       report.gold += lostGold; report.grains += lostGrains; report.trophies += delta;
     }
     trimBattleHistory();
@@ -3780,7 +3823,7 @@
     var body = document.createElement('div');
     body.style.cssText = 'font-size:15px;line-height:1.5;';
     var lines = ['While you were away, ' + r.raids.length + (r.raids.length === 1 ? ' bot raid' : ' bot raids') + ' hit your village:'];
-    r.raids.forEach(function (x) { lines.push(x.name + ': ' + x.pct + '% destroyed, ' + x.stars + (x.stars === 1 ? ' star' : ' stars')); });
+    r.raids.forEach(function (x) { lines.push(x.name + (x.army ? ' (' + x.army + ')' : '') + ': ' + x.pct + '% destroyed, ' + x.stars + (x.stars === 1 ? ' star' : ' stars')); });
     lines.push('Lost: ' + r.gold.toLocaleString() + ' gold, ' + r.grains.toLocaleString() + ' grains');
     lines.push('Trophies: ' + (r.trophies >= 0 ? '+' : '') + r.trophies);
     lines.push('Build more cannons, towers and walls to hold them off.');
@@ -4073,9 +4116,11 @@
     var bonfire = find(function (b) { return b.troops > 0; }); // the Bonfire building (bonfire.png)
 
     /* Bots follow game-config.js like players: the Town Hall levels up with rank (level 2 from rank 6), and a building that
-       needs a higher Town Hall or any Guild Hall level (needTownHall / needGuildHall) is not placed. Bots have no Guild Hall. */
-    var thMax = th && byId[th.id] && byId[th.id].upgrades ? byId[th.id].upgrades.length + 1 : 1;
-    var botThLvl = Math.max(1, Math.min(thMax, 1 + Math.floor((tier - 1) * (thMax - 1) / 9 + 0.5)));
+       needs a higher Town Hall or any Guild Hall level (needTownHall / needGuildHall) is not placed. From rank 3 they have a
+       Guild Hall with defending troops. Every building takes the upgrades its Town Hall allows (see botLevel). */
+    var plan = botPlan(tier), botThLvl = plan.th;
+    var bank = find(function (b) { return b.bank; });
+    var guildHall = find(function (b) { return b.guildHall; });
     var botGhLvl = 0;
     var list = [], taken = {}, owned = {}; // owned: how many of each building the bot has placed (the player's limits apply to bots too)
     function fits(b, x, y) {
@@ -4097,8 +4142,8 @@
         for (var dy = 0; dy < n; dy++)
           taken[(x + dx) + ',' + (y + dy)] = true;
       var item = { id: b.id, x: x, y: y };
-      var wu = b.wall && b.upgrades && b.upgrades[0];
-      if (wu && botThLvl >= (wu.needTownHall || 1)) item.lvl = 2; // bots at Town Hall 2 or higher have level 2 walls
+      var lv = botLevel(b, botThLvl);
+      if (lv > 1) item.lvl = lv;
       list.push(item);
       return true;
     }
@@ -4138,8 +4183,16 @@
     var numTowers = tier <= 2 ? 2 : tier <= 6 ? 3 : 4;
     var numLodges = tier <= 1 ? 1 : tier <= 5 ? 2 : 3;
     var numFarms = tier <= 2 ? 2 : 3;
-    var numHouses = tier <= 3 ? 2 : tier <= 7 ? 3 : 4;
-    var numBonfires = tier <= 3 ? 1 : tier <= 7 ? 2 : 3; // camps where the bot's troops gather (max 4 per base)
+    var numHouses = plan.houses;
+    var numBonfires = plan.bonfires; // camps where the bot's troops gather
+    var numBanks = tier <= 2 ? 0 : tier <= 5 ? 1 : 2;
+    var defenders = [];
+    if (tier >= 3 && guildHall) {
+      putNear(guildHall, 4, 9, 80);
+      var hall = list.filter(function (b) { return b.id === guildHall.id; })[0];
+      if (hall) defenders = botArmy(tier, statAt(hall.id, hall.lvl || 1, 'troopCapacity') || 10)
+        .map(function (unit) { return { unit: unit, lv: plan.troopLevel }; });
+    }
 
     for (var c = 0; c < numCannons; c++) putQuarter(cannon, spin + c, 4, 7, 80);
     var numArcherTowers = tier <= 2 ? 1 : 2; // the most a player can own
@@ -4148,6 +4201,7 @@
     for (var ld = 0; ld < numLodges; ld++) putQuarter(lodge, spin + 3 + ld, 5, 9, 80);
     putNear(rax, 6, 11, 80);
     for (var fm = 0; fm < numFarms; fm++) putNear(farm, 7, 10, 80);
+    for (var bk = 0; bk < numBanks; bk++) putNear(bank, 5, 10, 80);
     for (var hs = 0; hs < numHouses; hs++) putNear(house, 7, 10, 80);
     for (var bf = 0; bf < numBonfires; bf++) putNear(bonfire, 5, 9, 80); // inside the wall ring, between the defences
 
@@ -4181,7 +4235,8 @@
       trophies: botTrophies,
       stash: { gold: botGold, grains: botGrains },
       hpMul: 1 + tier * 0.06, // bot buildings are tougher and hit harder at higher ranks (x1.06 at rank 1, x1.6 at rank 10)
-      placed: list
+      placed: list,
+      guild: defenders
     };
   }
 
@@ -4235,7 +4290,7 @@
       var opp = sameRankPlayer ? { defenderId: row.user_id || null, name: row.username || 'Player', bot: false, trophies: oppTrophies, placed: base, stash: stashOf(row) } : makeBot();
       /* A real player's Guild Hall may hold donated troops that come out to defend. */
       var askGuild = !opp.bot && opp.defenderId && window.GuildTroops && window.GuildTroops.defendersOf
-        ? window.GuildTroops.defendersOf(opp.defenderId) : Promise.resolve([]);
+        ? window.GuildTroops.defendersOf(opp.defenderId) : Promise.resolve(opp.bot ? opp.guild || [] : []);
       return askGuild.then(function (list) {
         opp.guild = list;
         startBattle(opp);
@@ -4564,7 +4619,7 @@
       toast(battle.spectate ? 'Your Guild Hall troops are coming out to defend!' : 'Guild Hall troops are coming out to defend!');
     }
     if (gd.out && gd.queue.length && now >= gd.nextAt) {
-      var t = gd.queue.shift(), st = unitStats(t.unit, 1), at = tileNextTo(hall, g); // donated guild troops use base stats
+      var t = gd.queue.shift(), st = unitStats(t.unit, t.lv || 1), at = tileNextTo(hall, g); // donated guild troops use base stats; bot defenders have a level
       gd.units.push({ guild: true, id: t.id || null, type: t.unit, x: at.x, y: at.y, dir: 0, path: null, pathAt: 0, t: 0,
         hp: st.hp, max: st.hp, hit: st.hit, every: st.every, range: st.range, speed: st.speed, moving: false, attacking: false, fxT: 0 });
       gd.nextAt = now + GUILD_RELEASE_MS;

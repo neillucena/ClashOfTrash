@@ -1,6 +1,6 @@
 {
- "version": "5eb7e627",
- "title": "Level 2 House and Bonfire",
+ "version": "a8c11b65",
+ "title": "Stronger bot bases and raids",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -71,8 +71,8 @@
    "size": 64640
   },
   "game.js": {
-   "sha256": "d74a404b597f4b6d14d5a5c5720c8286a34389a559ea940d1265a149140c23f1",
-   "size": 256227
+   "sha256": "94d8bf6e9969cd4448882485a9ba9fcf043656037a9339d2e4cde26bf3463a93",
+   "size": 259310
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -523,7 +523,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "3e6fa47423599e27b8785c68342ce5ba52a76558a6a2d6f17d7e793bf2d83194",
+   "sha256": "912f1bd7612258a0d8b3bcc2e0d8bd72bdff89b6db57777fe1695cb464546ec2",
    "size": 28280
   },
   "leaderboard.js": {
@@ -539,8 +539,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "7e9d1e41427f01453a9eb2319f0653bc8b6799395f16287570048f1c78f857d9",
-   "size": 10920
+   "sha256": "9975003dbe5c568e23e757e98b2b9f4de8e9ddc5288c1a404a4604b9154e86f1",
+   "size": 11455
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -623,7 +623,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "da00a4b1e132aa8e305e67f6e7da4df170617a982261b40004463979a0a62793",
+   "sha256": "3fc39ddef3b0d4de3ee6185eb070c23a190825db5073f6e952a5ad55b7e3ab7e",
    "size": 23
   }
  }
