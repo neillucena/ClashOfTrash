@@ -1,6 +1,6 @@
 {
- "version": "1d23c2dc",
- "title": "Witch skill: Summon Skeletons",
+ "version": "da08d287",
+ "title": "New defence: the Mortar",
  "files": {
   "admin.css": {
    "sha256": "e329ad7727a543dd65b74ed1351face955dc4564709414d1f206c95f2c746568",
@@ -19,8 +19,8 @@
    "size": 3143
   },
   "api/buildings.json": {
-   "sha256": "003aeb79a404f87753fe9f353120b94bc98be855bcd12e35841fcd1ce21bf78c",
-   "size": 43821
+   "sha256": "e24bd62758256efdc59cbcca0eab1c20e30f4720505f1314aaf68a62c8afcfbe",
+   "size": 45531
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "defaa55caf10bec72a2d24e0d1012ec93d37508255ba98da6080fd5b25e9ef33",
-   "size": 2247
+   "sha256": "0fdadc8aa80757093e16e8abf884d1f1f5432bfbdce2acf09d3b28409b73a8aa",
+   "size": 2284
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 70204
   },
   "game.js": {
-   "sha256": "bb342eb0c4fc0d868796f58392d491479fa5fed0bc58a172967a538785a1b95a",
-   "size": 275737
+   "sha256": "9e63e8ff35fd5f7fef8f2e1495bd6b84a9a5f36b3085177b84fd30e1b65e089d",
+   "size": 288444
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -418,6 +418,10 @@
    "sha256": "cc5d0891e94f172b0c3db3c46b1100bac6f2b97b3a03d6057bf74f5d32062052",
    "size": 27617
   },
+  "images/buildings/mortar.png": {
+   "sha256": "82115ab045ac1b56134c464b917aea14099431f39147f97795a566711dd73239",
+   "size": 29273
+  },
   "images/buildings/wall.png": {
    "sha256": "6d14392357d940c7c7c0d631139d4b26c603e0c626fb2940811d52a51b85cab7",
    "size": 4569
@@ -449,6 +453,10 @@
   "images/house_level_2.png": {
    "sha256": "7fe14aef8f18ed99aac785cc6bfbde4b3da885fa881e69f29907536349165a22",
    "size": 172601
+  },
+  "images/mortar-anim.png": {
+   "sha256": "fff05c4394a479d8ec2ec97cacf6cf9e39257e4b5e437515ee03ce029c44036d",
+   "size": 419860
   },
   "images/ranks.png": {
    "sha256": "5b8d5e4546536508f64d6da4e0029dcac1d7d759d76b730ea1e0bdcec9ea8904",
@@ -543,7 +551,7 @@
    "size": 67858
   },
   "index.html": {
-   "sha256": "b3e134f936679a15a1930b8550ceef3d0cb9353a5e29efe57a67c35058c06d90",
+   "sha256": "a748a39b8d04539d2e187780b9e58c3d99e26f03dd483eae0f78d3eeceebe10c",
    "size": 28915
   },
   "leaderboard.js": {
@@ -559,8 +567,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "82d59188581bd0b12babe6d4a077a112093d7eeac698b73f77f6ceaf5a994d49",
-   "size": 15226
+   "sha256": "e13f8c256d5e7485d4118e0bc07a0c64fe671cf8707ca56fd73675ce548979ce",
+   "size": 16421
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -647,7 +655,7 @@
    "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "87d8779a8d86798a4dc52f704915592c80cfa0af466c6bace7c41efac357d50c",
+   "sha256": "904bc849d2e5bbd286c53c44c0884a5c0c21e6448eb07ae5d64857bbf9d87e1b",
    "size": 23
   }
  }
