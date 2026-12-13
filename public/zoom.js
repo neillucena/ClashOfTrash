@@ -24,6 +24,12 @@
   var suppressClick = false;
   var raf = 0;
 
+  function cancelZoomAnim() {
+    if (zoomRaf) { cancelAnimationFrame(zoomRaf); zoomRaf = 0; }
+    zoomGoal = null;
+    if (homeRaf) { cancelAnimationFrame(homeRaf); homeRaf = 0; }
+  }
+
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function vw() { return viewport.clientWidth; }
   function vh() { return viewport.clientHeight; }
@@ -66,18 +72,64 @@
     apply();
   }
 
+  /* Eased zoom: wheel and buttons nudge a target and the view glides to it. */
+  var zoomGoal = null, zoomRaf = 0;
+  function animateZoomTo(ns, px, py) {
+    ns = clamp(ns, 1, maxScale());
+    if (!zoomGoal) zoomGoal = { s: scale, px: px, py: py };
+    zoomGoal.s = ns;
+    zoomGoal.px = px;
+    zoomGoal.py = py;
+    if (!zoomRaf) zoomRaf = requestAnimationFrame(zoomStep);
+  }
+  function zoomStep() {
+    zoomRaf = 0;
+    if (!zoomGoal) return;
+    var d = zoomGoal.s - scale;
+    if (Math.abs(d) < 0.002) {
+      zoomAt(zoomGoal.s, zoomGoal.px, zoomGoal.py);
+      zoomGoal = null;
+      return;
+    }
+    zoomAt(scale + d * 0.18, zoomGoal.px, zoomGoal.py);
+    zoomRaf = requestAnimationFrame(zoomStep);
+  }
+
+  /* Reset glides back to the opening view (scale + position eased together). */
+  function homeTarget() {
+    layout();
+    var cover = vh() / baseH;
+    var hs = clamp(cover * 0.8, 1, 2.6);
+    if (Math.min(vw(), vh()) <= 520) hs = Math.max(hs, 1.55);
+    return { s: hs, x: (vw() - baseW * hs) / 2, y: (vh() - baseH * hs) / 2 };
+  }
+  var homeRaf = 0;
+  function homeSmooth() {
+    var tg = homeTarget();
+    var fs = scale, fx = tx, fy = ty, t0 = performance.now(), D = 340;
+    if (homeRaf) cancelAnimationFrame(homeRaf);
+    function step(now) {
+      homeRaf = 0;
+      var k = Math.min(1, (now - t0) / D);
+      var e = 1 - Math.pow(1 - k, 3); // ease-out cubic
+      scale = fs + (tg.s - fs) * e;
+      tx = fx + (tg.x - fx) * e;
+      ty = fy + (tg.y - fy) * e;
+      clampPan();
+      if (!raf) raf = requestAnimationFrame(paint);
+      if (k < 1) homeRaf = requestAnimationFrame(step);
+    }
+    homeRaf = requestAnimationFrame(step);
+  }
+
   function centre() { return { x: vw() / 2, y: vh() / 2 }; }
 
   /* Opening view: whole map on wide screens; on tall ones zoom in on the middle (the Town Hall).
      Phones get a closer start even when held sideways, so the village is readable instead of a
      tiny diamond lost in the middle of a mostly empty map. */
   function home() {
-    layout();
-    var cover = vh() / baseH;
-    scale = clamp(cover * 0.8, 1, 2.6);
-    if (Math.min(vw(), vh()) <= 520) scale = Math.max(scale, 1.55); // phone-sized screen: start zoomed in
-    tx = (vw() - baseW * scale) / 2;
-    ty = (vh() - baseH * scale) / 2;
+    var tg = homeTarget();
+    scale = tg.s; tx = tg.x; ty = tg.y;
     apply();
   }
 
@@ -89,12 +141,13 @@
   viewport.addEventListener('wheel', function (e) {
     e.preventDefault();
     var p = local(e);
-    zoomAt(scale * Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    var from = zoomGoal ? zoomGoal.s : scale;
+    animateZoomTo(from * Math.exp(-e.deltaY * 0.0018), p.x, p.y);
   }, { passive: false });
 
-  document.getElementById('zoomIn').addEventListener('click', function () { var c = centre(); zoomAt(scale * 1.4, c.x, c.y); });
-  document.getElementById('zoomOut').addEventListener('click', function () { var c = centre(); zoomAt(scale / 1.4, c.x, c.y); });
-  document.getElementById('zoomReset').addEventListener('click', home);
+  document.getElementById('zoomIn').addEventListener('click', function () { var c = centre(); animateZoomTo((zoomGoal ? zoomGoal.s : scale) * 1.35, c.x, c.y); });
+  document.getElementById('zoomOut').addEventListener('click', function () { var c = centre(); animateZoomTo((zoomGoal ? zoomGoal.s : scale) / 1.35, c.x, c.y); });
+  document.getElementById('zoomReset').addEventListener('click', homeSmooth);
 
   window.addEventListener('keydown', function (e) {
     if (e.code === 'Space' && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) {
@@ -109,6 +162,7 @@
   window.addEventListener('resize', function () {
     clearTimeout(resizeT);
     resizeT = setTimeout(function () {
+      cancelZoomAnim();
       var c = centre(), oldW = baseW;
       var mx = (c.x - tx) / (oldW * scale), my = (c.y - ty) / (baseH * scale);
       layout();
@@ -131,6 +185,7 @@
     pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (Object.keys(pointers).length === 2) {
       pan = null;
+      cancelZoomAnim();
       var m = pinchDist();
       pinch = { d: m.d, scale: scale };
       e.stopImmediatePropagation();
@@ -141,6 +196,7 @@
     var editing = document.body.classList.contains('editing');
     var wantPan = editing ? (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) : (e.button === 0 || e.button === 1);
     if (!wantPan || !canPan()) return;
+    cancelZoomAnim();
     pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: tx, ty: ty, moved: false };
     overlay.setPointerCapture(e.pointerId);
     /* Outside Edit mode a plain tap must still reach game.js (to open buildings), so only stop the event in Edit mode. */
