@@ -69,10 +69,10 @@ module.exports = {
     /* Sagebloom (healer, trained at the Church, upgraded at the Magical University). Low damage on purpose.
      *   heal.percent       share of each ally's MAX hp restored per pulse (10 = 10%)
      *   heal.everySeconds  seconds between pulses
-     *   heal.tiles         the heal covers a square of tiles x tiles centred on her (7 = 7x7)
+     *   heal.tiles         the heal covers a square of tiles x tiles centred on her (10 = 10x10)
      * A pulse heals every wounded ally in the square at once (not herself), then waits everySeconds. */
     'Sagebloom': { hp: 450, attack: 6, attackSpeed: 1.5,
-      heal: { percent: 10, everySeconds: 5, tiles: 7 },
+      heal: { percent: 10, everySeconds: 3, tiles: 10 },
       upgrades: [ { gold: 1600, seconds: 300 }, { gold: 3500, seconds: 1000 }, { gold: 4000, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
   },
 
