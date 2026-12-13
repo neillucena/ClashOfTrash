@@ -103,7 +103,7 @@ window.createArmy = function (api) {
     var row = 1, col = moving ? Math.floor(t * 10) % 8 : 0;
     if (pose === 'spawn') { row = 0; col = Math.min(7, Math.floor(t * 8 / SKEL_RISE_S)); }
     else if (pose === 'attack') { row = 2; col = Math.floor(t * 12) % 8; }
-    var p = G.tileCenter(x, y), s = SKEL_F * 1.05, flip = dir >= 5 && dir <= 7;
+    var p = G.tileCenter(x, y), s = SKEL_F * 0.78, flip = dir >= 5 && dir <= 7; // smaller than the Witch
     c.save();
     if (alpha != null) c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
@@ -114,8 +114,25 @@ window.createArmy = function (api) {
     c.restore();
   }
 
+  /* Witch walk: 4 frames in images/units/witch_walk.png (128 px cells, one row, art faces right, flipped for
+     the left-facing directions 5 to 7). Used instead of the 8-direction sheet while she walks. */
+  function drawWitchWalk(c, x, y, dir, t, alpha) {
+    var img = sheet('witch_walk');
+    if (!img || !img.naturalWidth) return false; // not loaded (or missing): the caller draws the old walk
+    var F = 128, col = Math.floor(t * 8) % 4, p = G.tileCenter(x, y), flip = dir >= 5 && dir <= 7;
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = false;
+    c.translate(p.cx, p.cy + 10);
+    if (flip) c.scale(-1, 1);
+    c.drawImage(img, col * F, 0, F, F, -F / 2, -F * 0.95, F, F);
+    c.restore();
+    return true;
+  }
+
   function drawUnit(c, type, x, y, dir, moving, t, pose, alpha) {
     if (type === 'skeleton') { drawSkeleton(c, x, y, dir, moving, t, pose, alpha); return; }
+    if (type === 'witch' && moving && !pose && drawWitchWalk(c, x, y, dir, t, alpha)) return;
     var img = sheet(type);
     if (!img || !img.naturalWidth) return;
     var f = img.naturalWidth / 8, rows = img.naturalHeight / f, big = rows >= 24, row;
@@ -123,12 +140,9 @@ window.createArmy = function (api) {
     else if (pose === 'attack') row = big ? 9 + Math.floor(t * 14) % 10 : 5 + Math.floor(t * 9) % 4;
     else row = !moving ? 0 : big ? Math.floor(t * 12) % 8 : 1 + Math.floor(t * 8) % 4;
     var p = G.tileCenter(x, y), s = f * 1.4, lift = 0, lean = 0;
-    /* Witch walk: the sheet's walk rows barely change, so she looked like she was gliding. Every step (two per
-       4-frame cycle) she now hops a little and sways side to side, and the frames stay in step with her feet. */
-    if (type === 'witch' && moving && !pose) {
-      lift = Math.abs(Math.sin(t * Math.PI * 4)) * 5;
-      lean = Math.sin(t * Math.PI * 4) * 0.045;
-    }
+    /* Witch walk: the sheet's walk rows barely change, so she looked like she was gliding. A tiny hop on each
+       step (two per 4-frame cycle) keeps her feet in step with the ground. No sway: it made her look drunk. */
+    if (type === 'witch' && moving && !pose) lift = Math.abs(Math.sin(t * Math.PI * 4)) * 2;
     c.save();
     if (alpha != null) c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
@@ -140,7 +154,7 @@ window.createArmy = function (api) {
 
   /* Unit sprites load on demand: only types the player has trained (or sends to battle) are downloaded. */
   function sheet(type) {
-    if (imgs[type] || (!defs[type] && type !== 'peasant' && type !== 'skeleton')) return imgs[type];
+    if (imgs[type] || (!defs[type] && type !== 'peasant' && type !== 'skeleton' && type !== 'witch_walk')) return imgs[type];
     var img = new Image();
     img.onload = function () { api.redraw(); };
     img.src = (window.assetUrl || function (p) { return p; })('/images/units/' + type + '.png');

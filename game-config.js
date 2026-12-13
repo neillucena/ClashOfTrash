@@ -57,6 +57,9 @@ module.exports = {
    *   summon.attackSpeed      seconds between skeleton hits
    *   summon.riseSeconds      seconds a skeleton takes to rise from the ground (it cannot act meanwhile)
    *   summon.resummonSeconds  pause after the last skeleton dies before the next batch
+   *   summon.levels           skeleton count, hp and attack for Witch level 1 to 5 (entry 0 = level 1). The skeletons level up
+   *                           with the Witch at the Magical University. A level with no entry uses the plain hp / attack above
+   *                           plus 10% per level.
    */
   troops: {
     'Swordsman': { population: 1, hp: 170, attack: 13, attackSpeed: 1,
@@ -68,7 +71,8 @@ module.exports = {
     'Mage': { population: 3, hp: 305, attack: 30, attackSpeed: 1.5,
       upgrades: [ { gold: 300, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
     'Witch': { population: 4, hp: 343, attack: 12, attackSpeed: 1.5,
-      summon: { count: 5, hp: 110, attack: 10, attackSpeed: 1, riseSeconds: 0.9, resummonSeconds: 1.2 },
+      summon: { count: 5, hp: 110, attack: 20, attackSpeed: 1, riseSeconds: 0.9, resummonSeconds: 1.2,
+        levels: [ { count: 5, hp: 110, attack: 10 }, { count: 5, hp: 125, attack: 12 }, { count: 5, hp: 140, attack: 14 }, { count: 5, hp: 155, attack: 16 }, { count: 5, hp: 170, attack: 18 } ] },
       upgrades: [ { gold: 350, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
     'Frozen Franky': { population: 8, hp: 1000, attack: 60, attackSpeed: 1,
       upgrades: [ { gold: 400, seconds: 300 }, { gold: 5000, seconds: 1000 }, { gold: 5500, seconds: 1500 }, { gold: 7000, seconds: 1800 } ] },
