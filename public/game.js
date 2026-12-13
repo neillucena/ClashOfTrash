@@ -45,6 +45,7 @@
   var MAX_UNIT_LEVEL = 5;               // university upgrades stop here
   var UNIT_UPGRADE_MINUTES = 5;         // level 2 takes 5 min, level 3 takes 10, level 4 takes 15, level 5 takes 20
   var UNIT_LEVEL_BONUS = 0.1;           // each level above 1 adds 10% HP and damage (0.1 = +10%)
+  var SPEEDUP_GRAINS_PER_SEC = 10;      // Recruit window "Speed up": grains per second of training still waiting
 
   var canvas = document.getElementById('buildings');
   var ctx = G.sizeCanvas(canvas);
@@ -989,6 +990,40 @@
     toast('Cancelled training (+' + refunded.toLocaleString() + ' gold refunded)');
   }
 
+  /* "Speed up": pay grains to finish every troop in training at once. Each building trains one troop at a time, so
+     its last finish time is the training still left for its whole queue: more troops queued means more grains. */
+  function speedUpCost() {
+    var now = Date.now();
+    return placed.reduce(function (n, b) {
+      var q = b.queue;
+      return n + (q && q.length && trainOf(b) ? Math.ceil(Math.max(0, q[q.length - 1] - now) / 1000) * SPEEDUP_GRAINS_PER_SEC : 0);
+    }, 0);
+  }
+
+  function paintSpeedUp() {
+    var btn = el('recruitSpeed');
+    if (!btn) return;
+    var cost = speedUpCost(), poor = grains < cost;
+    btn.hidden = !cost;
+    btn.disabled = poor;
+    var label = (poor ? 'Speed up: need ' : 'Speed up: ') + grainHTML() + cost.toLocaleString();
+    if (btn.dataset.label !== label) { btn.dataset.label = label; btn.innerHTML = label; } // repainting every tick could swallow a tap
+  }
+
+  function speedUpTraining() {
+    var cost = speedUpCost();
+    if (!cost || battle || visit) return;
+    if (grains < cost) { toast('Need ' + cost.toLocaleString() + ' grains to speed up'); return; }
+    grains -= cost;
+    var done = 0;
+    placed.forEach(function (b) {
+      if (!trainOf(b)) return;
+      while (b.queue && b.queue.length) { b.queue.shift(); army.spawn(b); done++; }
+    });
+    save(); updateShop(); updateHud(); updatePop(); updatePanel(); renderRecruitModal(); drawBuildings();
+    toast(done + (done === 1 ? ' troop is' : ' troops are') + ' ready!');
+  }
+
   /* Hover card on a Recruit tile: the troop's own HP, damage per hit and damage per second at its current
      level, and what each becomes at the next level (green). Same numbers the battle uses (unitStats). */
   var unitTipEl = null;
@@ -1055,6 +1090,7 @@
     el('recruitTime').textContent = maxRem + 's';
     var clearBtn = el('recruitClear');
     if (clearBtn) clearBtn.disabled = !qEntries.length;
+    paintSpeedUp();
 
     recruitQueueEl.innerHTML = '';
     if (!qEntries.length) {
@@ -1182,6 +1218,7 @@
   function closeRecruitModal() { hideUnitTip(); if (recruitModalEl) recruitModalEl.hidden = true; }
   if (recruitBtn) recruitBtn.addEventListener('click', openRecruitModal);
   if (el('recruitClear')) el('recruitClear').addEventListener('click', clearAllQueues);
+  if (el('recruitSpeed')) el('recruitSpeed').addEventListener('click', speedUpTraining);
   if (recruitModalEl) {
     el('recruitClose').addEventListener('click', closeRecruitModal);
     recruitModalEl.addEventListener('pointerdown', function (e) { if (e.target === recruitModalEl) closeRecruitModal(); });
