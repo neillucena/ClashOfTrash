@@ -162,6 +162,15 @@ window.createArmy = function (api) {
       });
       return moved;
     },
+    /* Type of the troop drawn at canvas point (px, py), or null. The front-most one wins. */
+    unitAt: function (px, py) {
+      var hit = null, depth = -Infinity;
+      units.forEach(function (u) {
+        var p = G.tileCenter(u.x, u.y);
+        if (Math.abs(px - p.cx) <= 22 && py >= p.cy - 48 && py <= p.cy + 10 && u.x + u.y > depth) { hit = u.type; depth = u.x + u.y; }
+      });
+      return hit;
+    },
     drawables: function () {
       return units.map(function (u) {
         return { x: u.x, y: u.y, draw: function (c) { drawUnit(c, u.type, u.x, u.y, u.dir, u.path.length > 0, u.t); } };
