@@ -996,11 +996,7 @@
   function tipNum(n) { return (Math.round(n * 10) / 10).toLocaleString(); }
   function showUnitTip(tile, t, unlocked, b) {
     var lv = unitLevel(t.unit), cur = unitStats(t.unit, lv), nxt = lv < MAX_UNIT_LEVEL ? unitStats(t.unit, lv + 1) : null;
-    if (!unitTipEl) {
-      unitTipEl = document.createElement('div');
-      unitTipEl.style.cssText = 'position:fixed;z-index:9500;pointer-events:none;min-width:190px;max-width:240px;background:#2b2118;color:#fff;border:2px solid #f2c14e;border-radius:10px;padding:10px 12px;font-family:' + FONT + ';font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.5);';
-      document.body.appendChild(unitTipEl);
-    }
+    tipBox();
     function row(label, a, n) {
       return '<div style="display:flex;justify-content:space-between;gap:12px"><span>' + label + '</span><span>' + tipNum(a) +
         (nxt ? ' \u2192 <b style="color:#9fe87a">' + tipNum(n) + '</b>' : '') + '</span></div>';
@@ -1016,8 +1012,23 @@
       '</div>' +
       '<div style="margin-top:4px;font-size:12px;opacity:.85;text-align:center">' + unitSpace(t.unit) + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's to train</div>' +
       '<div style="margin-top:2px;font-size:12px;text-align:center;color:' + (nxt ? '#9fe87a' : '#f2c14e') + '">' + (nxt ? 'Green = next level (Lv ' + (lv + 1) + ')' : 'Max level') + '</div>';
+    placeTip(tile);
+  }
+
+  /* The floating stats card, shared by troops and buildings. */
+  function tipBox() {
+    if (!unitTipEl) {
+      unitTipEl = document.createElement('div');
+      unitTipEl.style.cssText = 'position:fixed;z-index:9500;pointer-events:none;min-width:190px;max-width:240px;background:#2b2118;color:#fff;border:2px solid #f2c14e;border-radius:10px;padding:10px 12px;font-family:' + FONT + ';font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.5);';
+      document.body.appendChild(unitTipEl);
+    }
+    return unitTipEl;
+  }
+
+  /* Put the card above the thing it describes (below it when there is no room). */
+  function placeTip(anchor) {
     unitTipEl.hidden = false;
-    var r = tile.getBoundingClientRect(), w = unitTipEl.offsetWidth, h = unitTipEl.offsetHeight;
+    var r = anchor.getBoundingClientRect(), w = unitTipEl.offsetWidth, h = unitTipEl.offsetHeight;
     var x = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2));
     var y = r.top - h - 8;
     if (y < 6) y = Math.min(window.innerHeight - h - 6, r.bottom + 8); // no room above: show below
@@ -1094,7 +1105,7 @@
       return ua - ub;
     });
 
-    hideUnitTip(); // the tiles are rebuilt below, so a card for an old tile must not stay
+    if (!(hold && hold.shown)) hideUnitTip(); // the tiles are rebuilt below; a card being held by a finger stays
     recruitGridEl.innerHTML = '';
     trainers.forEach(function (b) {
       var t = b.train;
@@ -1110,7 +1121,8 @@
       tile.title = unlocked ? (t.name + ' \u00b7 ' + sp + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's') : ('Requires ' + b.name + ' (' + sp + ' pop)');
 
       tile.removeAttribute('title'); // the hover card below replaces the plain browser tooltip
-      tile.addEventListener('pointerenter', function () { showUnitTip(tile, t, unlocked, b); });
+      tile.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') showUnitTip(tile, t, unlocked, b); });
+      tile.holdTip = function () { showUnitTip(tile, t, unlocked, b); }; // touch: press and hold
       tile.addEventListener('pointerleave', hideUnitTip);
 
       var readyN = army.count(t.unit);
@@ -3471,6 +3483,94 @@
     openMarket();
   });
 
+  /* ---------- touch (Android): press and hold a building or troop to see its stats ---------- */
+  var HOLD_MS = 450, HOLD_SLOP = 12;   // how long to hold, and how far the finger may wobble (screen px)
+  var hold = null, holdAteClick = false;
+
+  var holdCss = document.createElement('style'); // stop Android's own long-press menu / text selection
+  holdCss.textContent = '#overlay,.coc-tile,.unit-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}';
+  document.head.appendChild(holdCss);
+
+  function showBuildingTip(anchor, b) {
+    var d = byId[b.id];
+    if (!d) return false;
+    var lv = lvlOf(b), mine = !battle && !visit, u = mine && !b.wrecked ? nextUpgrade(b) : null;
+    function row(label, now, next) {
+      return '<div style="display:flex;justify-content:space-between;gap:12px"><span>' + label + '</span><span>' + now.toLocaleString() +
+        (u && next != null && next !== now ? ' → <b style="color:#9fe87a">' + next.toLocaleString() + '</b>' : '') + '</span></div>';
+    }
+    function note(text) { return '<div style="margin-top:4px;font-size:12px;opacity:.85;text-align:center">' + text + '</div>'; }
+    var html = '<div style="font-size:17px;color:#f2c14e;text-align:center">' + d.name + ' · ' + (b.wrecked ? 'Wrecked' : 'Level ' + lv) + '</div>';
+    if (!b.wrecked) {
+      var max = b.max || maxHp(b.id, lv), hp = Math.max(0, Math.ceil(b.max ? b.hp : hpOf(b)));
+      html += row('HP', max, u && u.hp);
+      if (hp < max) html += row('HP left', hp);
+      if (isFarm(b.id)) html += row('Grains / sec', farmRateAt(lv), u && farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv), u && farmCapAt(lv + 1));
+      if (isBank(b.id)) html += row('Gold storage', statAt(b.id, lv, 'goldCap') || d.goldCap, u && u.goldCap);
+      if (damageOf(b.id, lv)) html += row(isCannon(b.id) || isArcherTower(b.id) ? 'Damage / shot' : 'Damage / sec', damageOf(b.id, lv), u && u.damage);
+      if (rangeOf(b.id)) html += row('Range (tiles)', rangeOf(b.id));
+      if (d.house) html += row('Population', statAt(b.id, lv, 'pop') || d.pop, u && u.pop);
+      if (isFire(b.id)) html += row('Troops held', troopsOf(b), u && u.troops);
+      if (d.guildHall) html += row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u && u.troopCapacity);
+      if (d.train) html += note('Trains ' + d.train.name);
+      if (mine && isBuilding(b)) html += note('Under construction: ' + fmtLeft(buildLeft(b)) + ' left');
+      else if (mine && isUpgrading(b)) html += note('Upgrading: ' + fmtLeft(upLeft(b)) + ' left');
+      else if (u) html += note('Green = next level (Lv ' + (lv + 1) + ')');
+    }
+    tipBox().innerHTML = html;
+    placeTip(anchor);
+    return true;
+  }
+
+  /* What is under the finger on the map: your troops first (they stand in front), then buildings. */
+  function showMapTip(x, y) {
+    var at = { clientX: x, clientY: y }, p = toCanvas(at);
+    var anchor = { getBoundingClientRect: function () { return { left: x, width: 0, top: y - 40, bottom: y + 40 }; } }; // keep the card clear of the finger
+    if (!battle && !visit) {
+      var type = army.unitAt(p.x, p.y);
+      if (type && army.def(type)) { showUnitTip(anchor, army.def(type), true); return true; }
+    }
+    var b = battle ? viewedBuildingAt(p, battle.blds.filter(function (w) { return w.hp > 0; }))
+      : visit ? viewedBuildingAt(p, visit.blds) : buildingAt(p);
+    return !!b && showBuildingTip(anchor, b);
+  }
+
+  function endHold() {
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    if (hold.shown) hideUnitTip();
+    hold = null;
+  }
+
+  /* Listen on window in the capture phase, so map panning (zoom.js) cannot swallow these events first. */
+  window.addEventListener('pointerdown', function (e) {
+    holdAteClick = false;
+    if (hold) { endHold(); return; } // a second finger: pinch zoom, not a hold
+    if (e.pointerType !== 'touch' || !e.target.closest) return;
+    var card = e.target.closest('.coc-tile, .unit-card');
+    var onMap = e.target === overlay && !editing && !pend && !(window.Tutorial && window.Tutorial.isActive());
+    if (!onMap && !(card && card.holdTip)) return;
+    var x = e.clientX, y = e.clientY, h = { id: e.pointerId, x: x, y: y, shown: false };
+    h.timer = setTimeout(function () {
+      if (onMap) h.shown = showMapTip(x, y);
+      else { card.holdTip(); h.shown = true; }
+      if (h.shown) holdAteClick = true; // letting go must not also open, train or deploy
+    }, HOLD_MS);
+    hold = h;
+  }, true);
+  window.addEventListener('pointermove', function (e) {
+    if (hold && e.pointerId === hold.id && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > HOLD_SLOP) endHold();
+  }, true);
+  window.addEventListener('pointerup', function (e) { if (hold && e.pointerId === hold.id) endHold(); }, true);
+  window.addEventListener('pointercancel', function (e) { if (hold && e.pointerId === hold.id) endHold(); }, true);
+  window.addEventListener('click', function (e) {
+    if (!holdAteClick) return;
+    holdAteClick = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+  window.addEventListener('contextmenu', function (e) { if (hold) e.preventDefault(); }, true);
+
   /* Hover feedback when not dragging. A mouse can fire hundreds of move events a second, so they are
      collapsed to one hover update per frame (the latest position wins). */
   var hoverEv = null, hoverRaf = 0;
@@ -4475,6 +4575,7 @@
       }
       card.appendChild(cv); card.appendChild(label);
       card.addEventListener('click', function () { battle.sel = t; renderTray(); });
+      if (t !== 'guild' && army.def(t)) card.holdTip = function () { showUnitTip(card, army.def(t), true); };
       trayEl.appendChild(card);
     });
   }
