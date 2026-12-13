@@ -271,7 +271,7 @@
   }
 
   function loadAnnouncements() {
-    sb.from('announcements').select('id, username, body, created_at').order('created_at', { ascending: false }).limit(8)
+    sb.from('announcements').select('id, username, body, created_at').order('created_at', { ascending: false }).limit(100)
       .then(function (r) {
         recentEl.textContent = '';
         if (r.error) {
@@ -293,6 +293,12 @@
           time.title = a.created_at ? new Date(a.created_at).toLocaleString() : '';
           meta.appendChild(who);
           meta.appendChild(time);
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'btn small danger del';
+          del.textContent = 'Delete';
+          del.addEventListener('click', function () { deleteAnnouncement(a, del); });
+          meta.appendChild(del);
           var body = document.createElement('div');
           body.className = 'body';
           body.textContent = a.body;
@@ -301,6 +307,21 @@
           recentEl.appendChild(li);
         });
       });
+  }
+
+  function deleteAnnouncement(a, btn) {
+    var preview = a.body.length > 80 ? a.body.slice(0, 80) + '...' : a.body;
+    if (!window.confirm('Delete this announcement?\n\n"' + preview + '"')) return;
+    btn.disabled = true;
+    sb.rpc('admin_delete_announcement', { announcement_id: a.id }).then(function (r) {
+      if (r.error) {
+        btn.disabled = false;
+        toast(/admin_delete_announcement/.test(r.error.message) ? 'Run supabase/delete_announcement.sql first, then try again.' : r.error.message, true);
+        return;
+      }
+      toast('Announcement deleted.');
+      loadAnnouncements();
+    });
   }
 
   function announce() {
