@@ -1,5 +1,5 @@
 {
- "version": "e2a32bcb",
+ "version": "823f8dbe",
  "title": "Balance update: troops, upgrades and halls",
  "files": {
   "admin.css": {
@@ -19,8 +19,8 @@
    "size": 3143
   },
   "api/buildings.json": {
-   "sha256": "90d592b568d27c2d00786f3ea06092ccd216086a94d24277d845fcf3d2f50867",
-   "size": 43548
+   "sha256": "64ac8c4fbfebc4d4c1516ec7eb49735dc0e3c0ff655947abc0a8678c304263d5",
+   "size": 43646
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -35,8 +35,8 @@
    "size": 742326
   },
   "army.js": {
-   "sha256": "ae6529683946c52bd2e3ab9603b0a81fc385b3a5cdff0921ab3f410396d613ba",
-   "size": 8733
+   "sha256": "526cf6970f25c1478f52604c97081561bd833261d91c85f36d1a4fcae1cbaae5",
+   "size": 10449
   },
   "auth.js": {
    "sha256": "2dea76f23769187f51af3981a036231ecad90ea999132d2ca15bf2b8b4b72460",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "93833505ee4d7fa810508eeeb12e41afec263d0a1f160b0f60dc86246996207b",
-   "size": 2118
+   "sha256": "fea8e0b23745069911771e8e95a3f1122843b5bf185ce54ee82f5547d99ce5ea",
+   "size": 2158
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 70204
   },
   "game.js": {
-   "sha256": "549fc7aa148184607cf88e3b3a99f16df28597268a00d4c6ea6b476ae3803d5b",
-   "size": 272339
+   "sha256": "98976690e6772ecc28bcc1ef0b9e8838cd3a21f80186ed07ee96fcb13479055e",
+   "size": 275386
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -518,6 +518,10 @@
    "sha256": "5dd396a53e56c75f996d82a37f69f45ad956d92c26a3c5299cacf92b42ec95e5",
    "size": 135037
   },
+  "images/units/skeleton.png": {
+   "sha256": "991d78c5460a4cfa2afd2bf71f5d94300d4900f860d101af62f867ead88870ec",
+   "size": 324189
+  },
   "images/units/swordsMan.png": {
    "sha256": "b399a1b432013e4ce0e1dff9977a690bd14af026e2cd7a8e602420a58c37b6ee",
    "size": 41957
@@ -531,7 +535,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "2b4f9d242a43eb82efa225d815cbe9cecdb9f6940985dff89d14a7fd678eb649",
+   "sha256": "2486f6157d627f68c00a50c8edf440ed4f4aa6984a0ca02ad94792c572c9a7b6",
    "size": 28915
   },
   "leaderboard.js": {
@@ -635,7 +639,7 @@
    "size": 9730
   },
   "update-stamp.json": {
-   "sha256": "6740f0d0bbf676497fbcf85a9d29e41755934d5a759b052a81b6b97a282ea810",
+   "sha256": "c4fb2f1fe26e8f7e775bbb784a57c841cf4e35e51c40fd64d121cecb127fdd66",
    "size": 23
   }
  }
