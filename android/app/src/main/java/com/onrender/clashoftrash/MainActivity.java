@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         hideSystemBars();
+        new GameUpdater(this, getBridge()).start(); // pull the newest game files from GitHub
     }
 
     @Override

@@ -188,7 +188,7 @@
   function goldCap() {
     return placed.reduce(function (n, b) {
       var d = byId[b.id];
-      return n + (d && d.goldCap && isBuilt(b) ? d.goldCap : 0);
+      return n + (d && d.goldCap && isBuilt(b) ? (statAt(b.id, lvlOf(b), 'goldCap') || d.goldCap) : 0); // a level 2 Bank holds more (game-config.js: Bank > upgrades > goldCap)
     }, GOLD_CAP_BASE);
   }
   function goldRoom() { return Math.max(0, goldCap() - gold); }
@@ -514,7 +514,7 @@
 
   function population() {
     var p = START_POP;
-    placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop && isBuilt(b)) p += byId[b.id].pop; });
+    placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop && isBuilt(b)) p += statAt(b.id, lvlOf(b), 'pop') || byId[b.id].pop; });
     return Math.min(MAX_POP, p);
   }
 
@@ -728,6 +728,7 @@
   }
   function fmtLeft(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
+    if (s >= 3600) return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ' + (s % 60) + 's'; // 60 minutes or more shows hours
     return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's';
   }
   var siteArt = {};      // id -> [stage 1 Image, stage 2 Image] (only buildings with their own construction art)
@@ -799,8 +800,9 @@
      Buildings of different levels can stand side by side, so unlike the halls below the picture is chosen per building:
      artKey() gives a second art key ("<id>@2") that getArt, maskFor, artTop and artH understand.
      Until that picture has loaded (or if the file is missing) the level 1 picture stays. */
-  var FARM_ART_2 = '/images/farm_level_2.png', TOWER_ART_2 = '/images/archer_tower_level_2.png', CANNON_ART_2 = '/images/cannon_level_2.png';
-  function lvl2Art(id) { return isFarm(id) ? FARM_ART_2 : isArcherTower(id) ? TOWER_ART_2 : isCannon(id) ? CANNON_ART_2 : null; }
+  var FARM_ART_2 = '/images/farm_level_2.png', TOWER_ART_2 = '/images/archer_tower_level_2.png', CANNON_ART_2 = '/images/cannon_level_2.png', BANK_ART_2 = '/images/bank_level_2.png';
+  var HOUSE_ART_2 = '/images/house_level_2.png', FIRE_ART_2 = '/images/bonfire_level_2.png'; // both already sized to the 302px frame
+  function lvl2Art(id) { return isFarm(id) ? FARM_ART_2 : isArcherTower(id) ? TOWER_ART_2 : isCannon(id) ? CANNON_ART_2 : isBank(id) ? BANK_ART_2 : byId[id] && byId[id].house ? HOUSE_ART_2 : isFire(id) ? FIRE_ART_2 : null; }
   function artKey(id, lvl) {
     if (!(lvl >= 2) || !lvl2Art(id)) return id;
     var k = id + '@2', im = getArt(k);
@@ -846,6 +848,7 @@
   var army = window.createArmy({
     placed: function () { return placed.filter(isBuilt); }, // unfinished buildings do not hold or train troops
     byId: function (id) { return byId[id]; },
+    troopsOf: function (b) { return troopsOf(b); }, // a level 2 Bonfire holds more
     blocked: function () { return occupied(); },
     redraw: function () { drawBuildings(); }
   });
@@ -876,7 +879,9 @@
 
   /* Troops the placed bonfires can hold, and how many population spots are already used (ready + training). */
   function unitSpace(type) { return army.spaceOf ? army.spaceOf(type) : 1; }
-  function campRoom() { return placed.reduce(function (n, b) { return n + (byId[b.id] && isBuilt(b) ? byId[b.id].troops || 0 : 0); }, 0); }
+  /* Troop spots of one Bonfire at its current level (game-config.js: Bonfire > upgrades > troops). */
+  function troopsOf(b) { return byId[b.id] && byId[b.id].troops ? statAt(b.id, lvlOf(b), 'troops') || byId[b.id].troops : 0; }
+  function campRoom() { return placed.reduce(function (n, b) { return n + (isBuilt(b) ? troopsOf(b) : 0); }, 0); }
   function campUsed() {
     return placed.reduce(function (n, b) {
       var t = trainOf(b);
@@ -1297,6 +1302,7 @@
       else if (solid.length > 1) toast(solid.length + ' buildings are ready!');
     }
     if (upgraded.length) {
+      army.refresh(); // a bigger Bonfire takes more of the waiting troops
       syncBuilders(); save(); updateShop(); updateHud(); drawBuildings();
       toast(upgraded.map(function (b) { return byId[b.id].name + ' is now level ' + lvlOf(b); }).join(', ') + '!');
     }
@@ -1363,6 +1369,7 @@
   var cannonSheet2 = null; // level 2 Cannon sheet (public/images/cannon-anim-2.png): same 4 x 4 layout, 302 x 256 per frame
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isArcherTower(id) { return !!(byId[id] && byId[id].archerTower); }
+  function isBank(id) { return !!(byId[id] && byId[id].bank); }
   /* Attack radius shown in Edit Base for defences that have one (0 = none). */
   function rangeOf(id) { return isCannon(id) ? CANNON_RANGE : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
@@ -2073,7 +2080,10 @@
       '<div style="font-size:15px;line-height:1.5">' +
         row('Hit points', maxHp(b.id, lv).toLocaleString(), u.hp.toLocaleString()) +
         (isFarm(b.id) ? row('Grains per second', farmRateAt(lv), farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv).toLocaleString(), farmCapAt(lv + 1).toLocaleString()) : '') +
+        (isBank(b.id) ? row('Gold storage', (statAt(b.id, lv, 'goldCap') || d.goldCap).toLocaleString(), (u.goldCap || statAt(b.id, lv, 'goldCap') || d.goldCap).toLocaleString()) : '') +
         ((u.damage || damageOf(b.id, lv)) ? row('Damage', damageOf(b.id, lv), u.damage) : '') +
+        (u.pop ? row('Population', statAt(b.id, lv, 'pop') || d.pop, u.pop) : '') +
+        (u.troops ? row('Troops held', troopsOf(b), u.troops) : '') +
         (u.troopCapacity ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity) : '') +
         '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Time</span><span>' + (u.seconds > 0 ? fmtLeft(u.seconds * 1000) : 'Instant') + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Cost</span><span>' + coinHTML() + u.gold.toLocaleString() + ' ' + grainHTML() + u.grains.toLocaleString() + '</span></div>' +
@@ -2212,8 +2222,8 @@
   /* The blue "Lv N" pill floating over a Town Hall / Guild Hall that can be upgraded (grey while you cannot afford it yet). */
   function upgradeBadgeRect(b) {
     if (isWall(b.id) || editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null; // walls have their own popup (tap a wall)
-    var fu = isFarm(b.id) || isCannon(b.id) || isArcherTower(b.id) ? nextUpgrade(b) : null;
-    if (fu && townHallLevel() < (fu.needTownHall || 1)) return null; // a Farm's, Cannon's or Archer Tower's upgrade pill stays hidden until the Town Hall is high enough
+    var fu = isFarm(b.id) || isBank(b.id) || byId[b.id].house || isFire(b.id) || isCannon(b.id) || isArcherTower(b.id) ? nextUpgrade(b) : null;
+    if (fu && townHallLevel() < (fu.needTownHall || 1)) return null; // a Farm's, House's, Bonfire's, Cannon's or tower's upgrade pill stays hidden until the Town Hall is high enough
     var ak = artKey(b.id, lvlOf(b));
     var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
@@ -2442,9 +2452,12 @@
 
   /* Troops standing at this Bonfire (fires fill in placed order, like army.js). */
   function campTroops(b) {
-    var cap = byId[b.id].troops, idx = 0, i = 0;
-    placed.forEach(function (p) { if (isFire(p.id) && isBuilt(p)) { if (p === b) idx = i; i++; } });
-    return { n: Math.max(0, Math.min(cap, army.total() - idx * cap)), cap: cap };
+    var cap = troopsOf(b), before = 0, found = false;
+    placed.forEach(function (p) { // spots taken by the fires placed before this one
+      if (p === b) found = true;
+      else if (!found && isFire(p.id) && isBuilt(p)) before += troopsOf(p);
+    });
+    return { n: Math.max(0, Math.min(cap, army.total() - before)), cap: cap };
   }
 
   function drawStatus(c, b) {
@@ -2470,6 +2483,12 @@
     if (hit) {
       bar(c, cx, y, 64, 11, pct, pct > 0.5 ? '#5fd35a' : pct > 0.25 ? '#f0c13a' : '#e5483c', Math.ceil(hp) + '/' + max);
       y -= 7;
+    }
+    if (battle && b.upgrading) { // the attacker can see that this building is out of action
+      var left = b.upgradeEnd > now ? fmtLeft(b.upgradeEnd - now) : '';
+      y -= 12;
+      label(c, 'Upgrading' + (left ? ' ' + left : ''), cx, y - 2, '#bfeaff', 15);
+      y -= 18;
     }
     if (isUpgrading(b) && !battle) { // Town Hall / Guild Hall upgrade in progress
       y -= 12;
@@ -2512,13 +2531,9 @@
     var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
     var top = o.y + artTop(ak) * scaleOf(b.id);
-    var text = Math.floor(n).toLocaleString() + (n >= farmCapAt(lvlOf(b)) ? ' full' : '');
-    ctx.save();
-    ctx.font = '17px ' + FONT;
-    var tw = ctx.measureText(text).width;
-    ctx.restore();
-    var w = Math.max(80, tw + 56);
-    return { x: Math.round(cx - w / 2), y: Math.round(top - FARM_BADGE_H - 22), w: Math.round(w), h: FARM_BADGE_H, text: text };
+    var text = ''; // the count is hidden: the pill is just the grain icon, and the total shows when it is collected (see claimFarm)
+    var w = 46;
+    return { x: Math.round(cx - w / 2), y: Math.round(top - FARM_BADGE_H - 22), w: w, h: FARM_BADGE_H, text: text };
   }
 
   function drawFarmBadge(c, b) {
@@ -2539,16 +2554,18 @@
     c.lineWidth = 1.5;
     c.strokeStyle = 'rgba(255, 255, 255, 0.25)';
     roundRect(c, g.x + 2.5, g.y + 2.5, g.w - 5, g.h - 5, 12); c.stroke();
-    c.font = '17px ' + FONT;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.lineWidth = 4;
-    c.lineJoin = 'round';
-    c.strokeStyle = '#0e2608';
-    c.strokeText(g.text, g.x + 14, g.y + g.h / 2 + 1);
-    c.fillStyle = '#fff';
-    c.fillText(g.text, g.x + 14, g.y + g.h / 2 + 1);
-    if (grainImg.complete && grainImg.naturalWidth) c.drawImage(grainImg, g.x + g.w - 29, g.y + (g.h - 22) / 2, 22, 22);
+    if (g.text) {
+      c.font = '17px ' + FONT;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.lineWidth = 4;
+      c.lineJoin = 'round';
+      c.strokeStyle = '#0e2608';
+      c.strokeText(g.text, g.x + 14, g.y + g.h / 2 + 1);
+      c.fillStyle = '#fff';
+      c.fillText(g.text, g.x + 14, g.y + g.h / 2 + 1);
+    }
+    if (grainImg.complete && grainImg.naturalWidth) c.drawImage(grainImg, g.text ? g.x + g.w - 29 : g.x + (g.w - 24) / 2, g.y + (g.h - (g.text ? 22 : 24)) / 2, g.text ? 22 : 24, g.text ? 22 : 24);
     c.restore();
   }
 
@@ -3397,7 +3414,7 @@
     if (!editing && hb && byId[hb.id] && byId[hb.id].university) { if (selected) selectBuilding(null); openUniversity(hb); return; }
     if (selected) selectBuilding(null);
     if (!editing && hb && byId[hb.id] && byId[hb.id].bank) {
-      toast('Bank (+' + byId[hb.id].goldCap.toLocaleString() + ' gold storage). Gold ' + gold.toLocaleString() + ' / ' + goldCap().toLocaleString());
+      toast('Bank level ' + lvlOf(hb) + ' (+' + (statAt(hb.id, lvlOf(hb), 'goldCap') || byId[hb.id].goldCap).toLocaleString() + ' gold storage). Gold ' + gold.toLocaleString() + ' / ' + goldCap().toLocaleString());
       return;
     }
     if (!hb) {
@@ -3710,7 +3727,7 @@
     var s = 0, walls = 0;
     placed.forEach(function (b) {
       var d = byId[b.id];
-      if (!d || !isBuilt(b) || b.wrecked) return;
+      if (!d || !isBuilt(b) || isUpgrading(b) || b.wrecked) return;
       if (d.wall) { walls += maxHp(b.id, b.lvl) / RAID_WALL_POINT; return; }
       s += damageOf(b.id, b.lvl) / RAID_DAMAGE_POINT + maxHp(b.id, b.lvl) / RAID_HP_POINT;
     });
@@ -4022,10 +4039,14 @@
       if (!b || !byId[b.id] || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x + sizeOf(b.id) > SIZE || y + sizeOf(b.id) > SIZE) return;
       if (Number(b.buildEnd) > Date.now()) return; // still under construction: not part of the defence yet
       if (b.wrecked) return; // a wrecked Guild Hall is scenery, not a building
+      var upUntil = Number(b.upEnd) > Date.now() ? Number(b.upEnd) : 0; // mid-upgrade: it stays in the base but does not work (see battle blds)
+      var upFlag = !!(upUntil || b.upgrading);
       var n = sizeOf(b.id);
       for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (taken[(x + dx) + ',' + (y + dy)]) return;
       for (var ex = 0; ex < n; ex++) for (var ey = 0; ey < n; ey++) taken[(x + ex) + ',' + (y + ey)] = true;
-      out.push({ id: b.id, x: x, y: y, lvl: Math.max(1, Math.min(maxLevelOf(b.id), Math.floor(Number(b.lvl)) || 1)) });
+      var entry = { id: b.id, x: x, y: y, lvl: Math.max(1, Math.min(maxLevelOf(b.id), Math.floor(Number(b.lvl)) || 1)) };
+      if (upFlag) { entry.upgrading = 1; entry.upEnd = upUntil || Number(b.upEnd) || 0; }
+      out.push(entry);
     });
     return out;
   }
@@ -4282,13 +4303,14 @@
     var oppRank = rankFor(oppTrophies);
     battle = {
       defenderId: opp.defenderId || null, name: opp.name, bot: opp.bot, oppTrophies: oppTrophies, oppRank: oppRank.index, stash: opp.stash || null,
-      oppPlaced: opp.placed.map(function (b) { return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1 }; }),
+      oppPlaced: opp.placed.map(function (b) { var o = { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1 }; if (b.upgrading) { o.upgrading = 1; o.upEnd = b.upEnd || 0; } return o; }),
       events: [], startWall: 0, raidId: Math.random().toString(36).slice(2, 10),
       spectate: false, live: false, started: false, endsAt: 0, over: false,
       blds: opp.placed.map(function (b) {
         var mul = opp.bot && opp.hpMul ? opp.hpMul : 1; // only bot bases are boosted
         var max = Math.round(maxHp(b.id, b.lvl) * mul);
         return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl) * mul, fxT: 0,
+          upgrading: !!b.upgrading, upgradeEnd: b.upEnd || 0, // an upgrading building is out of action: it does not shoot
           cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null
@@ -4769,6 +4791,7 @@
 
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
+      if (d.upgrading) return; // being upgraded: Cannons, towers and halls do not fire until the upgrade is done
       if (d.cannon) { cannonStep(d, liveUnits, now); return; }
       if (d.archer) { archerTowerStep(d, liveUnits, now); return; }
       if (!d.dps) return;
@@ -5177,6 +5200,7 @@
       blds: base.map(function (b) {
         var max = maxHp(b.id, b.lvl);
         return { id: b.id, x: b.x, y: b.y, lvl: b.lvl || 1, hp: max, max: max, dps: damageOf(b.id, b.lvl), fxT: 0,
+          upgrading: !!b.upgrading, upgradeEnd: b.upEnd || 0,
           cannon: isCannon(b.id), archer: isArcherTower(b.id), wall: isWall(b.id), dir: 0, aim: null, shotAt: 0, fired: true };
       }),
       units: [], fx: [], shells: [], used: 0, sel: null

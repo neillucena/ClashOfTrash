@@ -17,9 +17,12 @@
  *   needGuildHall  Guild Hall level needed before it can be bought. 0 = no requirement.
  *   maxOwned       how many you may own at once. 0 = unlimited.
  *   buildSeconds   construction time in seconds after placing it. 0 = built instantly.
- *   upgrades       (Town Hall, Guild Hall, Farm, Cannon and Archer Tower) one entry per extra level. The first entry is the
+ *   upgrades       (Town Hall, Guild Hall, Farm, Bank, House, Bonfire, Cannon and Archer Tower) one entry per extra level. The first entry is the
  *                  upgrade to level 2, the second to level 3, and so on. Each entry has:
  *                    hp, damage        the new stats at that level
+ *                    goldCap           (Bank only) gold storage of this one Bank at that level
+ *                    pop               (House only) population this one House adds at that level
+ *                    troops            (Bonfire only) troop spots of this one Bonfire at that level
  *                    gold, grains      what the upgrade costs
  *                    seconds           how long the upgrade takes (it needs a free builder)
  *                    playerLevel       (optional) player level needed to start this upgrade
@@ -86,9 +89,21 @@ module.exports = {
         { hp: 800, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
       ]
     },
-    'House':         { gold: 1000, grains: 200,  hp: 500, damage: 0, unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 45 },
-    'Bonfire':       { gold: 1200, grains: 300,  hp: 300, damage: 0, unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 20 },
-    'Bank':          { gold: 925,  grains: 450,  hp: 500, damage: 0, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 45 },
+    'House':         { gold: 1000, grains: 200,  hp: 500, damage: 0, unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 45,
+      upgrades: [
+        { hp: 800, pop: 10, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: adds 10 population instead of 5 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
+    'Bonfire':       { gold: 1200, grains: 300,  hp: 300, damage: 0, unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 20,
+      upgrades: [
+        { hp: 500, troops: 10, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2: holds 10 troops instead of 5 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
+    'Bank':          { gold: 925,  grains: 450,  hp: 500, damage: 0, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 45,
+      upgrades: [
+        { hp: 900, goldCap: 40000, gold: 6000, grains: 2500, seconds: 1200, needTownHall: 2 }   // -> level 2: each Bank stores 40,000 gold instead of 20,000 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
     "Builder's Hut": { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 15, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 0 },  // the first hut is free; this gates the second one
 
     // Defences

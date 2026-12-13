@@ -5,6 +5,16 @@
 
   var NOTES = [
     {
+      id: '2026-12-13-b', date: 'December 13, 2026', title: 'Level 2 House and Bonfire',
+      items: [
+        'The House has a new look at level 2. It adds 10 population (up from 5) and has 800 HP (up from 500). Your total population is still capped at 20.',
+        'The Bonfire has a new look at level 2: a bigger camp with a tent, bench, cooking stove and stone fire pit. It holds 10 troops (up from 5) and has 500 HP (up from 300).',
+        'Reach Town Hall level 2, then tap the blue Lv pill over a House or Bonfire to upgrade it. You need a free builder.',
+        'Each upgrade costs 3,000 gold and 1,000 grains and takes 10 minutes.',
+        'An upgraded House or Bonfire cannot go back into the Edit tray, so it keeps its level.'
+      ]
+    },
+    {
       id: '2026-12-13', date: 'December 13, 2026', title: 'Level 2 Cannon, Archer Tower and Farm',
       items: [
         'The Cannon has a new look at level 2, with its own aiming, firing and smoke animations. It has 1,300 HP (up from 800) and each cannonball hits for 50 damage (up from 30).',
@@ -14,7 +24,11 @@
         'Cannon and Archer Tower upgrades cost 5,000 gold and 2,000 grains and take 15 minutes. A Farm upgrade costs 3,000 gold and 1,000 grains and takes 10 minutes.',
         'An upgraded building cannot go back into the Edit tray, so it keeps its level.',
         'You can see other players\' level 2 defences when you visit or attack their bases.',
-        'Recruit window: hover a troop to see its HP, attack and damage per second, plus what each becomes at its next level.'
+        'Recruit window: hover a troop to see its HP, attack and damage per second, plus what each becomes at its next level.',
+        'A building that is being upgraded is out of action: a Cannon, Archer Tower or hall does not shoot while attackers are in your base, and bot raids do not count it as a defence. Attackers see an Upgrading tag with the time left above it.',
+        'Farms now show only a grain icon. Tap it to collect, and the grains you gathered pop up over the Farm.',
+        'Times of 60 minutes or more now show hours, like 5h 33m 14s.',
+        'The Bank has a new look at level 2: a stone vault with a forge, a safe, stacks of gold and a hanging coin sign. Each level 2 Bank stores 40,000 gold (up from 20,000) and has 900 HP. Upgrading costs 6,000 gold and 2,500 grains and takes 20 minutes. It needs Town Hall level 2 and a free builder.'
       ]
     },
     {

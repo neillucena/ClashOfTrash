@@ -199,8 +199,9 @@ const UNIVERSITIES = {
 };
 
 /* Removed buildings: their art stays on disk for old links, but they no longer appear in the Shop.
-   (The Courier Post was removed together with its Fast Freddy troop.) */
-const HIDDEN_BUILDINGS = new Set(['isometricroomtileset (6).png']);
+   (The Courier Post was removed together with its Fast Freddy troop. Building 63 was the placeholder whose picture
+   is now the level 2 Bank, public/images/bank_level_2.png.) */
+const HIDDEN_BUILDINGS = new Set(['isometricroomtileset (6).png', 'isometricroomtileset (63).png']);
 
 /* Construction times are set per building (buildSeconds) in game-config.js. The Town Hall (placed at the start) is built instantly. */
 
@@ -280,7 +281,7 @@ function upgradesOf(name) {
       console.warn(`game-config.js: "${name}" upgrade to level ${i + 2} needs whole numbers for hp, gold, grains and seconds. Ignoring it and everything after it.`);
       break;
     }
-    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1, needTownHall: amount(u.needTownHall) && u.needTownHall > 0 ? u.needTownHall : 1 });
+    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, goldCap: amount(u.goldCap) && u.goldCap > 0 ? u.goldCap : undefined, pop: amount(u.pop) && u.pop > 0 ? u.pop : undefined, troops: amount(u.troops) && u.troops > 0 ? u.troops : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1, needTownHall: amount(u.needTownHall) && u.needTownHall > 0 ? u.needTownHall : 1 });
   }
   return out;
 }
@@ -294,7 +295,7 @@ CATALOG.forEach((b) => {
   b.needGuildHall = setting(b.name, 'needGuildHall');
   b.maxOwned = setting(b.name, 'maxOwned');
   b.build = b.townHall ? 0 : setting(b.name, 'buildSeconds');
-  b.upgrades = b.townHall || b.guildHall || b.wall || b.farm || b.cannon || b.archerTower ? upgradesOf(b.name) : [];
+  b.upgrades = b.townHall || b.guildHall || b.wall || b.farm || b.bank || b.house || b.troops > 0 || b.cannon || b.archerTower ? upgradesOf(b.name) : [];
   b.troopCapacity = b.guildHall ? (amount(B[b.name] && B[b.name].troopCapacity) && B[b.name].troopCapacity > 0 ? B[b.name].troopCapacity : 10) : 0; // guild troops the Guild Hall holds at level 1
   if (b.guildHall) { // the Guild Hall is repaired, never bought: its price is the repair price
     const p = B[b.name] || {};

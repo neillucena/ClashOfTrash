@@ -39,9 +39,16 @@ window.createArmy = function (api) {
   }
 
   function home(type) { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.train && d.train.unit === type; })[0]; }
-  /* Placed bonfires; each takes the next 5 troops in turn. */
+  /* Placed bonfires; each takes the next troops in turn, as many as its level holds. */
   function fires() { return api.placed().filter(function (b) { var d = api.byId(b.id); return d && d.troops; }); }
-  function campOf(i) { var f = fires(); return f.length ? f[Math.floor(i / api.byId(f[0].id).troops)] : undefined; }
+  function campOf(i) {
+    var f = fires(), end = 0;
+    for (var n = 0; n < f.length; n++) {
+      end += api.troopsOf(f[n]);
+      if (i < end) return f[n];
+    }
+    return undefined;
+  }
   function door(g, b) { return near(g, {}, b.x + 3, b.y + 1); }
 
   /* Send every unit to its bonfire; with no bonfire room it waits by its training building. */
