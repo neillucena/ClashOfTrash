@@ -1,6 +1,6 @@
 {
- "version": "a8846d52",
- "title": "Level 2 Cannon, Archer Tower and Farm",
+ "version": "5eb7e627",
+ "title": "Level 2 House and Bonfire",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "dc9373e5c3ab64366e70301851b594c8afe9f04407fc25ed298e1aa8f45d57b1",
-   "size": 43441
+   "sha256": "013ea42e9b45f980b18dfd034805ca638e1058a88b6c9c3ef210df711653eb47",
+   "size": 43225
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -35,8 +35,8 @@
    "size": 742326
   },
   "army.js": {
-   "sha256": "1b3a3ee255365acd2f19499a2157d7a35bbb73857a8507b46a401ddac3c453ca",
-   "size": 8221
+   "sha256": "fb3e0fd62e90c75a5535f0de248930e42acc830eada051334b23831d67338644",
+   "size": 8321
   },
   "auth.js": {
    "sha256": "2dea76f23769187f51af3981a036231ecad90ea999132d2ca15bf2b8b4b72460",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "f38b8dbee63214e04999ef1c92266898919ea8509f53b5e06a8ddcec22d4d36d",
-   "size": 1923
+   "sha256": "59b21cb309c04ef13d2f40195b4c2cf292c18edb0d034aa1b11eb96f9b4f8993",
+   "size": 2041
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 64640
   },
   "game.js": {
-   "sha256": "f859a17bed51f30bb4f5c98137e389f4c65a7a82b6e3173d9c1fc5619d3b760b",
-   "size": 253666
+   "sha256": "d74a404b597f4b6d14d5a5c5720c8286a34389a559ea940d1265a149140c23f1",
+   "size": 256227
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -106,6 +106,10 @@
    "sha256": "25095b29345e2234be32e7704c1ac517eb7b82d56e98085c3a22706a44fb9ddb",
    "size": 9282
   },
+  "images/bank_level_2.png": {
+   "sha256": "f1aef6634c4ee525fd521158cb42e270a5ac5f097eb09d1bc2c111df102e2ebc",
+   "size": 66327
+  },
   "images/bonfire-anim.png": {
    "sha256": "96aeb608e09106c0eea6e322be7bb166aec232843604963b012084d887877652",
    "size": 75108
@@ -117,6 +121,10 @@
   "images/bonfire-build-2.png": {
    "sha256": "9beb90581112b7cab5206aa49e9c7e98cc4b2290f1471728521436b2c1f44ac3",
    "size": 18369
+  },
+  "images/bonfire_level_2.png": {
+   "sha256": "83aa6f705944b12d403e5255340bee0b87f4de6397200fe106a468e1ebf7b70c",
+   "size": 98517
   },
   "images/buildings/archer-tower.png": {
    "sha256": "e9da6197d2f5fcee77059160ca184cbd83656d55aa2af57055718ec62e0439fb",
@@ -434,6 +442,10 @@
    "sha256": "9acd539713cb47371141b3d327819b4ca429964798a3934d3cc1dd2b019f90a2",
    "size": 127960
   },
+  "images/house_level_2.png": {
+   "sha256": "7fe14aef8f18ed99aac785cc6bfbde4b3da885fa881e69f29907536349165a22",
+   "size": 172601
+  },
   "images/ranks.png": {
    "sha256": "5b8d5e4546536508f64d6da4e0029dcac1d7d759d76b730ea1e0bdcec9ea8904",
    "size": 83426
@@ -511,7 +523,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "e9923d1df366dcf2123b1e73d4b0894c51825652c48bd505deef19f9069928ba",
+   "sha256": "3e6fa47423599e27b8785c68342ce5ba52a76558a6a2d6f17d7e793bf2d83194",
    "size": 28280
   },
   "leaderboard.js": {
@@ -527,8 +539,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "6840b630fd45556bf6cdcbe1e5a24262f6e11af25c81927d761fe3743dd03b5f",
-   "size": 9417
+   "sha256": "7e9d1e41427f01453a9eb2319f0653bc8b6799395f16287570048f1c78f857d9",
+   "size": 10920
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -595,8 +607,8 @@
    "size": 2544
   },
   "update-check.js": {
-   "sha256": "bbfcf6348fe59bf244c225116b7ecaad8d544db0df1367d788a548fc860541d3",
-   "size": 4810
+   "sha256": "9249a00df8b95af13948af50b3d5ed8ad655c5d9292501ccd972a66a1fcd6902",
+   "size": 4946
   },
   "vendor/supabase.js": {
    "sha256": "8596965fe918e656600a1b568d3a168f5c0d3d22a600886bb6f44a6555db01e7",
@@ -611,7 +623,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "a36d85d6941aaa04897e49c8af97351d5cfa635fffc817e9c18d1094ffdabd72",
+   "sha256": "da00a4b1e132aa8e305e67f6e7da4df170617a982261b40004463979a0a62793",
    "size": 23
   }
  }

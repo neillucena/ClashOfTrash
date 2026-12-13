@@ -1,6 +1,6 @@
-/* "A new update is available" notice (Windows app only).
+/* "A new update is available" notice (Windows and Android apps).
 
-   The launcher updates the game when the app opens. This covers players who keep the game open for a long time:
+   Both apps update the game when they open. This covers players who keep the game open for a long time:
    every few minutes, while the player is online, it reads the update feed on GitHub and compares its version
    with the version of this copy of the game (update-stamp.json, written by electron/make-manifest.js).
    If a newer one was published, a small banner says so and shows the title of your latest patch note
@@ -8,7 +8,8 @@
 (function () {
   'use strict';
 
-  if (location.protocol !== 'app:') return; // only the desktop app updates itself from GitHub
+  var android = !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android');
+  if (location.protocol !== 'app:' && !android) return; // only the installed apps update themselves from GitHub
 
   /* Same address as manifestUrl in electron/update-config.json. */
   var MANIFEST_URL = 'https://raw.githubusercontent.com/neillucena/ClashOfTrash/main/game-update/manifest.json';
