@@ -183,6 +183,11 @@ Object.values(TRAIN).forEach((t) => {
   /* Healing skill (Sagebloom): passed through untouched when game-config.js gives it. */
   const h = own.heal;
   if (h && Number(h.percent) > 0 && Number(h.everySeconds) > 0 && Number(h.tiles) > 0) t.heal = { percent: Number(h.percent), everySeconds: Number(h.everySeconds), tiles: Number(h.tiles) };
+  /* Summon skill (Witch): skeleton stats from game-config.js, passed through when valid. */
+  const sm = own.summon;
+  if (sm && Number(sm.count) >= 1 && Number(sm.hp) > 0 && Number(sm.attack) > 0 && Number(sm.attackSpeed) > 0) {
+    t.summon = { count: Math.floor(Number(sm.count)), hp: Number(sm.hp), attack: Number(sm.attack), attackSpeed: Number(sm.attackSpeed), riseSeconds: Number(sm.riseSeconds) >= 0 ? Number(sm.riseSeconds) : 0.9, resummonSeconds: Number(sm.resummonSeconds) >= 0 ? Number(sm.resummonSeconds) : 1.2 };
+  }
   /* University upgrade price and time: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry;
      levels without an entry use the client's built-in rule (see unitUpgradeCost in public/game.js). */
   t.upgrades = [];

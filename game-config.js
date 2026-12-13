@@ -50,17 +50,25 @@ module.exports = {
    *                A missing or broken entry falls back to the old rule (gold = training cost x current level x 2,
    *                time = 5 minutes x current level).
    * Damage per second = attack / attackSpeed. University levels add 10% of hp and attack each.
+   *
+   * Witch skill (summon): she raises skeletons when she lands and again each time ALL of hers are dead (while she lives).
+   *   summon.count            skeletons per batch
+   *   summon.hp, attack       skeleton hp and damage of ONE hit at level 1 (the Witch's university level adds 10% each)
+   *   summon.attackSpeed      seconds between skeleton hits
+   *   summon.riseSeconds      seconds a skeleton takes to rise from the ground (it cannot act meanwhile)
+   *   summon.resummonSeconds  pause after the last skeleton dies before the next batch
    */
   troops: {
-    'Swordsman': { population: 1, hp: 170, attack: 11, attackSpeed: 1,
+    'Swordsman': { population: 1, hp: 170, attack: 13, attackSpeed: 1,
       upgrades: [ { gold: 120, seconds: 300 }, { gold: 1000, seconds: 1000 }, { gold: 1200, seconds: 1500 }, { gold: 1700, seconds: 1800 } ] },
-    'Archer': { population: 1, hp: 193, attack: 12.5, attackSpeed: 0.8,
+    'Archer': { population: 1, hp: 193, attack: 15.5, attackSpeed: 0.8,
       upgrades: [ { gold: 150, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3000, seconds: 1800 } ] },
-    'Pikeman': { population: 2, hp: 215, attack: 14, attackSpeed: 1,
+    'Pikeman': { population: 2, hp: 215, attack: 20, attackSpeed: 1,
       upgrades: [ { gold: 180, seconds: 300 }, { gold: 2000, seconds: 1000 }, { gold: 2300, seconds: 1500 }, { gold: 3200, seconds: 1800 } ] },
     'Mage': { population: 3, hp: 305, attack: 30, attackSpeed: 1.5,
       upgrades: [ { gold: 300, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
-    'Witch': { population: 4, hp: 343, attack: 34, attackSpeed: 1.5,
+    'Witch': { population: 4, hp: 343, attack: 12, attackSpeed: 1.5,
+      summon: { count: 5, hp: 110, attack: 10, attackSpeed: 1, riseSeconds: 0.9, resummonSeconds: 1.2 },
       upgrades: [ { gold: 350, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
     'Frozen Franky': { population: 8, hp: 1000, attack: 60, attackSpeed: 1,
       upgrades: [ { gold: 400, seconds: 300 }, { gold: 5000, seconds: 1000 }, { gold: 5500, seconds: 1500 }, { gold: 7000, seconds: 1800 } ] },

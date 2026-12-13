@@ -4140,6 +4140,12 @@
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var CANNON_MUZZLE_2 = [[228, 118], [76, 118], [224, 82], [76, 90]]; // same for the level 2 sheet (its barrel is a bit longer)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5, sagebloom: 3 }; // attack range in tiles (everyone else is melee, 1.5)
+  /* Witch skill, Summon Skeletons: she raises SKEL_COUNT skeletons beside her when the fight starts and again
+     every time ALL of her skeletons are dead (only while she is alive). They rise out of the ground for
+     SKEL_RISE_MS before they move. Stats are level 1 values, boosted by the Witch's university level like any troop. */
+  /* Fallback skeleton stats, used only if game-config.js has no troops > Witch > summon entry. */
+  var SKEL_COUNT = 5, SKEL_RISE_MS = 900, SKEL_RESUMMON_MS = 1200;
+  var SKEL_HP = 110, SKEL_HIT = 9, SKEL_EVERY = 1;
   var ATTACK_SLOW = 0.5;      // fallback damage factor for a troop with no attack set in game-config.js
   var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
   ARROW_IMG.src = (window.assetUrl || function (p) { return p; })('/images/units/arrow.png');
@@ -4622,7 +4628,8 @@
     if (!battle || !army.def(type)) return;
     var st = unitStats(type, level);
     battle.units.push({ type: type, x: x, y: y, dir: 0, path: null, t: 0, hp: st.hp, max: st.hp,
-      hit: st.hit, every: st.every, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0 });
+      hit: st.hit, every: st.every, range: st.range, speed: st.speed, target: null, moving: false, fxT: 0,
+      lv: level == null ? unitLevel(type) : level });
     battle.used++;
   }
 
@@ -4974,6 +4981,44 @@
     showStars('battleStars', stars);
   }
 
+  /* Raise the Witch's skeletons on open tiles around her. Stats come from game-config.js (troops > Witch > summon). */
+  function skelCfg() {
+    var s = (army.def('witch') || {}).summon || {};
+    return {
+      count: s.count || SKEL_COUNT, hp: s.hp || SKEL_HP, attack: s.attack || SKEL_HIT, attackSpeed: s.attackSpeed || SKEL_EVERY,
+      riseMs: s.riseSeconds >= 0 ? s.riseSeconds * 1000 : SKEL_RISE_MS, resummonMs: s.resummonSeconds >= 0 ? s.resummonSeconds * 1000 : SKEL_RESUMMON_MS
+    };
+  }
+  function raiseSkeletons(w, now) {
+    var sk = skelCfg(), g = battleGrid(), mul = 1 + UNIT_LEVEL_BONUS * ((w.lv || 1) - 1), out = [];
+    var spd = (army.def('swordsMan') || {}).speed || 2; // as fast as a Swordsman
+    for (var i = 0; i < sk.count; i++) {
+      var ang = 0.6 + i * (Math.PI * 2 / sk.count), sx = Math.round(w.x + Math.cos(ang) * 1.6), sy = Math.round(w.y + Math.sin(ang) * 1.6);
+      if (sx < 0 || sy < 0 || sx >= SIZE || sy >= SIZE || g[sx + ',' + sy]) { sx = w.x + Math.cos(ang) * 0.4; sy = w.y + Math.sin(ang) * 0.4; }
+      var hp = Math.round(sk.hp * mul);
+      var s = { type: 'skeleton', summoned: true, owner: w, x: sx, y: sy, dir: w.dir, path: null, t: 0, hp: hp, max: hp,
+        hit: sk.attack * mul, every: sk.attackSpeed, range: 1.5, speed: spd, target: null, moving: false, fxT: 0,
+        born: now, riseMs: sk.riseMs, spawnAt: now + sk.riseMs };
+      battle.units.push(s);
+      out.push(s);
+    }
+    window.Sfx.play('witch');
+    return out;
+  }
+
+  /* Every living Witch whose skeletons are all dead (or who has not summoned yet) raises a new batch of 5. */
+  function summonStep(now) {
+    battle.units.forEach(function (w) {
+      if (w.type !== 'witch' || w.hp <= 0) return;
+      var minions = w.minions || (w.minions = []);
+      if (minions.some(function (m) { return m.hp > 0; })) { w.resummonAt = 0; return; }
+      if (!w.resummonAt) w.resummonAt = now + (minions.length ? skelCfg().resummonMs : 0); // the first batch comes out at once
+      if (now < w.resummonAt) return;
+      w.resummonAt = 0;
+      w.minions = raiseSkeletons(w, now);
+    });
+  }
+
   function battleStep(dt) {
     var b = battle, now = Date.now();
     if (!b || b.over) return;
@@ -4992,8 +5037,10 @@
     var canEndNoUnits = !b.spectate ? !Object.keys(trayCounts()).length : (!b.live && (!b.replayQueue || !b.replayQueue.length));
     if (b.units.length && !liveUnits.length && canEndNoUnits) { endBattle('All troops were defeated.'); return; }
     var g = battleGrid();
+    summonStep(now); // Witch skill: new skeletons join the fight from the next frame
 
     liveUnits.forEach(function (u) {
+      if (u.spawnAt && now < u.spawnAt) { u.moving = false; u.attacking = false; return; } // a skeleton still rising out of the ground
       /* A Guild Hall defender within reach is fought before any building. */
       var foe = nearestFoe(u, guildUnits(), u.range + 0.6);
       if (foe) { u.t += dt; u.target = null; hitUnit(u, foe, dt, now); return; }
@@ -5186,7 +5233,8 @@
         return;
       }
       list.push({ x: u.x, y: u.y, draw: function (c) {
-        army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, u.t, u.attacking ? 'attack' : null);
+        var rising = u.spawnAt && nowD < u.spawnAt;
+        army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, rising ? (nowD - u.born) / u.riseMs * 0.9 : u.t, rising ? 'spawn' : u.attacking ? 'attack' : null);
         var p = G.tileCenter(u.x, u.y);
         c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(p.cx - 15, p.cy - 62, 30, 6);
         c.fillStyle = u.guild ? '#ff7a4d' : '#5fd35a'; c.fillRect(p.cx - 14, p.cy - 61, 28 * Math.max(0, u.hp / u.max), 4); // Guild Hall defenders: orange bar
