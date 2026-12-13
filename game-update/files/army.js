@@ -255,6 +255,22 @@ window.createArmy = function (api) {
       return img && img.naturalWidth && img.naturalHeight / (img.naturalWidth / 8) >= 24 ? 10 / 14 : 4 / 9;
     },
     drawUnit: drawUnit,
+    /* Recruit / tray icon: for troops with a hand-made strip, paints its idle pose over the canvas (the old
+       sheet's first frame stays as the fallback until the strip has loaded). Returns true when painted now. */
+    drawIcon: function (cv, type) {
+      var d = STRIPS[type];
+      if (!d) return false;
+      var img = sheet(d.img), n = cv.width;
+      function paint() {
+        var cx = cv.getContext('2d'), F = d.F, crop = F * 0.68; // the art fills the lower middle of its cell
+        cx.clearRect(0, 0, n, n);
+        cx.imageSmoothingEnabled = false;
+        cx.drawImage(img, (F - crop) / 2, F - crop - 6, crop, crop, 0, 0, n, n);
+      }
+      if (img.complete && img.naturalWidth) { paint(); return true; }
+      img.addEventListener('load', paint, { once: true });
+      return false;
+    },
     def: function (type) { return defs[type]; },
     sprite: function (type) { return sheet(type); },
     counts: function () { var o = {}; units.forEach(function (u) { o[u.type] = (o[u.type] || 0) + 1; }); return o; },

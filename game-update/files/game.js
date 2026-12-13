@@ -1111,6 +1111,7 @@
           cx.imageSmoothingEnabled = false;
           cx.drawImage(img, 0, 0, f, f, 0, 0, 46, 46);
         }
+        army.drawIcon(cv, qe.t.unit);
         qi.appendChild(cv);
 
         var qty = document.createElement('span');
@@ -1191,6 +1192,7 @@
         cx.imageSmoothingEnabled = false;
         cx.drawImage(img, 0, 0, f, f, 0, 0, 54, 54);
       }
+      army.drawIcon(cv, t.unit);
       tile.appendChild(cv);
 
       var nm = document.createElement('span');
@@ -1298,6 +1300,7 @@
         if (img.complete && img.naturalWidth) paint();
         else img.addEventListener('load', paint, { once: true });
       })(cv, img);
+      army.drawIcon(cv, t);
       tile.appendChild(cv);
 
       var nm = document.createElement('span');
@@ -4615,6 +4618,7 @@
           cx.imageSmoothingEnabled = false;
           cx.drawImage(img, 0, 0, f, f, 0, 0, 44, 44);
         }
+        army.drawIcon(cv, t);
         label.textContent = (army.def(t) ? army.def(t).name : t) + (unitLevel(t) > 1 ? ' Lv' + unitLevel(t) : '') + ' x' + c[t];
       }
       card.appendChild(cv); card.appendChild(label);
