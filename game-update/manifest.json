@@ -1,6 +1,6 @@
 {
- "version": "1f70f4a6",
- "title": "New troop: Sagebloom the healer",
+ "version": "8a9106aa",
+ "title": "Balance update: troops, upgrades and halls",
  "files": {
   "admin.css": {
    "sha256": "e329ad7727a543dd65b74ed1351face955dc4564709414d1f206c95f2c746568",
@@ -19,8 +19,8 @@
    "size": 3143
   },
   "api/buildings.json": {
-   "sha256": "4143488ddd7fab618c9797a6f3a9a0100c1703215da4f5c28f0b9f8021f64dfe",
-   "size": 43551
+   "sha256": "ca05445d88ec3512220c64b306bffc1b5e23a88b12200daaef4dd0aef5f4e896",
+   "size": 43549
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -531,7 +531,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "ed5e650c8304b45b8c7781ea0462d39493af31530cf9f874f5c82744f5f461bc",
+   "sha256": "43e036c08947625677cc12c48647a00ec96ab5eb408d3b9b6b8324a8826d6556",
    "size": 28373
   },
   "leaderboard.js": {
@@ -547,8 +547,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "973b519f153237f9245d70b5e96eb44114bf353ff6571499def4db0a9267a542",
-   "size": 12485
+   "sha256": "de85bef6cd68adbc8a490df6b8a49c8a961d65afd98c3fedd0e61ec44463b641",
+   "size": 14351
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -635,7 +635,7 @@
    "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "89887337d59c57bc669f00f0a104d8d7845e68134dc676490b3a6992c42ffc3e",
+   "sha256": "a0dadeec4c7707841e8c66eb032a2cd93e7cd4a9deceebceaa09b9f14d7844dd",
    "size": 23
   }
  }
