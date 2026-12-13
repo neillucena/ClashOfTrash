@@ -17,7 +17,7 @@
  *   needGuildHall  Guild Hall level needed before it can be bought. 0 = no requirement.
  *   maxOwned       how many you may own at once. 0 = unlimited.
  *   buildSeconds   construction time in seconds after placing it. 0 = built instantly.
- *   upgrades       (Town Hall and Guild Hall only) one entry per extra level. The first entry is the
+ *   upgrades       (Town Hall, Guild Hall, Farm, Cannon and Archer Tower) one entry per extra level. The first entry is the
  *                  upgrade to level 2, the second to level 3, and so on. Each entry has:
  *                    hp, damage        the new stats at that level
  *                    gold, grains      what the upgrade costs
@@ -81,15 +81,27 @@ module.exports = {
     },
 
     // Economy and village
-    'Farm':          { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 1,  needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 30 },
+    'Farm':          { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 1,  needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 30,
+      upgrades: [
+        { hp: 800, gold: 3000, grains: 1000, seconds: 600, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
     'House':         { gold: 1000, grains: 200,  hp: 500, damage: 0, unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 45 },
     'Bonfire':       { gold: 1200, grains: 300,  hp: 300, damage: 0, unlockLevel: 5,  needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 20 },
     'Bank':          { gold: 925,  grains: 450,  hp: 500, damage: 0, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 3,   buildSeconds: 45 },
     "Builder's Hut": { gold: 500,  grains: 0,    hp: 500, damage: 0, unlockLevel: 15, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 0 },  // the first hut is free; this gates the second one
 
     // Defences
-    'Cannon':        { gold: 1500, grains: 500,  hp: 800, damage: 30, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 60 },
-    'Archer Tower':  { gold: 1500, grains: 500,  hp: 800, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 60 },
+    'Cannon':        { gold: 1500, grains: 500,  hp: 800, damage: 30, unlockLevel: 10, needTownHall: 1, needGuildHall: 0, maxOwned: 4,   buildSeconds: 60,
+      upgrades: [
+        { hp: 1300, damage: 50, gold: 5000, grains: 2000, seconds: 900, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
+    'Archer Tower':  { gold: 1500, grains: 500,  hp: 800, damage: 12, unlockLevel: 12, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 60,
+      upgrades: [
+        { hp: 1300, damage: 20, gold: 5000, grains: 2000, seconds: 900, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
+      ]
+    },
     'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3,
       upgrades: [
         { hp: 400, gold: 150, grains: 150, seconds: 0, needTownHall: 2 }   // -> level 2 stone wall (needs Town Hall level 2), price per wall

@@ -9,7 +9,7 @@
   var FOOT = 3;                         // a building covers 3 x 3 tiles unless its catalog entry has another size
   var SPRITE_W = 302, SPRITE_H = 256;   // source art size
 
-  function sizeOf(id) { return (byId[id] && byId[id].size) || FOOT; }          // tiles per side
+  function sizeOf(id) { var d = byId[id] || byId[String(id).replace(/@2$/, '')]; return (d && d.size) || FOOT; }          // tiles per side
   function scaleOf(id) { return (sizeOf(id) * TW) / 300; }                     // art floor (~300px wide) -> footprint width
   function midOf(b) { return (sizeOf(b.id) - 1) / 2; }                         // anchor tile -> footprint centre
   var STORE_BASE = 'clashoftrash.save.v2';
@@ -18,7 +18,11 @@
   var STARTING_GRAINS = 0;              // grains at the start of a new game
   var GOLD_CAP_BASE = 20000;            // gold storage without Banks; each finished Bank adds its goldCap (20,000, see server.js)
   var PRICE_STEP = 0.2;                 // each one you already own adds 20% of the base price to the next (walls excluded)
-  var FARM_RATE = 2;                    // grains per second produced by EACH placed Farm
+  var FARM_RATES = [10, 20];            // grains per second produced by EACH placed Farm: level 1, level 2
+  var FARM_RATE = FARM_RATES[0];
+  function farmRateAt(lvl) { return FARM_RATES[Math.min(Math.max(1, lvl || 1), FARM_RATES.length) - 1]; }
+  var FARM_CAPS = [10000, 15000];       // most grains ONE Farm can stack up before it is collected: level 1, level 2
+  function farmCapAt(lvl) { return FARM_CAPS[Math.min(Math.max(1, lvl || 1), FARM_CAPS.length) - 1]; }
   var START_POP = 5;                    // population of a new game
   var MAX_POP = 20;                     // population can never go above this
   var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
@@ -766,6 +770,13 @@
   function getArt(id) {
     var img = images[id];
     if (img) return img;
+    if (id.slice(-2) === '@2') { // level 2 picture of a Farm or Archer Tower (see artKey)
+      img = new Image();
+      img.onload = queueArtRedraw;
+      img.src = (window.assetUrl || function (p) { return p; })(lvl2Art(id.slice(0, -2)));
+      images[id] = img;
+      return img;
+    }
     var b = byId[id];
     if (!b) return null;
     img = new Image();
@@ -782,6 +793,21 @@
     }
     return img;
   }
+
+  /* Farm and Archer Tower level 2 have their own pictures (public/images/farm_level_2.png, 302 x 256, and
+     archer_tower_level_2.png, 302 wide and as tall as the level 1 tower, like the level 1 art).
+     Buildings of different levels can stand side by side, so unlike the halls below the picture is chosen per building:
+     artKey() gives a second art key ("<id>@2") that getArt, maskFor, artTop and artH understand.
+     Until that picture has loaded (or if the file is missing) the level 1 picture stays. */
+  var FARM_ART_2 = '/images/farm_level_2.png', TOWER_ART_2 = '/images/archer_tower_level_2.png', CANNON_ART_2 = '/images/cannon_level_2.png';
+  function lvl2Art(id) { return isFarm(id) ? FARM_ART_2 : isArcherTower(id) ? TOWER_ART_2 : isCannon(id) ? CANNON_ART_2 : null; }
+  function artKey(id, lvl) {
+    if (!(lvl >= 2) || !lvl2Art(id)) return id;
+    var k = id + '@2', im = getArt(k);
+    return im && im.complete && im.naturalWidth ? k : id;
+  }
+  /* An upgraded building (or one being upgraded) cannot go back to the Edit tray: it would lose its level. */
+  function keepsLevel(b) { return !!b && !isWall(b.id) && (lvlOf(b) > 1 || isUpgrading(b)); }
 
   /* Town Hall and Guild Hall level 2 have their own pictures (public/images/townhall_level_2.png and
      guild_hall_level_2.png, 302 x 256 like the level 1 art).
@@ -1291,6 +1317,7 @@
 
   /* Cannon sheet: columns = idle, fuse, fire, smoke; rows = aiming down-right, down-left, up-right, up-left. */
   var cannonSheet = null;
+  var cannonSheet2 = null; // level 2 Cannon sheet (public/images/cannon-anim-2.png): same 4 x 4 layout, 302 x 256 per frame
   function isCannon(id) { return !!(byId[id] && byId[id].cannon); }
   function isArcherTower(id) { return !!(byId[id] && byId[id].archerTower); }
   /* Attack radius shown in Edit Base for defences that have one (0 = none). */
@@ -1421,7 +1448,7 @@
     if (!b || !isFarm(b.id) || isBuilding(b)) return 0;
     var since = Number(b.grainAt);
     if (!(since > 0)) return 0;
-    return Math.max(0, (Date.now() - since) / 1000) * FARM_RATE;
+    return Math.min(farmCapAt(lvlOf(b)), Math.max(0, (Date.now() - since) / 1000) * farmRateAt(lvlOf(b)));
   }
   /* Buildings that do something for the village. Everything else in the catalog is art only:
      the Shop shows it as "Coming soon" and it cannot be bought. */
@@ -1459,17 +1486,22 @@
   /* pose (cannons only): { dir: sheet row, frame: sheet column } */
   function drawSprite(c, id, x, y, alpha, pose, lvl) {
     if (isWall(id)) { drawWall(c, x, y, alpha, null, lvl); return; }
-    var img = getArt(id), sx = 0, sy = 0;
+    var key = artKey(id, lvl), img = getArt(key), sx = 0, sy = 0;
     if (isCannon(id)) {
-      if (!cannonSheet) cannonSheet = loadSheet('/images/cannon-anim.png');
-      if (pose && cannonSheet.complete && cannonSheet.naturalWidth) { img = cannonSheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
+      var sheet = null;
+      if (lvl >= 2) { if (!cannonSheet2) cannonSheet2 = loadSheet('/images/cannon-anim-2.png'); sheet = cannonSheet2; }
+      if (!(sheet && sheet.complete && sheet.naturalWidth)) { // level 1, or the level 2 sheet is not ready (or missing): use the level 1 sheet
+        if (!cannonSheet) cannonSheet = loadSheet('/images/cannon-anim.png');
+        sheet = cannonSheet;
+      }
+      if (pose && sheet.complete && sheet.naturalWidth) { img = sheet; sx = pose.frame * SPRITE_W; sy = pose.dir * SPRITE_H; }
     }
     if (!img || !img.complete || !img.naturalWidth) return;
-    var o = spriteOrigin(x, y, id), k = scaleOf(id);
+    var o = spriteOrigin(x, y, key), k = scaleOf(id);
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.imageSmoothingEnabled = false;
-    var sh = img === images[id] ? artH(id) : SPRITE_H; // animation sheets keep the standard frame height
+    var sh = img === images[key] ? artH(key) : SPRITE_H; // animation sheets keep the standard frame height
     c.drawImage(img, sx, sy, SPRITE_W, sh, o.x, o.y, SPRITE_W * k, sh * k);
     c.restore();
   }
@@ -1940,7 +1972,9 @@
   }
 
   function finishUpgrade(b) {
+    var banked = isFarm(b.id) ? farmPending(b) : 0; // grains already stacked were made at the old rate
     b.lvl = lvlOf(b) + 1;
+    if (banked > 0) b.grainAt = Date.now() - (banked / farmRateAt(lvlOf(b))) * 1000;
     b.hp = maxHp(b.id, b.lvl);
     delete b.upStart; delete b.upEnd;
   }
@@ -1985,7 +2019,7 @@
     function row(label, from, to) {
       return '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>' + label + '</span><span>' + from + ' \u2192 <b style="color:#9fe87a">' + to + '</b></span></div>';
     }
-    var unlocks = catalog.filter(function (c) { return c.functional && (d.townHall ? c.needTownHall === lv + 1 : c.needGuildHall === lv + 1); })
+    var unlocks = !(d.townHall || d.guildHall) ? [] : catalog.filter(function (c) { return c.functional && (d.townHall ? c.needTownHall === lv + 1 : c.needGuildHall === lv + 1); })
       .map(function (c) { return c.name; });
     if (d.townHall) catalog.forEach(function (c) { // wall upgrades that this Town Hall level opens
       (c.wall && c.upgrades || []).forEach(function (wu, i) { if (wu.needTownHall === lv + 1) unlocks.push('Level ' + (i + 2) + ' ' + c.name + 's'); });
@@ -1995,6 +2029,7 @@
       '<div style="text-align:center;margin:4px 0 10px;font-size:16px">Level ' + lv + ' \u2192 <b style="color:#9fe87a">Level ' + (lv + 1) + '</b></div>' +
       '<div style="font-size:15px;line-height:1.5">' +
         row('Hit points', maxHp(b.id, lv).toLocaleString(), u.hp.toLocaleString()) +
+        (isFarm(b.id) ? row('Grains per second', farmRateAt(lv), farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv).toLocaleString(), farmCapAt(lv + 1).toLocaleString()) : '') +
         ((u.damage || damageOf(b.id, lv)) ? row('Damage', damageOf(b.id, lv), u.damage) : '') +
         (u.troopCapacity ? row('Guild troops held', statAt(b.id, lv, 'troopCapacity') || 10, u.troopCapacity) : '') +
         '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Time</span><span>' + (u.seconds > 0 ? fmtLeft(u.seconds * 1000) : 'Instant') + '</span></div>' +
@@ -2134,10 +2169,13 @@
   /* The blue "Lv N" pill floating over a Town Hall / Guild Hall that can be upgraded (grey while you cannot afford it yet). */
   function upgradeBadgeRect(b) {
     if (isWall(b.id) || editing || pend || (window.Tutorial && window.Tutorial.isActive()) || !canUpgrade(b)) return null; // walls have their own popup (tap a wall)
-    var o = spriteOrigin(b.x, b.y, b.id);
+    var fu = isFarm(b.id) || isCannon(b.id) || isArcherTower(b.id) ? nextUpgrade(b) : null;
+    if (fu && townHallLevel() < (fu.needTownHall || 1)) return null; // a Farm's, Cannon's or Archer Tower's upgrade pill stays hidden until the Town Hall is high enough
+    var ak = artKey(b.id, lvlOf(b));
+    var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
-    var top = o.y + artTop(b.id) * scaleOf(b.id);
-    return { x: Math.round(cx - 23), y: Math.round(top - 54), w: 46, h: 34 };
+    var top = o.y + artTop(ak) * scaleOf(b.id);
+    return { x: Math.round(cx - 23), y: Math.round(top - 54 - (isFarm(b.id) ? 40 : 0)), w: 46, h: 34 }; // a Farm's pill sits above its grain pill
   }
 
   function drawUpgradeBadge(c, b) {
@@ -2379,9 +2417,10 @@
       c.restore();
       return;
     }
-    var o = spriteOrigin(b.x, b.y, b.id);
+    var ak = artKey(b.id, lvlOf(b));
+    var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
-    var y = o.y + artTop(b.id) * scaleOf(b.id) - 16;
+    var y = o.y + artTop(ak) * scaleOf(b.id) - 16;
     // in battle b.max includes the bot HP boost; hpOf() would cap at the unboosted max and freeze the bar at full
     var max = b.max || maxHp(b.id, b.lvl), hp = b.max ? Math.max(0, b.hp) : hpOf(b), pct = hp / max;
     c.save();
@@ -2426,10 +2465,11 @@
   function farmBadgeRect(b) {
     var n = farmPending(b);
     if (n < 1) return null;
-    var o = spriteOrigin(b.x, b.y, b.id);
+    var ak = artKey(b.id, lvlOf(b));
+    var o = spriteOrigin(b.x, b.y, ak);
     var cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
-    var top = o.y + artTop(b.id) * scaleOf(b.id);
-    var text = Math.floor(n).toLocaleString();
+    var top = o.y + artTop(ak) * scaleOf(b.id);
+    var text = Math.floor(n).toLocaleString() + (n >= farmCapAt(lvlOf(b)) ? ' full' : '');
     ctx.save();
     ctx.font = '17px ' + FONT;
     var tw = ctx.measureText(text).width;
@@ -2484,7 +2524,7 @@
     var have = farmPending(b);
     var got = Math.floor(have);
     if (got < 1) return;
-    b.grainAt = Date.now() - ((have - got) / FARM_RATE) * 1000;
+    b.grainAt = Date.now() - ((have - got) / farmRateAt(lvlOf(b))) * 1000;
     grains += got;
     floaters.push({ b: b, t: Date.now(), text: '+' + got.toLocaleString() + ' grains' });
     if (autoSell) autoSellNow();
@@ -2504,9 +2544,10 @@
     floaters = floaters.filter(function (f) { return now - f.t < FLOAT_MS && placed.indexOf(f.b) >= 0; });
     floaters.forEach(function (f) {
       var age = (now - f.t) / FLOAT_MS;
-      var o = spriteOrigin(f.b.x, f.b.y, f.b.id);
+      var fk = artKey(f.b.id, lvlOf(f.b));
+      var o = spriteOrigin(f.b.x, f.b.y, fk);
       var cx = o.x + (SPRITE_W * scaleOf(f.b.id)) / 2;
-      var y = o.y + artTop(f.b.id) * scaleOf(f.b.id) - 40 - age * 46;
+      var y = o.y + artTop(fk) * scaleOf(f.b.id) - 40 - age * 46;
       c.save();
       c.globalAlpha = Math.max(0, 1 - age * age);
       label(c, f.text, cx + 10, y, '#b9f26b', 20);
@@ -2671,12 +2712,13 @@
     for (var i = list.length - 1; i >= 0; i--) {
       var b = list[i];
       if (isWall(b.id)) { if (wallHit(b, p)) return b; continue; }
-      var o = spriteOrigin(b.x, b.y, b.id);
+      var ak = artKey(b.id, lvlOf(b));
+      var o = spriteOrigin(b.x, b.y, ak);
       var u = Math.floor((p.x - o.x) / scaleOf(b.id));
       var v = Math.floor((p.y - o.y) / scaleOf(b.id));
-      if (u < 0 || v < 0 || u >= SPRITE_W || v >= artH(b.id)) continue;
+      if (u < 0 || v < 0 || u >= SPRITE_W || v >= artH(ak)) continue;
       var wa = b.wrecked ? wreckArt(b.id) : null;
-      var m = wa ? wa.mask : maskFor(b.id);
+      var m = wa ? wa.mask : maskFor(ak);
       if (m && m.data[(v * m.width + u) * 4 + 3] > 20) return b;
     }
     /* Fall back to the footprint. Isometric art leaves transparent gaps on its own tiles
@@ -2889,7 +2931,7 @@
   }
 
   function update(e) {
-    var removing = drag.kind === 'move' && !byId[drag.id].townHall && !byId[drag.id].guildHall && overSidebar(e);
+    var removing = drag.kind === 'move' && !byId[drag.id].townHall && !byId[drag.id].guildHall && !keepsLevel(drag.building) && overSidebar(e);
     sidebar.classList.toggle('danger', removing);
     drag.removing = removing;
 
@@ -2927,6 +2969,7 @@
   function onUp(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
     update(e);
+    if (keepsLevel(drag.building) && overSidebar(e)) toast('An upgraded building cannot go back to storage');
     if (drag.removing && drag.building) {
       var wasBuilt = !isBuilding(drag.building);
       placed = placed.filter(function (b) { return b.uid !== drag.building.uid; });
@@ -3194,9 +3237,10 @@
       var wp = G.tileCenter(b.x, b.y);
       cx = wp.cx; y = wp.cy - window.Wall.HEIGHT - 28;
     } else {
-      var o = spriteOrigin(b.x, b.y, b.id);
+      var ak = artKey(b.id, lvlOf(b));
+      var o = spriteOrigin(b.x, b.y, ak);
       cx = o.x + (SPRITE_W * scaleOf(b.id)) / 2;
-      y = o.y + artTop(b.id) * scaleOf(b.id) - 40;
+      y = o.y + artTop(ak) * scaleOf(b.id) - 40;
       if (isUpgrading(b)) y -= 34;                                  // clear the "Upgrading" bar
       if (!visit && !battle && uniUp(b)) y -= 34;                                        // clear the university's troop upgrade bar
       var t = trainOf(b);
@@ -3240,7 +3284,8 @@
     if (rangeOf(b.id)) drawRange(octx, b.id, b.x, b.y);
     drawNameTag(b);
     if (isWall(b.id) || isBuilding(b)) return;
-    var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(b.id);
+    var ak = artKey(b.id, lvlOf(b));
+    var img = b.wrecked ? (wreckArt(b.id) || {}).canvas : getArt(ak);
     var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
     if (!iw || isFire(b.id)) return; // a tinted still would freeze the flames
     if (tintCanvas.width !== iw) tintCanvas.width = iw; // resizing a canvas reallocates it: only when the art size changes
@@ -3251,7 +3296,7 @@
     t.globalCompositeOperation = 'source-atop';
     t.fillStyle = 'rgba(255,255,255,0.35)';
     t.fillRect(0, 0, tintCanvas.width, tintCanvas.height);
-    var o = spriteOrigin(b.x, b.y, b.id);
+    var o = spriteOrigin(b.x, b.y, ak);
     octx.save();
     octx.imageSmoothingEnabled = false;
     octx.drawImage(tintCanvas, o.x, o.y, SPRITE_W * scaleOf(b.id), ih * scaleOf(b.id));
@@ -3813,6 +3858,7 @@
   var CANNON_RELOAD_MS = 1600; // time between shots
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
+  var CANNON_MUZZLE_2 = [[228, 118], [76, 118], [224, 82], [76, 90]]; // same for the level 2 sheet (its barrel is a bit longer)
   var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
   var ATTACK_SLOW = 0.5;      // fallback damage factor for a troop with no attack set in game-config.js
   var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
@@ -4567,7 +4613,7 @@
     var now = Date.now();
     battle.shells.forEach(function (s) {
       var k = Math.min(1, (now - s.t) / CANNON_FLIGHT_MS);
-      var o = spriteOrigin(s.from.x, s.from.y, s.from.id), m = CANNON_MUZZLE[s.dir];
+      var o = spriteOrigin(s.from.x, s.from.y, s.from.id), m = (lvlOf(s.from) >= 2 ? CANNON_MUZZLE_2 : CANNON_MUZZLE)[s.dir];
       var ax = o.x + m[0] * scaleOf(s.from.id), ay = o.y + m[1] * scaleOf(s.from.id);
       var p = G.tileCenter(s.to.x, s.to.y);
       c.fillStyle = '#26262b';

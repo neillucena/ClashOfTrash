@@ -5,6 +5,18 @@
 
   var NOTES = [
     {
+      id: '2026-12-13', date: 'December 13, 2026', title: 'Level 2 Cannon, Archer Tower and Farm',
+      items: [
+        'The Cannon has a new look at level 2, with its own aiming, firing and smoke animations. It has 1,300 HP (up from 800) and each cannonball hits for 50 damage (up from 30).',
+        'The Archer Tower has a new look at level 2. It has 1,300 HP (up from 800) and each arrow hits for 20 damage (up from 12).',
+        'The Farm has a new look at level 2. It makes 20 grains per second (up from 10) and stores up to 15,000 grains (up from 10,000), with 800 HP.',
+        'Reach Town Hall level 2, then tap the blue Lv pill over a Cannon, Archer Tower or Farm to upgrade it. You need a free builder.',
+        'Cannon and Archer Tower upgrades cost 5,000 gold and 2,000 grains and take 15 minutes. A Farm upgrade costs 3,000 gold and 1,000 grains and takes 10 minutes.',
+        'An upgraded building cannot go back into the Edit tray, so it keeps its level.',
+        'You can see other players\' level 2 defences when you visit or attack their bases.'
+      ]
+    },
+    {
       id: '2026-12-12-e', date: 'December 12, 2026', title: 'Level 2 Guild Hall',
       items: [
         'The Guild Hall has a new look at level 2: a brick lodge with a balcony study, a fireplace, a flower garden, a fountain and a hanging guild banner.',
