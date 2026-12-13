@@ -1468,7 +1468,8 @@ body.visiting #trainPanel { display: none !important; }
   .chip { font-size: 10.5px; padding: 2px 7px 3px; }
 
   /* top-right */
-  .hud-tr { top: calc(6px + var(--safe-t)); right: calc(8px + var(--safe-r)); gap: 6px; }
+  /* the resource icons overhang their pills, so keep a wider gap before the gear/News column */
+  .hud-tr { top: calc(6px + var(--safe-t)); right: calc(8px + var(--safe-r)); gap: 18px; }
   .resources { gap: 4px; }
   .resources .res { min-width: 100px; height: 25px; font-size: 14px; padding-left: 10px; }
   .res .coin, .res .pop-ico { width: 22px; height: 22px; margin-right: -10px; }
@@ -1686,6 +1687,8 @@ body.erasing #overlay { cursor: crosshair; }
 @media (max-width: 520px) and (orientation: portrait) {
   /* Edit sits above Shop so it no longer covers History */
   .hud-br { flex-direction: column; align-items: flex-end; }
+  .hud-tr { gap: 14px; } /* the pill icons overhang to the right: keep them clear of the gear and News */
+  .hud-xp { width: min(190px, 34vw); } /* leave room for the resources on narrow phones */
   .zoom-ctl { bottom: calc(194px + var(--safe-b)); }
 
   /* battle: clock top-left, score under the gold/grain bars, loot above the troop tray */
@@ -1694,6 +1697,18 @@ body.erasing #overlay { cursor: crosshair; }
   #battleDestroy { top: calc(162px + var(--safe-t)); }
   .battle-enemy { bottom: calc(168px + var(--safe-b)); }
   body.battle .zoom-ctl { bottom: calc(270px + var(--safe-b)); }
+}
+
+/* ---------- touch screens: keep the small HUD controls finger-sized ----------
+   On a phone the compact landscape layout shrinks the gear, News and zoom buttons to 34–38px,
+   which is awkward to hit while playing. 44px is the usual minimum comfortable target. */
+@media (pointer: coarse) {
+  .gear, .news-btn { width: 44px; min-height: 44px; }
+  .zoom-ctl .btn { width: 44px; min-height: 44px; }
+  .zoom-ctl #zoomReset { font-size: 11px; }
+  .chat-toggle { width: 44px; }
+  .rank-pill { min-height: 34px; }
+  .settings { top: 56px; } /* clear the taller gear button */
 }
 
 /* players online, beside the Global chat tab */

@@ -10,13 +10,14 @@
         'From rank 6, bot bases use level 2 buildings, including Cannons, Archer Towers, Houses and Bonfires.',
         'From rank 3, bot bases have a Guild Hall with troops that come out to defend. Their troops get stronger as your rank goes up.',
         'Bot bases now have Banks from rank 3.',
-        'Bot raids now depend on the size of the bot army, and the raid report shows which troops attacked.'
+        'Bot raids now depend on the size of the bot army, and the raid report shows which troops attacked.',
+        'At higher ranks bots can field more than 20 population of troops.'
       ]
     },
     {
       id: '2026-12-13-b', date: 'December 13, 2026', title: 'Level 2 House and Bonfire',
       items: [
-        'The House has a new look at level 2. It adds 10 population (up from 5) and has 800 HP (up from 500). Your total population is still capped at 20.',
+        'The House has a new look at level 2. It adds 10 population (up from 5) and has 800 HP (up from 500). Your total population limit is now 40 (up from 20). You no longer start with 5 free population: it all comes from Houses, so build one before training troops.',
         'The Bonfire has a new look at level 2: a bigger camp with a tent, bench, cooking stove and stone fire pit. It holds 10 troops (up from 5) and has 500 HP (up from 300).',
         'Reach Town Hall level 2, then tap the blue Lv pill over a House or Bonfire to upgrade it. You need a free builder.',
         'Each upgrade costs 3,000 gold and 1,000 grains and takes 10 minutes.',
