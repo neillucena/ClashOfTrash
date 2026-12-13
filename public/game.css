@@ -1234,12 +1234,9 @@ body.battle .spectate-banner { display: none; }
 .tut-role {
   font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.02em;
+  color: rgba(74, 44, 18, 0.55);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #fff;
-  background: #3a7bd5;
-  padding: 2px 7px;
-  border-radius: 999px;
 }
 .tut-skip {
   margin-left: auto;
@@ -1264,6 +1261,88 @@ body.battle .spectate-banner { display: none; }
   z-index: 2;
   animation: tutPulse 1.2s ease-in-out infinite !important;
 }
+
+/* Dim everything except the focused control: fixed layer with a punched hole. */
+.tut-spot {
+  position: fixed;
+  inset: 0;
+  z-index: 1235;
+  pointer-events: none;
+  background: rgba(8, 12, 4, 0.68);
+  clip-path: none;
+  opacity: 0;
+  transition: opacity 0.25s ease, clip-path 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tut-spot.on { opacity: 1; }
+
+/* Edge arrow that nudges the player back to the highlighted control. */
+.tut-arrow {
+  position: fixed;
+  z-index: 1260;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  display: none;
+}
+.tut-arrow.on {
+  display: block;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.tut-arrow-ico {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 40% 32%, #fff3b8, #ffd454 55%, #e0a41c);
+  border: 3px solid var(--outline);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 212, 84, 0.65);
+  animation: tutArrowBob 1.6s ease-in-out infinite;
+}
+.tut-arrow-ico svg { width: 26px; height: 26px; display: block; }
+@keyframes tutArrowBob {
+  0%, 100% { transform: translateY(3px); }
+  50% { transform: translateY(-3px); }
+}
+
+/* Seto card eases in like it belongs on iOS, not in a browser. */
+.tut-card:not([hidden]) {
+  animation: tutCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tutCardIn {
+  from { opacity: 0; transform: translate(-50%, 16px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.tut-card.leaving {
+  opacity: 0;
+  transform: translate(-50%, 10px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.4, 0, 1, 1);
+}
+.tut-text.swap {
+  animation: tutTextSwap 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tutTextSwap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.tut-actions:not([hidden]) {
+  animation: tutTextSwap 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keep scrolling everywhere, just hide the bars (Kanha's request). */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* Lock non-tutorial controls while Seto's tutorial is active */
 body.in-tutorial #battleBtn,
@@ -1414,16 +1493,17 @@ body.editing #trainPanel { display: none !important; }
 .place-bar { position: fixed; left: 0; top: 0; z-index: 900; transform: translate(-50%, 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .place-bar[hidden] { display: none; }
 .place-info { padding: 3px 12px; border-radius: 999px; background: rgba(27, 15, 5, 0.82); color: #ffe9b0; font-family: var(--display); font-size: 14px; white-space: nowrap; }
-.place-btns { display: flex; gap: 14px; pointer-events: auto; }
-.place-btn { width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--outline, #1b0f05); display: grid; place-items: center; padding: 0; cursor: pointer;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); touch-action: manipulation; }
-.place-btn svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5)); }
+.place-btns { display: flex; gap: 12px; pointer-events: auto; }
+.place-btn { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--outline, #1b0f05); display: grid; place-items: center; padding: 0; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.25); touch-action: manipulation; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.place-btn svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4)); }
 .place-btn.ok { background: linear-gradient(var(--green-hi), var(--green)); }
 .place-btn.no { background: linear-gradient(var(--red-hi), var(--red)); }
 .place-btn.ok.off { background: linear-gradient(#bdb6a8, #8c8576); opacity: 0.85; }
-.place-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+.place-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
+.place-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
 body.placing .hud-br, body.placing .hud-bl { display: none !important; }
-@media (max-width: 700px) { .place-btn { width: 52px; height: 52px; } }
+@media (max-width: 700px) { .place-btn { width: 44px; height: 44px; } }
 
 /* visiting a friend's base: only the map, zoom and this bar */
 body.visiting .hud-bl,
