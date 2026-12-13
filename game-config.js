@@ -138,9 +138,9 @@ module.exports = {
     'Stable':        { gold: 1800, grains: 800,  hp: 500, damage: 0,  unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 180 },
     'Mage Sanctum':  { gold: 2250, grains: 1500, hp: 500, damage: 0,  unlockLevel: 25, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 120 },
     'Witch Garden':  { gold: 2750, grains: 1600, hp: 500, damage: 0,  unlockLevel: 27, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },
-    'Frost Baths':   { gold: 3200, grains: 1800, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 1, needGuildHall: 2, maxOwned: 1, buildSeconds: 180 },  // needs Guild Hall level 2
-    'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 0, maxOwned: 1, buildSeconds: 300 },  // needs Town Hall level 2
-    'Church':        { gold: 2500, grains: 1200, hp: 500, damage: 0,  unlockLevel: 22, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },  // trains the Sagebloom healer
+    'Frost Baths':   { gold: 3200, grains: 1800, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 2, maxOwned: 1, buildSeconds: 180 },  // needs Guild Hall level 2
+    'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 2, maxOwned: 1, buildSeconds: 300 },  // needs Town Hall level 2
+    'Church':        { gold: 2500, grains: 1200, hp: 500, damage: 0,  unlockLevel: 22, needTownHall: 2, needGuildHall: 2, maxOwned: 1, buildSeconds: 150 },  // trains the Sagebloom healer
 
     // Unit leveling: tapping a finished university opens the upgrade panel (troop lists are in server.js)
     'Magical University': { gold: 4000, grains: 2000, hp: 700, damage: 0, unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 240 },
