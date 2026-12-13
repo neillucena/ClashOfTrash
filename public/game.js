@@ -1045,6 +1045,7 @@
         row('Damage / sec', cur.hit / cur.every, nxt && nxt.hit / nxt.every) +
         '<div style="display:flex;justify-content:space-between;gap:12px"><span>Attack speed</span><span>every ' + tipNum(cur.every) + 's</span></div>' +
       '</div>' +
+      (t.heal ? '<div style="margin-top:4px;font-size:12px;color:#9fe87a;text-align:center">Heals allies within ' + t.heal.tiles + 'x' + t.heal.tiles + ' tiles for ' + tipNum(t.heal.percent) + '% HP every ' + tipNum(t.heal.everySeconds) + 's</div>' : '') +
       '<div style="margin-top:4px;font-size:12px;opacity:.85;text-align:center">' + unitSpace(t.unit) + ' pop \u00b7 ' + t.cost + 'g \u00b7 ' + t.time + 's to train</div>' +
       '<div style="margin-top:2px;font-size:12px;text-align:center;color:' + (nxt ? '#9fe87a' : '#f2c14e') + '">' + (nxt ? 'Green = next level (Lv ' + (lv + 1) + ')' : 'Max level') + '</div>';
     placeTip(tile);
@@ -4138,7 +4139,7 @@
   var CANNON_FUSE_MS = 250, CANNON_FLASH_MS = 180, CANNON_SMOKE_MS = 350, CANNON_FLIGHT_MS = 220;
   var CANNON_MUZZLE = [[222, 121], [80, 121], [220, 88], [82, 88]]; // barrel mouth in each sheet row (art pixels)
   var CANNON_MUZZLE_2 = [[228, 118], [76, 118], [224, 82], [76, 90]]; // same for the level 2 sheet (its barrel is a bit longer)
-  var RANGED = { arcer: 4, mage: 3.5, witch: 3.5 }; // attack range in tiles (everyone else is melee, 1.5)
+  var RANGED = { arcer: 4, mage: 3.5, witch: 3.5, sagebloom: 3 }; // attack range in tiles (everyone else is melee, 1.5)
   var ATTACK_SLOW = 0.5;      // fallback damage factor for a troop with no attack set in game-config.js
   var ARROW_IMG = new Image(); // projectile drawn for the Archer (head points up in the art)
   ARROW_IMG.src = (window.assetUrl || function (p) { return p; })('/images/units/arrow.png');
@@ -4731,7 +4732,7 @@
   /* Ranged attack effect: the Archer shoots an arrow, Mage/Witch their projectile sheet, others keep the beam.
      Mage/Witch play their cast sound here, only when a projectile actually launches. */
   function shotFx(type, ax, ay, bx, by, now, color) {
-    var shot = { a: { x: ax, y: ay, h: 30 }, b: { x: bx, y: by, h: 30 }, t: now, c: color || '#9fe0ff' };
+    var shot = { a: { x: ax, y: ay, h: 30 }, b: { x: bx, y: by, h: 30 }, t: now, c: color || (type === 'sagebloom' ? '#8dff9a' : '#9fe0ff') };
     if (type === 'arcer') { shot.k = 'arrow'; shot.life = 230; }
     else if (SHOTS[type]) {
       shot.k = SHOTS[type].k;
@@ -4828,6 +4829,32 @@
           d.x += sx / sd * step; d.y += sy / sd * step;
         }
       }
+    });
+  }
+
+  /* Sagebloom's skill. Every heal.everySeconds she restores heal.percent of MAX hp to every wounded ally inside the
+     heal.tiles x heal.tiles square around her (7x7 = 3.5 tiles each way), not herself. Numbers: game-config.js > troops > Sagebloom.
+     The timer only starts once someone was actually healed, so the first wounded ally is healed straight away. */
+  var HEAL_DEFAULT = { percent: 10, everySeconds: 5, tiles: 7 };
+  function healStep(list, now) {
+    list.forEach(function (h) {
+      if (h.hp <= 0) return;
+      var d = army.def(h.type), cfg = d && d.heal;
+      if (!cfg && h.type !== 'sagebloom') return;
+      cfg = cfg || HEAL_DEFAULT;
+      if (now - (h.healAt || 0) < cfg.everySeconds * 1000) return;
+      var half = cfg.tiles / 2, healed = [];
+      list.forEach(function (a) {
+        if (a === h || a.hp <= 0 || a.hp >= a.max) return;
+        if (Math.abs(a.x - h.x) > half || Math.abs(a.y - h.y) > half) return;
+        a.hp = Math.min(a.max, a.hp + a.max * cfg.percent / 100);
+        healed.push(a);
+      });
+      if (!healed.length) return;
+      h.healAt = now;
+      window.Sfx.play('heal');
+      battle.fx.push({ k: 'heal', a: { x: h.x, y: h.y }, half: half, t: now, life: 900 });
+      healed.forEach(function (a) { battle.fx.push({ k: 'healup', b: { x: a.x, y: a.y }, t: now, life: 900 }); });
     });
   }
 
@@ -5023,7 +5050,8 @@
     });
 
     guildStep(dt, g, now);
-
+    healStep(liveUnits, now);                 // Sagebloom healers on the attacking side
+    healStep(guildUnits(), now);              // ... and donated / bot ones inside the defender's Guild Hall
     /* Defending buildings shoot the nearest unit in range. */
     alive.forEach(function (d) {
       if (d.upgrading) return; // being upgraded: Cannons, towers and halls do not fire until the upgrade is done
@@ -5169,6 +5197,30 @@
     battle.blds.forEach(function (b) { if (b.hp > 0) drawStatus(ctx, b); });
     drawShells(ctx);
     battle.fx.forEach(function (f) {
+      if (f.k === 'heal') { // Sagebloom pulse: a green square that spreads out over the ground to the edge of her 7x7 area
+        var age = Math.min(1, (nowD - f.t) / f.life), r = f.half * (0.25 + 0.75 * Math.min(1, age * 2.2));
+        var c1 = G.tileCenter(f.a.x - r, f.a.y - r), c2 = G.tileCenter(f.a.x + r, f.a.y - r),
+            c3 = G.tileCenter(f.a.x + r, f.a.y + r), c4 = G.tileCenter(f.a.x - r, f.a.y + r);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - age);
+        ctx.beginPath();
+        ctx.moveTo(c1.cx, c1.cy); ctx.lineTo(c2.cx, c2.cy); ctx.lineTo(c3.cx, c3.cy); ctx.lineTo(c4.cx, c4.cy); ctx.closePath();
+        ctx.fillStyle = 'rgba(120,255,150,0.22)'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,255,200,0.95)'; ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      if (f.k === 'healup') { // a green plus floats up from every ally that was healed
+        var hp0 = G.tileCenter(f.b.x, f.b.y), hage = Math.min(1, (nowD - f.t) / f.life), hy = hp0.cy - 48 - hage * 26;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - hage);
+        ctx.fillStyle = '#7dff8f'; ctx.strokeStyle = 'rgba(0,70,20,0.9)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.rect(hp0.cx - 3, hy - 9, 6, 18); ctx.rect(hp0.cx - 9, hy - 3, 18, 6);
+        ctx.stroke(); ctx.fill();
+        ctx.restore();
+        return;
+      }
       if (f.k === 'spark') { // little impact burst where a melee hit lands
         var sp = G.tileCenter(f.b.x, f.b.y), age = (nowD - f.t) / 180, r = 8 + age * 14;
         ctx.save();

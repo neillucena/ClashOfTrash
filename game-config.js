@@ -65,7 +65,15 @@ module.exports = {
     'Horseman': { hp: 410, attack: 27, attackSpeed: 1,
       upgrades: [ { gold: 440, seconds: 300 }, { gold: 2500, seconds: 1000 }, { gold: 3000, seconds: 1500 }, { gold: 4000, seconds: 1800 } ] },
     'Invincible': { hp: 830, attack: 55, attackSpeed: 1,
-      upgrades: [ { gold: 1000, seconds: 300 }, { gold: 4000, seconds: 1000 }, { gold: 4500, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
+      upgrades: [ { gold: 1000, seconds: 300 }, { gold: 4000, seconds: 1000 }, { gold: 4500, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] },
+    /* Sagebloom (healer, trained at the Church, upgraded at the Magical University). Low damage on purpose.
+     *   heal.percent       share of each ally's MAX hp restored per pulse (10 = 10%)
+     *   heal.everySeconds  seconds between pulses
+     *   heal.tiles         the heal covers a square of tiles x tiles centred on her (7 = 7x7)
+     * A pulse heals every wounded ally in the square at once (not herself), then waits everySeconds. */
+    'Sagebloom': { hp: 450, attack: 6, attackSpeed: 1.5,
+      heal: { percent: 10, everySeconds: 5, tiles: 7 },
+      upgrades: [ { gold: 1600, seconds: 300 }, { gold: 3500, seconds: 1000 }, { gold: 4000, seconds: 1500 }, { gold: 5000, seconds: 1800 } ] }
   },
 
   buildings: {
@@ -132,6 +140,7 @@ module.exports = {
     'Witch Garden':  { gold: 2750, grains: 1600, hp: 500, damage: 0,  unlockLevel: 27, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },
     'Frost Baths':   { gold: 3200, grains: 1800, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 1, needGuildHall: 2, maxOwned: 1, buildSeconds: 180 },  // needs Guild Hall level 2
     'Hero Gate':     { gold: 5000, grains: 2000, hp: 500, damage: 0,  unlockLevel: 1,  needTownHall: 2, needGuildHall: 0, maxOwned: 1, buildSeconds: 300 },  // needs Town Hall level 2
+    'Church':        { gold: 2500, grains: 1200, hp: 500, damage: 0,  unlockLevel: 22, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 150 },  // trains the Sagebloom healer
 
     // Unit leveling: tapping a finished university opens the upgrade panel (troop lists are in server.js)
     'Magical University': { gold: 4000, grains: 2000, hp: 700, damage: 0, unlockLevel: 20, needTownHall: 1, needGuildHall: 0, maxOwned: 1, buildSeconds: 240 },

@@ -771,6 +771,8 @@ body.battle #trainPanel { display: none !important; }
 }
 #battleLoot[hidden] { display: none; }
 #battleLoot .res { min-width: 150px; justify-content: flex-start; padding: 0 12px 0 8px; }
+/* here the icon comes before the number: hang it off the left edge so it never covers the first digit */
+#battleLoot .res .coin { flex: none; margin: 0 0 0 -14px; padding: 0; }
 .battle-clock {
   position: fixed;
   z-index: 40;

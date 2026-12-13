@@ -64,7 +64,7 @@ language sql immutable as $$
     when 'peasantGold' then 1 when 'swordsMan' then 1 when 'arcer' then 1
     when 'pikeman' then 2 when 'fastFreddy' then 1 when 'mage' then 3
     when 'witch' then 4 when 'frozenFranky' then 10 when 'horseMan' then 3
-    when 'invincible' then 5
+    when 'invincible' then 5 when 'sagebloom' then 10
   end
 $$;
 

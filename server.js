@@ -158,6 +158,7 @@ const BUILDER_HUT = 'builders-hut.png';
 /* Training buildings, by number in images/buildings. space = population/army space per troop, time = seconds, speed = tiles/s. */
 const TRAIN = {};
 [[22, 'Barracks', 'swordsMan', 'Swordsman', 60, 20, 1, 2.2],
+ [2, 'Church', 'sagebloom', 'Sagebloom', 800, 60, 10, 2],
  [16, 'Archery Lodge', 'arcer', 'Archer', 75, 20, 1, 2.4],
  [1, 'Guard Tower', 'pikeman', 'Pikeman', 90, 25, 2, 2],
  [17, 'Mage Sanctum', 'mage', 'Mage', 150, 35, 3, 2],
@@ -176,6 +177,9 @@ Object.values(TRAIN).forEach((t) => {
     if (Number.isFinite(own[k]) && own[k] > 0) t[k] = own[k];
     else console.warn(`game-config.js: troop "${t.name}" needs a number above 0 for ${k}. Using the built-in value.`);
   });
+  /* Healing skill (Sagebloom): passed through untouched when game-config.js gives it. */
+  const h = own.heal;
+  if (h && Number(h.percent) > 0 && Number(h.everySeconds) > 0 && Number(h.tiles) > 0) t.heal = { percent: Number(h.percent), everySeconds: Number(h.everySeconds), tiles: Number(h.tiles) };
   /* University upgrade price and time: entry 0 is level 2, entry 1 is level 3 ... Stops at the first broken entry;
      levels without an entry use the client's built-in rule (see unitUpgradeCost in public/game.js). */
   t.upgrades = [];
@@ -194,7 +198,7 @@ Object.values(TRAIN).forEach((t) => {
 const MAGIC_UNI = 'isometricroomtileset (4).png';
 const KNIGHT_UNI = 'isometricroomtileset (10).png';
 const UNIVERSITIES = {
-  [MAGIC_UNI]:  { kind: 'magic',  units: ['mage', 'witch', 'frozenFranky'] },
+  [MAGIC_UNI]:  { kind: 'magic',  units: ['mage', 'witch', 'frozenFranky', 'sagebloom'] },
   [KNIGHT_UNI]: { kind: 'knight', units: ['swordsMan', 'pikeman', 'arcer', 'horseMan', 'invincible'] }
 };
 
