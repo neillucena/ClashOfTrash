@@ -1,5 +1,5 @@
 {
- "version": "408e2846",
+ "version": "a8846d52",
  "title": "Level 2 Cannon, Archer Tower and Farm",
  "files": {
   "admin.css": {
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "fab244336b2d9b4c6e918ef69833c459bc2d6568d40caa3c8d4d81746e60c250",
-   "size": 64412
+   "sha256": "66394211a7ac7494545a468d4733dd5e2dd1f3641b71d105f97b3b3ceeb41eb9",
+   "size": 64640
   },
   "game.js": {
-   "sha256": "f6d676c35fe74947620b416df3f3a2fe157cab50ee307338651fbccda5dd2048",
-   "size": 250403
+   "sha256": "f859a17bed51f30bb4f5c98137e389f4c65a7a82b6e3173d9c1fc5619d3b760b",
+   "size": 253666
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -511,7 +511,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "62ddf666179af5674cdf540478580502185b11954e59f014d2c0e8d53e23ed28",
+   "sha256": "e9923d1df366dcf2123b1e73d4b0894c51825652c48bd505deef19f9069928ba",
    "size": 28280
   },
   "leaderboard.js": {
@@ -527,8 +527,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "30a872ac74017e8e9f93fc3a36f8aec98793992381c9c635d1d8f2c6b3d56fd2",
-   "size": 9289
+   "sha256": "6840b630fd45556bf6cdcbe1e5a24262f6e11af25c81927d761fe3743dd03b5f",
+   "size": 9417
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -611,7 +611,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "a22b5359beb1cd265748aff27f6237457194ceafe59ec7966cdb4ea52cb912d3",
+   "sha256": "a36d85d6941aaa04897e49c8af97351d5cfa635fffc817e9c18d1094ffdabd72",
    "size": 23
   }
  }

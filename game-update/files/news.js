@@ -9,11 +9,12 @@
       items: [
         'The Cannon has a new look at level 2, with its own aiming, firing and smoke animations. It has 1,300 HP (up from 800) and each cannonball hits for 50 damage (up from 30).',
         'The Archer Tower has a new look at level 2. It has 1,300 HP (up from 800) and each arrow hits for 20 damage (up from 12).',
-        'The Farm has a new look at level 2. It makes 20 grains per second (up from 10) and stores up to 15,000 grains (up from 10,000), with 800 HP.',
+        'The Farm has a new look at level 2. It makes 20 grains per second (up from 10) and stores up to 30,000 grains (up from 20,000), with 800 HP.',
         'Reach Town Hall level 2, then tap the blue Lv pill over a Cannon, Archer Tower or Farm to upgrade it. You need a free builder.',
         'Cannon and Archer Tower upgrades cost 5,000 gold and 2,000 grains and take 15 minutes. A Farm upgrade costs 3,000 gold and 1,000 grains and takes 10 minutes.',
         'An upgraded building cannot go back into the Edit tray, so it keeps its level.',
-        'You can see other players\' level 2 defences when you visit or attack their bases.'
+        'You can see other players\' level 2 defences when you visit or attack their bases.',
+        'Recruit window: hover a troop to see its HP, attack and damage per second, plus what each becomes at its next level.'
       ]
     },
     {

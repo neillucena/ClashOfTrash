@@ -1059,6 +1059,9 @@ body.battle #trainPanel { display: none !important; }
 .coc-tile:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
 .coc-tile:active:not(:disabled) { transform: translateY(1px); }
 .coc-tile:disabled { cursor: not-allowed; }
+.coc-tile.cant { cursor: not-allowed; } /* cannot train it right now (locked, no gold, no room); still hoverable for the stat card */
+.coc-tile.cant:hover { transform: none; }
+.coc-tile.cant:not(.locked):hover { filter: none; }
 .coc-tile.locked {
   background: linear-gradient(180deg, #b8b8b8 0%, #7d7d7d 100%);
   filter: grayscale(1);
