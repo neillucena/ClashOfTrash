@@ -71,7 +71,7 @@ module.exports = {
     'Mage': { population: 3, hp: 305, attack: 30, attackSpeed: 1.5,
       upgrades: [ { gold: 300, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
     'Witch': { population: 4, hp: 343, attack: 12, attackSpeed: 1.5,
-      summon: { count: 5, hp: 110, attack: 20, attackSpeed: 1, riseSeconds: 0.9, resummonSeconds: 1.2,
+      summon: { count: 3, hp: 70, attack: 20, attackSpeed: 1, riseSeconds: 0.9, resummonSeconds: 1.2,
         levels: [ { count: 5, hp: 110, attack: 10 }, { count: 5, hp: 125, attack: 12 }, { count: 5, hp: 140, attack: 14 }, { count: 5, hp: 155, attack: 16 }, { count: 5, hp: 170, attack: 18 } ] },
       upgrades: [ { gold: 350, seconds: 300 }, { gold: 3000, seconds: 1000 }, { gold: 3100, seconds: 1500 }, { gold: 4100, seconds: 1800 } ] },
     'Frozen Franky': { population: 8, hp: 1000, attack: 60, attackSpeed: 1,
