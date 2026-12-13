@@ -68,11 +68,14 @@
 
   function centre() { return { x: vw() / 2, y: vh() / 2 }; }
 
-  /* Opening view: whole map on wide screens; on tall ones zoom in on the middle (the Town Hall). */
+  /* Opening view: whole map on wide screens; on tall ones zoom in on the middle (the Town Hall).
+     Phones get a closer start even when held sideways, so the village is readable instead of a
+     tiny diamond lost in the middle of a mostly empty map. */
   function home() {
     layout();
     var cover = vh() / baseH;
     scale = clamp(cover * 0.8, 1, 2.6);
+    if (Math.min(vw(), vh()) <= 520) scale = Math.max(scale, 1.55); // phone-sized screen: start zoomed in
     tx = (vw() - baseW * scale) / 2;
     ty = (vh() - baseH * scale) / 2;
     apply();

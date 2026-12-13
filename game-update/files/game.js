@@ -23,8 +23,7 @@
   function farmRateAt(lvl) { return FARM_RATES[Math.min(Math.max(1, lvl || 1), FARM_RATES.length) - 1]; }
   var FARM_CAPS = [20000, 30000];       // most grains ONE Farm can stack up before it is collected: level 1, level 2
   function farmCapAt(lvl) { return FARM_CAPS[Math.min(Math.max(1, lvl || 1), FARM_CAPS.length) - 1]; }
-  var START_POP = 5;                    // population of a new game
-  var MAX_POP = 20;                     // population can never go above this
+  var START_POP = 0;                    // no free population: it all comes from Houses
   var GRAINS_PER_GOLD = 5;              // market rate: sell this many grains to get 1 gold
   var TREE_COST = 100;                  // gold the player pays to cut one tree
   var TREE_MAX = 8;                     // at most this many trees on the field
@@ -510,12 +509,19 @@
     toast('Bought ' + (qty > 1 ? qty + ' ' + b.name + 's' : b.name) + '. Tap Edit to place ' + (qty > 1 ? 'them' : 'it') + (b.wall ? ' (drag across empty ground to lay a row)' : '') + '.');
   });
 
-  /* ---------- Population: each trained troop uses 1. Cap: start 5, +5 per PLACED House, capped at MAX_POP ---------- */
+  /* ---------- Population: each trained troop uses 1. Cap: start 0, +5 per PLACED House (+10 at level 2), capped at maxPop() ---------- */
+
+  /* The most population a village can reach: every House you may own, all at the top level (game-config.js). */
+  function maxPop() {
+    var h = catalog.filter(function (b) { return b.house; })[0];
+    if (!h || !h.maxOwned) return Infinity; // maxOwned 0 = unlimited Houses
+    return START_POP + h.maxOwned * (statAt(h.id, maxLevelOf(h.id), 'pop') || h.pop);
+  }
 
   function population() {
     var p = START_POP;
     placed.forEach(function (b) { if (byId[b.id] && byId[b.id].pop && isBuilt(b)) p += statAt(b.id, lvlOf(b), 'pop') || byId[b.id].pop; });
-    return Math.min(MAX_POP, p);
+    return Math.min(maxPop(), p);
   }
 
   var popTxt = '';
@@ -903,6 +909,7 @@
       '. Population ' + campUsed() + ' / ' + population() +
       (campRoom() ? '. Bonfire spots ' + campUsed() + ' / ' + campRoom() : '. Place a Bonfire first');
     el('trainBtn').textContent = !campRoom() ? 'Place a Bonfire to train'
+      : !population() ? 'Build a House to train'
       : campUsed() + sp > campRoom() ? 'Bonfire full'
       : campUsed() + sp > population() ? 'Population full'
       : 'Train ' + t.name + ' (' + t.cost + 'g, ' + t.time + 's)';
@@ -1311,20 +1318,27 @@
     if (recruitModalEl && !recruitModalEl.hidden) renderRecruitModal();
   }, 500);
 
-  var lastFrame = 0, animTs = 0, drawTs = 0;
-  var DRAW_MS = G.lowEnd ? 30 : 0;   // low-end: redraw at most about 30 times a second (the game still steps every frame)
+  var lastFrame = 0, animTs = 0, drawTs = 0, farmCheckTs = 0;
   /* Big bases cost more per redraw, so past ~80 pieces redraw at most ~30 times a second on any device. */
   function drawGap() { return G.lowEnd ? 30 : (placed.length > 80 ? 33 : 0); }
   var ANIM_MS = G.lowEnd ? 125 : 80; // timers, progress bars and dust
   requestAnimationFrame(function frame(ts) {
     var dt = Math.min(0.1, (ts - lastFrame) / 1000);
     lastFrame = ts;
+    /* The phone app keeps running with the screen off; no point stepping or painting the village then. */
+    if (document.hidden) { requestAnimationFrame(frame); return; }
     if (battle) { battleStep(dt); if (shopEl.hidden && ts - drawTs >= drawGap()) { drawTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; }
     if (visit) { if (ts - animTs > 120) { animTs = ts; drawBuildings(); } requestAnimationFrame(frame); return; } // flames keep moving
     var moved = army.step(dt);
     var bMoved = stepBuilders(dt);
     if (pend) positionPlaceBar();
     if (moved || bMoved) pendDirty = true; // kept until drawn, so a skipped frame is never lost
+    /* A farm pill appearing/disappearing is the only reason an otherwise still village must redraw. */
+    if (ts - farmCheckTs >= 500) {
+      farmCheckTs = ts;
+      var fsig = farmPillSignature();
+      if (fsig !== farmPillSig) { farmPillSig = fsig; pendDirty = true; }
+    }
     if (shopEl.hidden && ts - drawTs >= drawGap() && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
@@ -2621,8 +2635,21 @@
 
   function needsAnim() {
     return floaters.length > 0 || placed.some(function (b) {
-      return (b.queue && b.queue.length) || isBuilding(b) || isUpgrading(b) || !!uniUp(b) || (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1);
+      return (b.queue && b.queue.length) || isBuilding(b) || isUpgrading(b) || !!uniUp(b);
     });
+  }
+
+  /* The Farm grain pill looks the same however many grains are stacked (the count shows when it is
+     collected), so a farm must NOT keep the whole village repainting. Only the moment a pill appears
+     or disappears needs one redraw; this signature is checked a couple of times a second. */
+  var farmPillSig = '';
+  function farmPillSignature() {
+    var sig = '';
+    for (var i = 0; i < placed.length; i++) {
+      var b = placed[i];
+      if (isFarm(b.id) && !isBuilding(b) && farmPending(b) >= 1) sig += b.uid + ',';
+    }
+    return sig;
   }
 
   /* Tile gridlines over the grassland, shown in Edit Base. */
@@ -3758,7 +3785,7 @@
     var h = catalog.filter(function (b) { return b.house; })[0], f = catalog.filter(function (b) { return b.troops > 0; })[0];
     var pop = START_POP + (h ? plan.houses * (statAt(h.id, botLevel(h, plan.th), 'pop') || h.pop) : 0);
     var camp = f ? plan.bonfires * (statAt(f.id, botLevel(f, plan.th), 'troops') || f.troops) : 0;
-    return Math.min(MAX_POP, pop, camp);
+    return Math.min(maxPop(), pop, camp);
   }
   /* A mixed army of this rank's troops that fits in `room` spaces. */
   function botArmy(tier, room) {

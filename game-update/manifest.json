@@ -1,5 +1,5 @@
 {
- "version": "a8c11b65",
+ "version": "72dce2a0",
  "title": "Stronger bot bases and raids",
  "files": {
   "admin.css": {
@@ -27,8 +27,8 @@
    "size": 125
   },
   "api/currency.json": {
-   "sha256": "832d695b838495cfc4ea361360aab32bf53a4d918c0adec81407c6d2929b69e9",
-   "size": 55
+   "sha256": "06ef587af17369ef712388da30df3f5619336cda09b8e4f9f53f5de0a7fed870",
+   "size": 54
   },
   "apk_logo.jpeg": {
    "sha256": "444887829823e2cc3d7c4aa93597f221c64a00723d068628be771b6f5b1d4d11",
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "66394211a7ac7494545a468d4733dd5e2dd1f3641b71d105f97b3b3ceeb41eb9",
-   "size": 64640
+   "sha256": "b01a46db5424fccdb75577cef48d81fe4cb7ed5cea8607a300dca34c4f16c102",
+   "size": 65513
   },
   "game.js": {
-   "sha256": "94d8bf6e9969cd4448882485a9ba9fcf043656037a9339d2e4cde26bf3463a93",
-   "size": 259310
+   "sha256": "0a13afdc8f60d98346ecdf54ca0c498fcf534fd33a1bf82cac340ea6fa302f13",
+   "size": 260533
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -93,6 +93,10 @@
   "images/archer_tower_level_2.png": {
    "sha256": "c7deea7208a05ffc4f11d0cd8f35575572fa0dea405f6981478196092061bd08",
    "size": 150915
+  },
+  "images/assets/currency/coin.png": {
+   "sha256": "cce9d071807a549188e6c2b7039d4de9de1b5503f87436b0be925cc5b9bff137",
+   "size": 605
   },
   "images/assets/currency/gem-3.gif": {
    "sha256": "0e503c4d3977bd204f719eb455115d0a56103826351c0ee94ef665e587ece287",
@@ -523,7 +527,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "912f1bd7612258a0d8b3bcc2e0d8bd72bdff89b6db57777fe1695cb464546ec2",
+   "sha256": "054b163194e68e21aef0bdb44162c29a165b1f9370fb6f589dceaea20f8fe567",
    "size": 28280
   },
   "leaderboard.js": {
@@ -539,8 +543,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "9975003dbe5c568e23e757e98b2b9f4de8e9ddc5288c1a404a4604b9154e86f1",
-   "size": 11455
+   "sha256": "2892ad8dfd31868cc0f15b36eae83f551e34a7570a4b1fae56546410c54cc1dc",
+   "size": 11646
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -619,11 +623,11 @@
    "size": 22450
   },
   "zoom.js": {
-   "sha256": "2a385715639ab1f5f0a9f34776a30e8101e196e33096a48c5b0a2a8cdcd7e020",
-   "size": 7370
+   "sha256": "055f3e07998a1fc349ed7054e356679429eb8ac71545f4c553b92f81e240aa98",
+   "size": 7633
   },
   "update-stamp.json": {
-   "sha256": "3fc39ddef3b0d4de3ee6185eb070c23a190825db5073f6e952a5ad55b7e3ab7e",
+   "sha256": "5862b80036ed03a78ba9d8cb34465167dc9a5f8ad89c651720098f34737dbb07",
    "size": 23
   }
  }
