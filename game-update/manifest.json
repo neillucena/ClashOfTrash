@@ -1,6 +1,6 @@
 {
- "version": "fea4f166",
- "title": "Level 2 Guild Hall",
+ "version": "408e2846",
+ "title": "Level 2 Cannon, Archer Tower and Farm",
  "files": {
   "admin.css": {
    "sha256": "aa16ddc067f5c440f0cc85591aae127caedefe22bee270f959bb75551a61080b",
@@ -19,8 +19,8 @@
    "size": 2851
   },
   "api/buildings.json": {
-   "sha256": "4e96e9c97f79247441efce1a7686190bd652e4bd37f5114bc20836663030b06b",
-   "size": 43125
+   "sha256": "dc9373e5c3ab64366e70301851b594c8afe9f04407fc25ed298e1aa8f45d57b1",
+   "size": 43441
   },
   "api/config.json": {
    "sha256": "19d85406022fe682c7ffcc4b91786175b37a65dc369ce8cf7c3102c43a2f5753",
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "0889777d2002da5cdfe141e2c296e036f91a1882ea0913d60ba26932fd056694",
-   "size": 1760
+   "sha256": "f38b8dbee63214e04999ef1c92266898919ea8509f53b5e06a8ddcec22d4d36d",
+   "size": 1923
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -71,8 +71,8 @@
    "size": 64412
   },
   "game.js": {
-   "sha256": "0d3d40542683044df5facd2d48e3947ed1206e1c2cfb7db28d4e8001ed19dcc9",
-   "size": 246677
+   "sha256": "f6d676c35fe74947620b416df3f3a2fe157cab50ee307338651fbccda5dd2048",
+   "size": 250403
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -89,6 +89,10 @@
   "guildtroops.js": {
    "sha256": "86094a06724669be6d26349b3ca8da7d1e3fa90f9c6b0ce16855fcdf85c07f60",
    "size": 15268
+  },
+  "images/archer_tower_level_2.png": {
+   "sha256": "c7deea7208a05ffc4f11d0cd8f35575572fa0dea405f6981478196092061bd08",
+   "size": 150915
   },
   "images/assets/currency/gem-3.gif": {
    "sha256": "0e503c4d3977bd204f719eb455115d0a56103826351c0ee94ef665e587ece287",
@@ -406,9 +410,21 @@
    "sha256": "6d14392357d940c7c7c0d631139d4b26c603e0c626fb2940811d52a51b85cab7",
    "size": 4569
   },
+  "images/cannon-anim-2.png": {
+   "sha256": "f89cd172d47636eccbd0ec0808da2b195cd2fa480698e24731a2efe065213a4f",
+   "size": 1345218
+  },
   "images/cannon-anim.png": {
    "sha256": "66e7d86f822ea3f660022d1f225bace6473c0677f136d2539c19a3122f490ee5",
    "size": 112221
+  },
+  "images/cannon_level_2.png": {
+   "sha256": "3cc9c5fc8ae00fb68881b16cc9d695325033a87f88d458425bd4617577a1496a",
+   "size": 82170
+  },
+  "images/farm_level_2.png": {
+   "sha256": "b1221cb3f9d0b279196ae3ef57fd11499e0e5eeb35ffe9c2f94805af409c32f7",
+   "size": 107669
   },
   "images/grains.png": {
    "sha256": "7b95a1c696680cd5e6e0aeeeb5efb75b9a3ffa67afe684354795143ee82cab33",
@@ -495,7 +511,7 @@
    "size": 102561
   },
   "index.html": {
-   "sha256": "7c54981cf63be260b92b66a29ba489693a3a4690f2e5a0a836bc652210e64b50",
+   "sha256": "62ddf666179af5674cdf540478580502185b11954e59f014d2c0e8d53e23ed28",
    "size": 28280
   },
   "leaderboard.js": {
@@ -511,8 +527,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "347d4c4f69a6af34b1acce248354e85f3c85ba621820b279cfb33fe2540a1037",
-   "size": 8197
+   "sha256": "30a872ac74017e8e9f93fc3a36f8aec98793992381c9c635d1d8f2c6b3d56fd2",
+   "size": 9289
   },
   "render.js": {
    "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
@@ -595,7 +611,7 @@
    "size": 7370
   },
   "update-stamp.json": {
-   "sha256": "30ba0df06e7fdc8f4d9efdf385976b85406d14132a12f522b68b4a71705e5fdc",
+   "sha256": "a22b5359beb1cd265748aff27f6237457194ceafe59ec7966cdb4ea52cb912d3",
    "size": 23
   }
  }
