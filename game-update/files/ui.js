@@ -49,6 +49,24 @@
     if (!menu.hidden && !menu.contains(e.target) && e.target !== gear && !gear.contains(e.target)) setMenu(false);
   });
 
+  /* ---------- graphics quality ---------- */
+  var gfxBtns = document.querySelectorAll('#gfxBtns [data-gfx]');
+  function paintGfx() {
+    var level = window.IsoMap.getGraphics();
+    gfxBtns.forEach(function (b) {
+      var on = b.getAttribute('data-gfx') === level;
+      b.classList.toggle('gold', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  gfxBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      window.IsoMap.setGraphics(b.getAttribute('data-gfx'));
+      paintGfx();
+    });
+  });
+  paintGfx();
+
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!menu.hidden) setMenu(false);

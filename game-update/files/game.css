@@ -39,6 +39,11 @@ body {
 /* low-end phones (set by render.js): no layered background or full-screen vignette to blend while panning */
 html.low-end .viewport { background: linear-gradient(#3f7a27, #2c5a1b); }
 html.low-end .viewport::after { display: none; }
+/* Graphics quality buttons in the gear menu */
+.gfx { display: flex; flex-direction: column; gap: 6px; }
+.gfx-title { font-weight: 800; }
+.gfx-btns { display: flex; gap: 6px; }
+.gfx-btns .btn { flex: 1; }
 #buildings, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #buildings { pointer-events: none; }
 #overlay { cursor: pointer; }
