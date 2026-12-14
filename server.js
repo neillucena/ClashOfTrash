@@ -75,11 +75,13 @@ function assetVersions() {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);
       if (e.isDirectory()) walk(abs, urlBase + e.name + '/');
-      else if (/\.(png|webp|gif|jpe?g|mp3)$/i.test(e.name)) out[urlBase + e.name] = fileVer(abs);
+      else if (/\.(png|webp|gif|jpe?g|mp3|mp4)$/i.test(e.name)) out[urlBase + e.name] = fileVer(abs);
     }
   };
   walk(path.join(publicDir, 'images'), '/images/');
   walk(path.join(publicDir, 'sounds'), '/sounds/');
+  const videos = path.join(publicDir, 'videos');
+  if (fs.existsSync(videos)) walk(videos, '/videos/');
   return out;
 }
 

@@ -49,6 +49,23 @@
     if (!menu.hidden && !menu.contains(e.target) && e.target !== gear && !gear.contains(e.target)) setMenu(false);
   });
 
+  /* ---------- falling snow ---------- */
+  var snow = $('snow');
+  var calm = matchMedia('(prefers-reduced-motion: reduce)');
+  snow.muted = true; // browsers only autoplay muted video
+  snow.addEventListener('playing', function () { snow.classList.add('on'); });
+  /* Plays on Medium and High. Off on Low and for people who ask for reduced motion; paused while the page is hidden. */
+  function paintSnow() {
+    var wanted = window.IsoMap.getGraphics() !== 'low' && !calm.matches;
+    if (!wanted) snow.classList.remove('on');
+    if (!wanted || document.hidden) { snow.pause(); return; }
+    if (!snow.getAttribute('src')) snow.src = (window.assetUrl || function (p) { return p; })('/videos/snow.mp4');
+    var playing = snow.play();
+    if (playing) playing.catch(function () { /* autoplay blocked or file missing: the next tap tries again */ });
+  }
+  document.addEventListener('visibilitychange', paintSnow);
+  document.addEventListener('pointerdown', paintSnow, { once: true, passive: true });
+
   /* ---------- graphics quality ---------- */
   var gfxBtns = document.querySelectorAll('#gfxBtns [data-gfx]');
   function paintGfx() {
@@ -58,6 +75,7 @@
       b.classList.toggle('gold', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    paintSnow();
   }
   gfxBtns.forEach(function (b) {
     b.addEventListener('click', function () {
