@@ -246,9 +246,213 @@
   var bctx = sizeCanvas(base);
   var octx = sizeCanvas(overlay);
 
+  /* ---------- scenery backdrop ----------
+     The village floats on a raised plateau; behind it this canvas paints the surrounding meadow, so the
+     world does not stop at flat green. It is drawn once per load, sits behind #map and is transformed
+     with it: panning and zooming reveal more of the same landscape at no per-frame cost. */
+  var scenery = document.getElementById('scenery');
+  var sctx = scenery ? scenery.getContext('2d') : null;
+  var SCENERY_SCALE = 1.7;                    // the backdrop is 70% wider (and taller) than the land
+  var SW = LOW ? 1200 : 2400;                 // backdrop pixels; kept lower than the map, it is only scenery
+  var SH = Math.max(1, Math.round(SW * H / W));
+  var SK = SW / (SCENERY_SCALE * W);          // backdrop pixels per map drawing unit
+
+  if (sctx) { scenery.width = SW; scenery.height = SH; }
+
+  /* Keep the backdrop centred behind the map when the fitted size changes (zoom.js calls this from layout). */
+  function fitScenery() {
+    if (!scenery || !base) return;
+    var mw = base.clientWidth, mh = base.clientHeight;
+    if (!mw || !mh) return;
+    var w = mw * SCENERY_SCALE, h = mh * SCENERY_SCALE;
+    scenery.style.width = w + 'px';
+    scenery.style.height = h + 'px';
+    scenery.style.left = ((mw - w) / 2) + 'px';
+    scenery.style.top = ((mh - h) / 2) + 'px';
+  }
+
+  function seededRandom(seed) {
+    var s = (seed >>> 0) || 1;
+    return function () {
+      s ^= s << 13; s >>>= 0;
+      s ^= s >>> 17;
+      s ^= s << 5; s >>>= 0;
+      return s / 4294967296;
+    };
+  }
+
+  /* Paint the meadow around the village: rolling grass tones, bushes, boulders, flowers and trees.
+     Positions are rejected inside the land itself, where the map would hide them anyway. */
+  function drawScenery(seed) {
+    if (!sctx) return;
+    var sw = SW, sh = SH, k = SK;
+    var rnd = seededRandom((seed >>> 0) ^ 0x9e3779b9);
+    var islandCx = OX, islandCy = OY + MAP_H / 2 - TH / 2, islandHw = MAP_W / 2, islandHh = MAP_H / 2;
+    var offX = (SCENERY_SCALE - 1) / 2 * W, offY = (SCENERY_SCALE - 1) / 2 * H;
+
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, sw, sh);
+
+    /* Ground: a little deeper than the village lawn, so the plateau reads as raised ground. */
+    var g = sctx.createLinearGradient(0, 0, sw * 0.24, sh);
+    g.addColorStop(0, '#4a8931');
+    g.addColorStop(0.48, '#57a03b');
+    g.addColorStop(1, '#3f7b29');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, sw, sh);
+
+    /* Warm clearing behind the village. */
+    var glow = sctx.createRadialGradient(sw * 0.5, sh * 0.45, 0, sw * 0.5, sh * 0.45, sw * 0.55);
+    glow.addColorStop(0, 'rgba(206,236,132,0.20)');
+    glow.addColorStop(0.55, 'rgba(140,195,80,0.06)');
+    glow.addColorStop(1, 'rgba(30,80,16,0)');
+    sctx.fillStyle = glow;
+    sctx.fillRect(0, 0, sw, sh);
+
+    /* Broad, soft meadow patches. */
+    for (var i = 0; i < 52; i++) {
+      var px = rnd() * sw, py = rnd() * sh, pr = sw * (0.05 + rnd() * 0.20);
+      var rg = sctx.createRadialGradient(px, py, 0, px, py, pr);
+      rg.addColorStop(0, rnd() > 0.5 ? 'rgba(154,212,96,0.10)' : 'rgba(34,86,18,0.09)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      sctx.fillStyle = rg;
+      sctx.beginPath(); sctx.arc(px, py, pr, 0, Math.PI * 2); sctx.fill();
+    }
+
+    /* Fine grass speckles. */
+    var specks = Math.round(sw * sh / 9000);
+    for (i = 0; i < specks; i++) {
+      sctx.fillStyle = rnd() > 0.5 ? 'rgba(160,220,110,0.22)' : 'rgba(38,90,22,0.24)';
+      sctx.fillRect(rnd() * sw, rnd() * sh, 2, 2);
+    }
+
+    function outsideIsland(x, y, pad) {
+      var mx = x / k - offX, my = y / k - offY;
+      return Math.abs(mx - islandCx) / islandHw + Math.abs(my - islandCy) / islandHh > 1 + pad;
+    }
+    function shadow(x, y, rx, ry) {
+      sctx.fillStyle = 'rgba(0,0,0,0.16)';
+      sctx.beginPath(); sctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sctx.fill();
+    }
+    function tree(x, y, s, pine) {
+      var u = k * s;
+      shadow(x, y + 9 * u, 19 * u, 7 * u);
+      sctx.fillStyle = '#6b4323';
+      sctx.fillRect(x - 4 * u, y - 26 * u, 8 * u, 34 * u);
+      sctx.fillStyle = 'rgba(255,255,255,0.12)';
+      sctx.fillRect(x - 4 * u, y - 26 * u, 3 * u, 34 * u);
+      if (pine) {
+        sctx.fillStyle = '#2e6b2c';
+        sctx.beginPath(); sctx.moveTo(x, y - 74 * u); sctx.lineTo(x + 22 * u, y - 34 * u); sctx.lineTo(x - 22 * u, y - 34 * u); sctx.closePath(); sctx.fill();
+        sctx.fillStyle = '#3f8a37';
+        sctx.beginPath(); sctx.moveTo(x, y - 86 * u); sctx.lineTo(x + 17 * u, y - 50 * u); sctx.lineTo(x - 17 * u, y - 50 * u); sctx.closePath(); sctx.fill();
+        sctx.fillStyle = '#55a847';
+        sctx.beginPath(); sctx.moveTo(x, y - 96 * u); sctx.lineTo(x + 12 * u, y - 66 * u); sctx.lineTo(x - 12 * u, y - 66 * u); sctx.closePath(); sctx.fill();
+      } else {
+        sctx.fillStyle = '#2f6b2a';
+        sctx.beginPath(); sctx.arc(x, y - 38 * u, 22 * u, 0, Math.PI * 2); sctx.fill();
+        sctx.fillStyle = '#3f8a33';
+        sctx.beginPath(); sctx.arc(x - 9 * u, y - 44 * u, 16 * u, 0, Math.PI * 2); sctx.fill();
+        sctx.fillStyle = '#54a743';
+        sctx.beginPath(); sctx.arc(x + 8 * u, y - 50 * u, 14 * u, 0, Math.PI * 2); sctx.fill();
+        sctx.fillStyle = 'rgba(255,255,255,0.16)';
+        sctx.beginPath(); sctx.arc(x + 12 * u, y - 56 * u, 6 * u, 0, Math.PI * 2); sctx.fill();
+      }
+    }
+    function bush(x, y, s) {
+      var u = k * s;
+      shadow(x, y + 5 * u, 15 * u, 5 * u);
+      sctx.fillStyle = '#2f6b2a';
+      sctx.beginPath(); sctx.arc(x, y - 7 * u, 13 * u, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = '#3f8a33';
+      sctx.beginPath(); sctx.arc(x - 7 * u, y - 11 * u, 9 * u, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = '#54a743';
+      sctx.beginPath(); sctx.arc(x + 5 * u, y - 13 * u, 8 * u, 0, Math.PI * 2); sctx.fill();
+      sctx.fillStyle = 'rgba(255,255,255,0.14)';
+      sctx.beginPath(); sctx.arc(x + 7 * u, y - 16 * u, 3.4 * u, 0, Math.PI * 2); sctx.fill();
+    }
+    function boulder(x, y, s) {
+      var u = k * s;
+      shadow(x, y + 3 * u, 12 * u, 4.5 * u);
+      sctx.beginPath();
+      sctx.moveTo(x - 11 * u, y);
+      sctx.lineTo(x - 8 * u, y - 9 * u);
+      sctx.lineTo(x - 1 * u, y - 13 * u);
+      sctx.lineTo(x + 8 * u, y - 9 * u);
+      sctx.lineTo(x + 11 * u, y - 2 * u);
+      sctx.lineTo(x + 5 * u, y + 2 * u);
+      sctx.lineTo(x - 6 * u, y + 3 * u);
+      sctx.closePath();
+      sctx.fillStyle = '#8f9389';
+      sctx.fill();
+      sctx.beginPath();
+      sctx.moveTo(x - 8 * u, y - 8 * u);
+      sctx.lineTo(x - 1 * u, y - 13 * u);
+      sctx.lineTo(x + 8 * u, y - 9 * u);
+      sctx.lineTo(x + 1 * u, y - 6 * u);
+      sctx.closePath();
+      sctx.fillStyle = 'rgba(255,255,255,0.22)';
+      sctx.fill();
+    }
+    function flowers(x, y) {
+      var cols = ['#fff3bf', '#ffd75e', '#ff9fbd', '#d3e8ff'];
+      for (var n = 0; n < 6; n++) {
+        var fx = x + (rnd() - 0.5) * 20 * k, fy = y + (rnd() - 0.5) * 11 * k;
+        sctx.strokeStyle = 'rgba(52,116,30,0.55)';
+        sctx.lineWidth = Math.max(1, k);
+        sctx.beginPath(); sctx.moveTo(fx, fy + 3.5 * k); sctx.lineTo(fx, fy); sctx.stroke();
+        sctx.fillStyle = cols[(rnd() * cols.length) | 0];
+        sctx.beginPath(); sctx.arc(fx, fy, 1.7 * k + 0.5, 0, Math.PI * 2); sctx.fill();
+      }
+    }
+    function tuft(x, y) {
+      for (var n = 0; n < 3; n++) {
+        var tx = x + (n - 1) * 3.5 * k;
+        sctx.strokeStyle = n === 1 ? 'rgba(34,88,24,0.55)' : 'rgba(126,196,82,0.5)';
+        sctx.lineWidth = Math.max(1, 1.1 * k);
+        sctx.beginPath(); sctx.moveTo(tx, y);
+        sctx.quadraticCurveTo(tx - 2 * k, y - 6 * k, tx + (n - 1) * 2 * k, y - 11 * k);
+        sctx.stroke();
+      }
+    }
+
+    /* Ground-level details first. */
+    for (i = 0; i < (LOW ? 90 : 240); i++) {
+      var tx = rnd() * sw, ty = rnd() * sh;
+      if (outsideIsland(tx, ty, 0.01)) tuft(tx, ty);
+    }
+    for (i = 0; i < (LOW ? 24 : 52); i++) {
+      var fx = rnd() * sw, fy = rnd() * sh;
+      if (outsideIsland(fx, fy, 0.02)) flowers(fx, fy);
+    }
+
+    /* Then trees, bushes and boulders, depth-sorted so tall things overlap correctly. */
+    var items = [], nTrees = LOW ? 34 : 74, nBushes = LOW ? 24 : 48, nRocks = LOW ? 12 : 26;
+    for (i = 0; i < nTrees; i++) {
+      var x = rnd() * sw, y = rnd() * sh;
+      if (outsideIsland(x, y, 0.045)) items.push({ x: x, y: y, s: 0.72 + rnd() * 0.8, t: rnd() < 0.34 ? 'pine' : 'tree' });
+    }
+    for (i = 0; i < nBushes; i++) {
+      var bx = rnd() * sw, by = rnd() * sh;
+      if (outsideIsland(bx, by, 0.02)) items.push({ x: bx, y: by, s: 0.7 + rnd() * 0.7, t: 'bush' });
+    }
+    for (i = 0; i < nRocks; i++) {
+      var rx = rnd() * sw, ry = rnd() * sh;
+      if (outsideIsland(rx, ry, 0.02)) items.push({ x: rx, y: ry, s: 0.55 + rnd() * 0.6, t: 'rock' });
+    }
+    items.sort(function (a, b) { return a.y - b.y; });
+    items.forEach(function (it) {
+      if (it.t === 'tree') tree(it.x, it.y, it.s, false);
+      else if (it.t === 'pine') tree(it.x, it.y, it.s, true);
+      else if (it.t === 'bush') bush(it.x, it.y, it.s);
+      else boulder(it.x, it.y, it.s);
+    });
+  }
+
   function load(seed) {
     state.map = Grassland.generateGrassland(seed >>> 0, SIZE);
     render();
+    drawScenery(state.map.seed);
     octx.clearRect(0, 0, W, H);
     history.replaceState(null, '', '?seed=' + state.map.seed);
   }
@@ -258,6 +462,7 @@
     SIZE: SIZE, TW: TW, TH: TH, W: W, H: H,
     overlay: overlay, octx: octx,
     lowEnd: LOW, sizeCanvas: sizeCanvas,
+    fitScenery: fitScenery,
     tileCenter: tileCenter,
     diamondPath: diamondPath,
     pickTile: pickTile

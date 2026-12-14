@@ -39,6 +39,7 @@
     baseW = Math.min(vw(), vh() * RATIO);
     baseH = baseW / RATIO;
     wrap.style.width = baseW + 'px';
+    if (window.IsoMap && window.IsoMap.fitScenery) window.IsoMap.fitScenery(); // keep the meadow centred behind it
   }
   function maxScale() { return Math.max(MAX, (vh() / baseH) * 1.6); }
 
