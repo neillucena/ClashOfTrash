@@ -1,5 +1,5 @@
 {
- "version": "575a1287",
+ "version": "2eb39a0f",
  "title": "New scenery: the village meadow",
  "files": {
   "admin.css": {
@@ -39,8 +39,8 @@
    "size": 13786
   },
   "auth.js": {
-   "sha256": "da3993b57b92660c376b0b66e210974871df031b78ad812b65606f6545f80908",
-   "size": 21538
+   "sha256": "bd86fae364749a430ceb308797eac80090dde675dac9bf57669ee7396c784d77",
+   "size": 21803
   },
   "chat.js": {
    "sha256": "cebab706bdeee56970bd82ae61ef308a67da584bf4aba6d7b7e1bb483076781a",
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "ebd46f68e4697025c3e70e70957d8ea82e10db525fecaf6da94f40eed05a333a",
-   "size": 72427
+   "sha256": "a1c623769593763ad65ec58ea7baaa77158f59b662e4719d520139811870b0b3",
+   "size": 74613
   },
   "game.js": {
-   "sha256": "9840fbd9bd862f93419a152f8b5da20cfd28f75ac3a0c5a4944a9bac2d1aee84",
-   "size": 289209
+   "sha256": "2a338094c8fa19ae997b0c39b08e3e6e7dd27123abe6640c738bd56480c14dc2",
+   "size": 298809
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -555,20 +555,24 @@
    "size": 67858
   },
   "index.html": {
-   "sha256": "5157d5d653ff3564db02233964c448104160d98b152bbfba7133b56d1bf2e467",
-   "size": 29807
+   "sha256": "67aaa10d00f1a8ff67ca245847ded7890c30239fe1d00cf4b1f26eeb9001cd3d",
+   "size": 31024
+  },
+  "layouts.js": {
+   "sha256": "fabef706e7c9d14427ae8eeee5910683359feea3adb7d87fdb3fc3e3d5ad8992",
+   "size": 10057
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
    "size": 4452
   },
   "login.html": {
-   "sha256": "78ab982d667afe25972fddd23eaa2334f1c45123725cbc5fddc690d6bab57ea6",
+   "sha256": "89bb78e476f0acba03278d59f46729bec30fb1e3852c182b533e12cb8c38b4e2",
    "size": 8271
   },
   "login.js": {
-   "sha256": "9ac2568e6df86752eb4f354653785d521d10031cabbab6697930bff158b09f54",
-   "size": 8413
+   "sha256": "036c7433ab293c2b8170f350218c20a4a3afaa70e6707f277d14bc26a4de4337",
+   "size": 8621
   },
   "news.js": {
    "sha256": "d54549d0d7c4c2c36f86680da9f9889fd7d468a2dc516511994e3e4603ca081d",
@@ -579,8 +583,8 @@
    "size": 41814
   },
   "session.js": {
-   "sha256": "c9720be9474ef9222bc806ebb7e2d9de6f648a2d096ce67fab9648c993c8f4d0",
-   "size": 1420
+   "sha256": "dc35d12c65c2757d49635e6640579e8530f1d0d2d031919e26ec97492c5da4b6",
+   "size": 2247
   },
   "sfx.js": {
    "sha256": "b90c7a206727a26a29a5762b1ccadae3da5993ea86ab768494c7e4e7b49210e9",
@@ -643,8 +647,8 @@
    "size": 8193
   },
   "update-check.js": {
-   "sha256": "73679b6fe820c035d2d68f5e28e90b0ce1d16816001d06c4fd2fd02532200e0c",
-   "size": 6688
+   "sha256": "e7b51ba8ccf25a5b372078a748a0d01797fadbcff51bcb3df82efc1270129496",
+   "size": 6916
   },
   "vendor/supabase.js": {
    "sha256": "8596965fe918e656600a1b568d3a168f5c0d3d22a600886bb6f44a6555db01e7",
@@ -663,7 +667,7 @@
    "size": 10476
   },
   "update-stamp.json": {
-   "sha256": "22382c6d53a66cf8dde87e36c19627011008b07cdf1b5cbecacad2a79216236f",
+   "sha256": "5acd32bd2f0fe3c3ac93c81fda3c22efc8bac784af55c20d4a8ad10c8b84a8c6",
    "size": 23
   }
  }

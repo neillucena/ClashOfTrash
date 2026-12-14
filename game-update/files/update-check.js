@@ -125,6 +125,8 @@
 
   function check() {
     if (busy || box || !navigator.onLine) return;
+    // the Android app is still downloading an update itself and reloads the page when it is done
+    try { if (window.GameApp && window.GameApp.isUpdating && window.GameApp.isUpdating()) return; } catch (e) { /* no bridge */ }
     busy = true;
     Promise.resolve(mine || readStamp())
       .then(function (v) {

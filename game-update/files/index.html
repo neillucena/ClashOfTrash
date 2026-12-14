@@ -8,7 +8,7 @@
   <title>Clash of Trash</title>
   <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="theme.css?v=e0b8e0b9">
-  <link rel="stylesheet" href="game.css?v=081ec40e">
+  <link rel="stylesheet" href="game.css?v=47363abb">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -142,6 +142,17 @@
 
   <!-- bottom-right: edit + shop -->
   <div class="hud-layer hud-br">
+    <button type="button" class="btn blue layout-btn" id="layoutBtn" title="Save and use base layouts">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round">
+          <rect x="4" y="4" width="10" height="10" rx="2" fill="#ffc21a"/>
+          <rect x="18" y="4" width="10" height="10" rx="2" fill="#dfe6ee"/>
+          <rect x="4" y="18" width="10" height="10" rx="2" fill="#dfe6ee"/>
+          <rect x="18" y="18" width="10" height="10" rx="2" fill="#5fb51b"/>
+        </g>
+      </svg>
+      <span class="lbl">Layout</span>
+    </button>
     <button type="button" class="btn blue edit-btn" id="editBtn" title="Move, place and store buildings">
       <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="#1b0f05" stroke-width="2" stroke-linejoin="round"><path fill="#c98a4a" d="M6 24l12-12 3 3L9 27z"/><path fill="#dfe6ee" d="M15 5l9 1 3 6-4 2-3-4-4 4-3-3z"/></g></svg>
       <span class="lbl">Edit</span>
@@ -226,6 +237,17 @@
         <button type="button" class="btn small" data-tab="defense">Defenses</button>
       </div>
       <div class="history-body" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- base layouts: save where your buildings stand and use it again later (layouts.js) -->
+  <div class="modal" id="layoutModal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="layoutTitle" style="width:min(560px,100%)">
+      <div class="panel-head modal-head">
+        <h2 id="layoutTitle">Base Layouts</h2>
+        <button type="button" class="btn close" id="layoutClose" aria-label="Close layouts">&#10005;</button>
+      </div>
+      <div id="layoutBody"></div>
     </div>
   </div>
 
@@ -536,7 +558,7 @@
   <script src="sfx.js?v=14669281" defer></script>
   <script src="army.js?v=2602c906" defer></script>
   <script src="wall.js?v=e1e90e9c" defer></script>
-  <script src="game.js?v=dd375810" defer></script>
+  <script src="game.js?v=ccf3c535" defer></script>
   <script src="zoom.js?v=8d645807" defer></script>
   <script src="tutorial.js?v=496df9ce" defer></script>
   <script src="guild.js?v=3196fe0d" defer></script>
@@ -546,8 +568,9 @@
   <script src="ui.js?v=78fe74cd" defer></script>
   <script src="news.js?v=40b6a776" defer></script>
   <script src="leaderboard.js?v=ecf568b2" defer></script>
-  <script src="session.js?v=598ca617" defer></script>
-  <script src="update-check.js?v=3ecb4960" defer></script>
-  <script src="auth.js?v=7b86b8b0" defer></script>
+  <script src="layouts.js?v=9e46c6b0" defer></script>
+  <script src="session.js?v=90322dea" defer></script>
+  <script src="update-check.js?v=65001ffd" defer></script>
+  <script src="auth.js?v=be992df8" defer></script>
 </body>
 </html>
