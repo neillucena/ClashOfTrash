@@ -39,9 +39,8 @@ body {
 /* low-end phones (set by render.js): no layered background or full-screen vignette to blend while panning */
 html.low-end .viewport { background: linear-gradient(#3f7a27, #2c5a1b); }
 html.low-end .viewport::after { display: none; }
-/* Falling snow: fills the screen above the village and below the HUD. Screen blending hides the black background.
-   It stays invisible until the video really plays, so a missing file or blocked autoplay shows nothing. */
-.snow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: screen; pointer-events: none; opacity: 0; }
+/* Falling snow: a transparent canvas above the village and below the HUD (flakes are drawn by ui.js). */
+.snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
 .snow.on { opacity: 1; }
 /* Graphics quality buttons in the gear menu */
 .gfx { display: flex; flex-direction: column; gap: 6px; }
