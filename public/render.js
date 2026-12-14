@@ -128,6 +128,12 @@
     ctx.fill();
   }
 
+  /* A random point inside tile (x, y)'s diamond, a little in from the edges. i picks which point, s varies the pattern. */
+  function tileSpot(c, x, y, i, s, seed) {
+    var a = hash(x * 7 + i, y * 11 - i, seed + s), b = hash(x * 13 - i, y * 5 + i, seed + s + 4);
+    return { px: c.cx + (a - b) * (TW / 2 * 0.8), py: c.cy + (a + b - 1) * (TH / 2 * 0.8) };
+  }
+
   function drawTile(ctx, map, x, y) {
     var code = map.tiles[y][x];
     var variant = code % 4;
@@ -138,13 +144,10 @@
     ctx.fillStyle = PALETTE.grass[variant % PALETTE.grass.length];
     ctx.fill();
 
-    /* Grass texture: soft mottling, then small tufts of blades, then the odd clover flower.
-       Every position comes from hash(), so the lawn looks the same on each load. */
-    var HWX = TW / 2 * 0.8, HHY = TH / 2 * 0.8; // keep details a little inside the diamond
-    function spot(i, s) { // a random point inside this tile's diamond
-      var a = hash(x * 7 + i, y * 11 - i, seed + s), b = hash(x * 13 - i, y * 5 + i, seed + s + 4);
-      return { px: c.cx + (a - b) * HWX, py: c.cy + (a + b - 1) * HHY };
-    }
+    /* Grass texture that stays still: soft mottling, short stubble and the odd clover flower. The taller grass tufts
+       that sway in the wind are drawn on top of this every frame (see drawWind). Every position comes from hash(),
+       so the lawn looks the same on each load. */
+    function spot(i, s) { return tileSpot(c, x, y, i, s, seed); }
 
     /* Mottling: two faint light or dark blotches so the colour drifts across the lawn. */
     for (var m = 0; m < 2; m++) {
@@ -155,26 +158,18 @@
       ctx.fill();
     }
 
-    /* Grass tufts: three blades each, in a dark, a mid and a light green. */
-    var tufts = LOW ? 3 : 6;
-    var dark = new Path2D(), mid = new Path2D(), light = new Path2D();
-    for (var i = 0; i < tufts; i++) {
-      var t = spot(i, 3);
-      for (var n = 0; n < 3; n++) {
-        var bx = t.px + (n - 1) * 2.2;
-        var h = 3.5 + hash(x * 5 + i, y * 3 + n, seed + 9) * 4.5;           // blade height
-        var lean = (hash(x * 3 + n, y * 7 + i, seed + 13) - 0.5) * 4;       // sideways lean of the tip
-        var path = n === 1 ? dark : n === 0 ? mid : light;
-        path.moveTo(bx, t.py);
-        path.quadraticCurveTo(bx + lean * 0.3, t.py - h * 0.6, bx + lean, t.py - h);
-      }
+    /* Stubble: short, faint blades that fill in the lawn between the swaying tufts. */
+    var stubDark = new Path2D(), stubLight = new Path2D();
+    for (var i = 0; i < (LOW ? 4 : 8); i++) {
+      var t = spot(i + 20, 61);
+      var sl = (hash(x * 3 + i, y * 7, seed + 63) - 0.5) * 2;
+      (i % 2 ? stubLight : stubDark).moveTo(t.px, t.py);
+      (i % 2 ? stubLight : stubDark).lineTo(t.px + sl, t.py - 2.2 - hash(x + i, y * 5, seed + 65) * 2.4);
     }
     ctx.lineCap = 'round';
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = 'rgba(36,96,28,0.60)'; ctx.stroke(dark);
-    ctx.strokeStyle = 'rgba(84,158,58,0.60)'; ctx.stroke(mid);
-    ctx.strokeStyle = 'rgba(158,218,108,0.70)'; ctx.stroke(light);
-
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(40,104,30,0.38)'; ctx.stroke(stubDark);
+    ctx.strokeStyle = 'rgba(150,212,100,0.42)'; ctx.stroke(stubLight);
     /* A few tiles get a tiny clover flower. */
     if (hash(x * 17, y * 19, seed + 51) < 0.16) {
       var f = spot(9, 55);
@@ -389,6 +384,13 @@
     bctx.stroke();
     drawLight(bctx);
     if (SHOW_GRID) drawGrid(bctx);
+    /* Keep a copy of the still lawn: every wind frame starts from it (see drawWind). */
+    if (!staticCache) staticCache = document.createElement('canvas');
+    if (staticCache.width !== base.width || staticCache.height !== base.height) { staticCache.width = base.width; staticCache.height = base.height; }
+    var scx = staticCache.getContext('2d');
+    scx.setTransform(1, 0, 0, 1, 0, 0);
+    scx.clearRect(0, 0, staticCache.width, staticCache.height);
+    scx.drawImage(base, 0, 0);
   }
 
   /* Screen point -> tile. Returns null outside the land. */
@@ -660,9 +662,151 @@
     });
   }
 
+  /* ---------- wind in the grass ----------
+     The still lawn lives in staticCache. About 30 times a second drawWind copies back the part of it that is on screen,
+     then draws the grass tufts bent by a gust wave that rolls across the field in one direction (WIND.dx, WIND.dy),
+     plus a faint light sheen that travels with the gusts. Only visible tiles are drawn, and the number of tufts is
+     capped (windBudget, lowered automatically if frames get slow), so zooming in shows more tufts per tile.
+     Set WIND.on = false to freeze the grass. People who ask their device for reduced motion get one still frame. */
+  var staticCache = null;
+  var tuftData = null;
+  var TUFTS_PER_TILE = 6;
+  var wlen = Math.hypot(0.93, 0.37);
+  var WIND = {
+    on: true,
+    dx: 0.93 / wlen, dy: 0.37 / wlen,   // direction the wind blows on screen: to the right and a little down
+    k: Math.PI * 2 / 900,               // gust spacing: one gust every 900 px of map
+    speed: 1.7,                         // radians per second: how fast the gusts travel
+    amp: 5.5                            // how far a tuft's tips bend in a full gust (map px)
+  };
+  var windMax = LOW ? 1200 : 4500;      // most tufts drawn per frame
+  var windBudget = windMax;
+  var windCost = 0;                     // running average of the time one frame takes (ms)
+  var windRaf = 0, windLast = 0;
+  var windFrameMs = LOW ? 66 : 33;      // 15 or 30 frames per second
+  var visIdx = new Int32Array(SIZE * SIZE);
+  var reducedMotion = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Where every tuft stands and how tall and leaning its three blades are: worked out once per map. */
+  function buildTufts(map) {
+    var N = SIZE * SIZE, T = TUFTS_PER_TILE, seed = map.seed | 0;
+    var d = { cx: new Float32Array(N), cy: new Float32Array(N), px: new Float32Array(N * T), py: new Float32Array(N * T),
+      h: new Float32Array(N * T * 3), lean: new Float32Array(N * T * 3), ph: new Float32Array(N * T) };
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var idx = y * SIZE + x, c = tileCenter(x, y);
+        d.cx[idx] = c.cx; d.cy[idx] = c.cy;
+        for (var i = 0; i < T; i++) {
+          var s = tileSpot(c, x, y, i, 3, seed), k = idx * T + i;
+          d.px[k] = s.px; d.py[k] = s.py;
+          d.ph[k] = hash(x * 3 + i, y * 5, seed + 17) * Math.PI * 2;
+          for (var n = 0; n < 3; n++) {
+            d.h[k * 3 + n] = 3.5 + hash(x * 5 + i, y * 3 + n, seed + 9) * 4.5;          // blade height
+            d.lean[k * 3 + n] = (hash(x * 3 + n, y * 7 + i, seed + 13) - 0.5) * 4;      // resting lean of the tip
+          }
+        }
+      }
+    }
+    tuftData = d;
+  }
+
+  function drawWind(t) {
+    var d = tuftData;
+    if (!d || !staticCache) return;
+    var r = base.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    /* The part of the map that is on screen, in map units. */
+    var ux = W / r.width, uy = H / r.height;
+    var x0 = Math.max(0, -r.left * ux - 48), x1 = Math.min(W, (window.innerWidth - r.left) * ux + 48);
+    var y0 = Math.max(0, -r.top * uy - 64), y1 = Math.min(H, (window.innerHeight - r.top) * uy + 24);
+    if (reducedMotion) { x0 = 0; x1 = W; y0 = 0; y1 = H; } // one still frame for the whole map
+    if (x1 <= x0 || y1 <= y0) return; // the map is off screen
+
+    /* Start from the still lawn. */
+    var kx = base.width / W, ky = base.height / H;
+    var qx = Math.floor(x0 * kx), qy = Math.floor(y0 * ky);
+    var qw = Math.min(base.width - qx, Math.ceil((x1 - x0) * kx) + 2), qh = Math.min(base.height - qy, Math.ceil((y1 - y0) * ky) + 2);
+    bctx.save();
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.clearRect(qx, qy, qw, qh);
+    bctx.drawImage(staticCache, qx, qy, qw, qh, qx, qy, qw, qh);
+    bctx.restore();
+
+    /* Tiles on screen, and how many tufts each can afford. */
+    var n = 0;
+    for (var i = 0; i < SIZE * SIZE; i++) {
+      if (d.cx[i] >= x0 - TW && d.cx[i] <= x1 + TW && d.cy[i] >= y0 - TH && d.cy[i] <= y1 + TH + 12) visIdx[n++] = i;
+    }
+    if (!n) return;
+    var per = reducedMotion ? TUFTS_PER_TILE : Math.max(1, Math.min(LOW ? 3 : TUFTS_PER_TILE, Math.floor(windBudget / n)));
+
+    var dark = new Path2D(), mid = new Path2D(), light = new Path2D();
+    var wt = t * WIND.speed, wk = WIND.k;
+    for (var v = 0; v < n; v++) {
+      var base0 = visIdx[v] * TUFTS_PER_TILE;
+      for (var j = 0; j < per; j++) {
+        var k = base0 + j, px = d.px[k], py = d.py[k];
+        var phi = (px * WIND.dx + py * WIND.dy) * wk - wt;   // same wave for every tuft: it travels along the wind
+        var w = 0.5 + 0.5 * Math.sin(phi);                   // 0 in the lulls, 1 at the crest of a gust
+        w *= w;
+        var sway = w * WIND.amp + Math.sin(phi * 3.3 - wt * 1.6 + d.ph[k]) * (0.35 + 0.5 * w); // push of the gust + a little flutter
+        for (var b = 0; b < 3; b++) {
+          var bx = px + (b - 1) * 2.2, h = d.h[k * 3 + b] * (1 - 0.10 * w);
+          var tip = d.lean[k * 3 + b] + sway * (d.h[k * 3 + b] / 7); // tall blades bend more
+          var path = b === 1 ? dark : b === 0 ? mid : light;
+          path.moveTo(bx, py);
+          path.quadraticCurveTo(bx + tip * 0.3, py - h * 0.6, bx + tip, py - h);
+        }
+      }
+    }
+    bctx.save();
+    bctx.lineCap = 'round';
+    bctx.lineWidth = 1.3;
+    bctx.strokeStyle = 'rgba(36,96,28,0.60)'; bctx.stroke(dark);
+    bctx.strokeStyle = 'rgba(84,158,58,0.60)'; bctx.stroke(mid);
+    bctx.strokeStyle = 'rgba(158,218,108,0.70)'; bctx.stroke(light);
+
+    /* Sheen: bands of light that ride the gusts (same wave as the tufts). */
+    mapDiamondPath(bctx);
+    bctx.clip();
+    var pmax = W * WIND.dx + H * WIND.dy, STOPS = 28;
+    var g = bctx.createLinearGradient(0, 0, WIND.dx * pmax, WIND.dy * pmax);
+    for (var s = 0; s <= STOPS; s++) {
+      var a = 0.5 + 0.5 * Math.sin((s / STOPS) * pmax * wk - wt);
+      g.addColorStop(s / STOPS, 'rgba(255,255,205,' + (a * a * 0.075).toFixed(3) + ')');
+    }
+    bctx.fillStyle = g;
+    bctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    bctx.restore();
+  }
+
+  function windLoop(now) {
+    windRaf = requestAnimationFrame(windLoop);
+    if (now - windLast < windFrameMs) return;
+    windLast = now;
+    var t0 = performance.now();
+    drawWind(now / 1000);
+    /* If frames get slow, draw fewer tufts; if there is room again, bring them back. */
+    windCost = windCost * 0.9 + (performance.now() - t0) * 0.1;
+    if (windCost > 12 && windBudget > 600) windBudget = Math.max(600, windBudget * 0.85);
+    else if (windCost < 4 && windBudget < windMax) windBudget = Math.min(windMax, windBudget * 1.05);
+  }
+  function startWind() {
+    if (windRaf || !WIND.on || reducedMotion || document.hidden) return;
+    windRaf = requestAnimationFrame(windLoop);
+  }
+  function stopWind() {
+    if (windRaf) cancelAnimationFrame(windRaf);
+    windRaf = 0;
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopWind(); else startWind(); });
+
   function load(seed) {
     state.map = Grassland.generateGrassland(seed >>> 0, SIZE);
     render();
+    buildTufts(state.map);
+    drawWind(0);   // first frame straight away, so the tufts are there before the animation starts
+    startWind();
     drawScenery(state.map.seed);
     octx.clearRect(0, 0, W, H);
     history.replaceState(null, '', '?seed=' + state.map.seed);
