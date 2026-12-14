@@ -902,6 +902,42 @@
     drawScenery(state.map.seed);
   }
 
+  /* ---------- sun shadows ----------
+     The sun is never drawn: it sits off screen at the upper left (see .sun in game.css), matching the light on the
+     art. A shadow runs (x, y) map pixels for every pixel of height of the thing casting it. */
+  var SUN = { x: 0.95, y: 0.42, shade: 'rgba(8,20,48,' };
+
+  /* A block standing on a ground diamond: half width hw, height h, centred on (cx, cy). */
+  function castShadow(c, cx, cy, hw, h) {
+    var ox = SUN.x * h, oy = SUN.y * h;
+    c.save();
+    for (var i = 0; i < 2; i++) { // a wide faint pass under a tighter one gives a soft edge without costly blur
+      var w = hw + (i ? 0 : 5), t = w / 2;
+      c.beginPath();
+      c.moveTo(cx, cy - t);
+      c.lineTo(cx + ox, cy - t + oy);
+      c.lineTo(cx + w + ox, cy + oy);
+      c.lineTo(cx + ox, cy + t + oy);
+      c.lineTo(cx, cy + t);
+      c.lineTo(cx - w, cy);
+      c.closePath();
+      c.fillStyle = SUN.shade + (i ? '0.22)' : '0.11)');
+      c.fill();
+    }
+    c.restore();
+  }
+
+  /* A long soft oval for round or small things (trees, troops) standing on tile (x, y). */
+  function blobShadow(c, x, y, h, width) {
+    var p = tileCenter(x, y), ox = SUN.x * h, oy = SUN.y * h;
+    c.save();
+    c.fillStyle = SUN.shade + '0.22)';
+    c.beginPath();
+    c.ellipse(p.cx + ox / 2, p.cy + oy / 2, Math.hypot(ox, oy) / 2 + width / 2, width / 2, Math.atan2(oy, ox), 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+
   /* Shared API used by game.js (buildings, drag and drop). */
   window.IsoMap = {
     SIZE: SIZE, TW: TW, TH: TH, W: W, H: H,
@@ -912,6 +948,8 @@
     setGraphics: setGraphics,
     drawTreeModel: drawTreeModel,
     drawTreeSprite: drawTreeSprite,
+    castShadow: castShadow,
+    blobShadow: blobShadow,
     tileCenter: tileCenter,
     diamondPath: diamondPath,
     pickTile: pickTile
