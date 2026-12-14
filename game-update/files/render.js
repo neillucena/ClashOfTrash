@@ -138,17 +138,205 @@
     ctx.fillStyle = PALETTE.grass[variant % PALETTE.grass.length];
     ctx.fill();
 
-    /* Sparse lawn texture, kept inside the diamond. */
-    ctx.save();
-    diamondPath(ctx, c.cx, c.cy, 5);
-    ctx.clip();
-    for (var i = 0; i < 4; i++) {
-      var px = Math.round(c.cx + (hash(x * 7 + i, y * 11 - i, seed + 3) - 0.5) * (TW - 18));
-      var py = Math.round(c.cy + (hash(x * 13 - i, y * 5 + i, seed + 7) - 0.5) * (TH - 10));
-      ctx.fillStyle = i % 2 ? 'rgba(64,127,42,0.28)' : 'rgba(124,196,90,0.25)';
-      ctx.fillRect(px, py, 2, 2);
+    /* Grass texture: soft mottling, then small tufts of blades, then the odd clover flower.
+       Every position comes from hash(), so the lawn looks the same on each load. */
+    var HWX = TW / 2 * 0.8, HHY = TH / 2 * 0.8; // keep details a little inside the diamond
+    function spot(i, s) { // a random point inside this tile's diamond
+      var a = hash(x * 7 + i, y * 11 - i, seed + s), b = hash(x * 13 - i, y * 5 + i, seed + s + 4);
+      return { px: c.cx + (a - b) * HWX, py: c.cy + (a + b - 1) * HHY };
     }
-    ctx.restore();
+
+    /* Mottling: two faint light or dark blotches so the colour drifts across the lawn. */
+    for (var m = 0; m < 2; m++) {
+      var sp = spot(m + 40, 21);
+      ctx.fillStyle = hash(x + m, y * 3, seed + 31) > 0.5 ? 'rgba(170,224,110,0.11)' : 'rgba(30,86,24,0.10)';
+      ctx.beginPath();
+      ctx.ellipse(sp.px, sp.py, 9 + hash(x, y + m, seed + 5) * 9, 4 + hash(x + m, y, seed + 6) * 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* Grass tufts: three blades each, in a dark, a mid and a light green. */
+    var tufts = LOW ? 3 : 6;
+    var dark = new Path2D(), mid = new Path2D(), light = new Path2D();
+    for (var i = 0; i < tufts; i++) {
+      var t = spot(i, 3);
+      for (var n = 0; n < 3; n++) {
+        var bx = t.px + (n - 1) * 2.2;
+        var h = 3.5 + hash(x * 5 + i, y * 3 + n, seed + 9) * 4.5;           // blade height
+        var lean = (hash(x * 3 + n, y * 7 + i, seed + 13) - 0.5) * 4;       // sideways lean of the tip
+        var path = n === 1 ? dark : n === 0 ? mid : light;
+        path.moveTo(bx, t.py);
+        path.quadraticCurveTo(bx + lean * 0.3, t.py - h * 0.6, bx + lean, t.py - h);
+      }
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(36,96,28,0.60)'; ctx.stroke(dark);
+    ctx.strokeStyle = 'rgba(84,158,58,0.60)'; ctx.stroke(mid);
+    ctx.strokeStyle = 'rgba(158,218,108,0.70)'; ctx.stroke(light);
+
+    /* A few tiles get a tiny clover flower. */
+    if (hash(x * 17, y * 19, seed + 51) < 0.16) {
+      var f = spot(9, 55);
+      var fc = ['#fff3bf', '#ffe27a', '#ffc2d6', '#e3f0ff'][Math.floor(hash(x, y, seed + 57) * 4)];
+      ctx.strokeStyle = 'rgba(40,104,30,0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(f.px, f.py + 3); ctx.lineTo(f.px, f.py); ctx.stroke();
+      ctx.fillStyle = fc;
+      ctx.beginPath(); ctx.arc(f.px, f.py - 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,190,60,0.9)';
+      ctx.beginPath(); ctx.arc(f.px, f.py - 0.5, 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  /* Blend two '#rrggbb' colours: t = 0 gives a, t = 1 gives b. */
+  function mixHex(a, b, t) {
+    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    function ch(sh) { return Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); }
+    return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
+  }
+
+  /* ---------- tree model (shaded to look 3D) ----------
+     One model for the village trees (game.js) and the painted meadow behind them.
+     (x, y) is the foot of the trunk, u scales it (1 = village size), pine picks the conifer, and n makes each
+     tree a little different (leaf colour, wobble of the leaf clumps). About 70 units wide, 72 (leafy) or 100 (pine) tall.
+     The light comes from the top left: every leaf clump is a lit sphere, the trunk a round cylinder, every pine tier a cone,
+     and the shadow falls to the lower right. */
+  function drawTreeModel(c, x, y, u, pine, n) {
+    n = n | 0;
+    var G3 = [
+      ['#1c4a24', '#37792f', '#5aae48', '#9ad96a'], // fresh green
+      ['#17432a', '#2f6e3a', '#4fa264', '#88d098'], // cool, deep green
+      ['#274f1c', '#487f2a', '#78b640', '#b9e06a']  // warm, golden green
+    ][Math.floor(hash(n, 7, 91) * 3)];
+    function j(i, k) { return (hash(n, i, 5 + (k || 0)) - 0.5) * 3; } // small wobble per clump
+    c.save();
+    c.translate(x, y);
+    c.scale(u, u);
+
+    /* Cast shadow: a soft pool thrown to the lower right, plus a darker contact shadow at the trunk. */
+    c.save();
+    c.translate(pine ? 9 : 8, 9);
+    c.scale(1, 0.34);
+    var sg = c.createRadialGradient(0, 0, 2, 0, 0, pine ? 30 : 34);
+    sg.addColorStop(0, 'rgba(0,0,0,0.34)');
+    sg.addColorStop(0.6, 'rgba(0,0,0,0.20)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = sg;
+    c.beginPath(); c.arc(0, 0, pine ? 30 : 34, 0, Math.PI * 2); c.fill();
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,0.30)';
+    c.beginPath(); c.ellipse(1, 8.5, 10, 3.4, 0, 0, Math.PI * 2); c.fill();
+
+    /* Trunk: a rounded cylinder, bright on the left and dark on the right, with bark grooves and flared roots. */
+    var tg = c.createLinearGradient(-8, 0, 8, 0);
+    tg.addColorStop(0, '#b27a43');
+    tg.addColorStop(0.32, '#85552b');
+    tg.addColorStop(0.7, '#5a3719');
+    tg.addColorStop(1, '#2f1c0d');
+    c.fillStyle = tg;
+    c.beginPath();
+    c.moveTo(-9, 9); c.quadraticCurveTo(-4, 3, -3.6, -8); c.lineTo(-3.2, -30); c.lineTo(3.2, -30); c.lineTo(3.6, -8); c.quadraticCurveTo(4, 3, 9, 9);
+    c.quadraticCurveTo(0, 12.5, -9, 9);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(30,14,4,0.34)';
+    c.lineWidth = 1; c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-1, 6); c.lineTo(-1.4, -14); c.moveTo(1.6, 5); c.lineTo(1.4, -22); c.moveTo(-2.3, -16); c.lineTo(-2.2, -27);
+    c.stroke();
+
+    /* Soft shade where the leaves hang over the trunk. */
+    var og = c.createLinearGradient(0, -30, 0, -8);
+    og.addColorStop(0, 'rgba(0,0,0,0.45)');
+    og.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = og;
+    c.fillRect(-4, -30, 8, 22);
+
+    var i, a, r;
+    if (pine) {
+      /* Conifer: four cone tiers, scalloped at the bottom. Each tier is lit on the left, dark on the right and
+         darker towards its lower edge, and casts a shadow on the tier below. [bottom y, half width, tip y] */
+      var tiers = [[-26, 25, -56], [-41, 21, -72], [-56, 16, -86], [-69, 11, -99]];
+      for (i = 0; i < tiers.length; i++) {
+        var by = tiers[i][0], hw = tiers[i][1], ty = tiers[i][2], mid = (ty + by) / 2, tone = 0.3 + i * 0.22;
+        var tierPath = function () {
+          c.beginPath();
+          c.moveTo(0, ty);
+          c.quadraticCurveTo(hw * 0.35, mid, hw, by);
+          c.quadraticCurveTo(hw * 0.66, by + 5, hw * 0.33, by);
+          c.quadraticCurveTo(0, by + 5, -hw * 0.33, by);
+          c.quadraticCurveTo(-hw * 0.66, by + 5, -hw, by);
+          c.quadraticCurveTo(-hw * 0.35, mid, 0, ty);
+          c.closePath();
+        };
+        if (i > 0) { // shadow this tier throws on the one below it
+          c.fillStyle = 'rgba(0,0,0,0.30)';
+          c.beginPath(); c.ellipse(2, tiers[i][0] + 3, hw * 0.95, 6, 0, 0, Math.PI * 2); c.fill();
+        }
+        var cg = c.createLinearGradient(-hw, 0, hw, 0);
+        cg.addColorStop(0, mixHex(G3[2], G3[3], tone));
+        cg.addColorStop(0.42, mixHex(G3[1], G3[2], tone));
+        cg.addColorStop(1, mixHex(G3[0], G3[1], tone * 0.5));
+        tierPath();
+        c.fillStyle = cg; c.fill();
+        c.save();
+        tierPath(); c.clip();
+        var vg = c.createLinearGradient(0, ty, 0, by + 4);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(0.55, 'rgba(0,0,0,0.06)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+        c.fillStyle = vg;
+        c.fillRect(-hw, ty, hw * 2, by - ty + 6);
+        c.strokeStyle = 'rgba(255,255,255,0.20)'; // light catching the left edge of the cone
+        c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(-0.5, ty + 1); c.quadraticCurveTo(-hw * 0.35, mid, -hw + 2, by - 1); c.stroke();
+        c.restore();
+        /* Needle clumps along the lower edge. */
+        for (a = 0; a < 3; a++) {
+          c.fillStyle = a === 1 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.12)';
+          c.beginPath();
+          c.arc(-hw * (0.45 - a * 0.3) + j(i * 3 + a), by - 5 + (a === 1 ? 1 : -1) * 2, 2, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    } else {
+      /* Leafy tree: two limbs, then a ball of leaves built from lit spheres, drawn back to front. */
+      c.strokeStyle = '#4a2d15';
+      c.lineWidth = 3.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -22); c.lineTo(-10, -35); c.moveTo(1, -25); c.lineTo(11, -37); c.stroke();
+
+      var ball = function (bx, by2, br, tone) { // tone: 0 = in shade underneath, 1 = in full sun
+        var g = c.createRadialGradient(bx - br * 0.38, by2 - br * 0.44, br * 0.06, bx, by2, br * 1.03);
+        g.addColorStop(0, mixHex(G3[2], G3[3], tone));
+        g.addColorStop(0.36, mixHex(G3[1], G3[2], tone));
+        g.addColorStop(0.78, mixHex(G3[0], G3[1], tone * 0.7));
+        g.addColorStop(1, G3[0]);
+        c.fillStyle = g;
+        c.beginPath(); c.arc(bx, by2, br, 0, Math.PI * 2); c.fill();
+      };
+      var balls = [ // [x, y, radius, tone]: back clumps first, sunlit crown last
+        [-17, -40, 13, 0.30], [17, -41, 13, 0.18], [0, -52, 15, 0.55],
+        [0, -35, 19, 0.12],
+        [-12, -47, 15, 0.55], [12, -47, 14, 0.40],
+        [0, -58, 14, 0.85],
+        [-13, -57, 8, 1.00], [14, -56, 7, 0.65]
+      ];
+      for (i = 0; i < balls.length; i++) {
+        ball(balls[i][0] + j(i), balls[i][1] + j(i, 9), balls[i][2], balls[i][3]);
+      }
+      /* Leaf flecks: bright on the sunny side, dark on the shaded side. */
+      for (i = 0; i < 16; i++) {
+        a = hash(n, i, 23) * Math.PI * 2;
+        r = Math.sqrt(hash(n, i, 29)) * 0.82;
+        var lx = Math.cos(a) * 23 * r, ly = -46 + Math.sin(a) * 18 * r;
+        c.fillStyle = (lx + (ly + 46)) < -8 ? 'rgba(235,255,190,0.26)' : 'rgba(8,36,14,0.26)'; // upper left = sunny
+        c.beginPath(); c.arc(lx, ly, 1.3 + hash(n, i, 31) * 1.3, 0, Math.PI * 2); c.fill();
+      }
+      /* Sun glint on the crown. */
+      c.fillStyle = 'rgba(255,255,230,0.34)';
+      c.beginPath(); c.ellipse(-9, -64, 4.5, 2.6, -0.5, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
   }
 
   function drawLight(ctx) {
@@ -377,29 +565,7 @@
       sctx.beginPath(); sctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sctx.fill();
     }
     function tree(x, y, s, pine) {
-      var u = k * s;
-      shadow(x, y + 9 * u, 19 * u, 7 * u);
-      sctx.fillStyle = '#6b4323';
-      sctx.fillRect(x - 4 * u, y - 26 * u, 8 * u, 34 * u);
-      sctx.fillStyle = 'rgba(255,255,255,0.12)';
-      sctx.fillRect(x - 4 * u, y - 26 * u, 3 * u, 34 * u);
-      if (pine) {
-        sctx.fillStyle = '#2e6b2c';
-        sctx.beginPath(); sctx.moveTo(x, y - 74 * u); sctx.lineTo(x + 22 * u, y - 34 * u); sctx.lineTo(x - 22 * u, y - 34 * u); sctx.closePath(); sctx.fill();
-        sctx.fillStyle = '#3f8a37';
-        sctx.beginPath(); sctx.moveTo(x, y - 86 * u); sctx.lineTo(x + 17 * u, y - 50 * u); sctx.lineTo(x - 17 * u, y - 50 * u); sctx.closePath(); sctx.fill();
-        sctx.fillStyle = '#55a847';
-        sctx.beginPath(); sctx.moveTo(x, y - 96 * u); sctx.lineTo(x + 12 * u, y - 66 * u); sctx.lineTo(x - 12 * u, y - 66 * u); sctx.closePath(); sctx.fill();
-      } else {
-        sctx.fillStyle = '#2f6b2a';
-        sctx.beginPath(); sctx.arc(x, y - 38 * u, 22 * u, 0, Math.PI * 2); sctx.fill();
-        sctx.fillStyle = '#3f8a33';
-        sctx.beginPath(); sctx.arc(x - 9 * u, y - 44 * u, 16 * u, 0, Math.PI * 2); sctx.fill();
-        sctx.fillStyle = '#54a743';
-        sctx.beginPath(); sctx.arc(x + 8 * u, y - 50 * u, 14 * u, 0, Math.PI * 2); sctx.fill();
-        sctx.fillStyle = 'rgba(255,255,255,0.16)';
-        sctx.beginPath(); sctx.arc(x + 12 * u, y - 56 * u, 6 * u, 0, Math.PI * 2); sctx.fill();
-      }
+      drawTreeModel(sctx, x, y, k * s, pine, (x * 3 + y * 5) | 0); // same model as the village trees
     }
     function bush(x, y, s) {
       var u = k * s;
@@ -508,6 +674,7 @@
     overlay: overlay, octx: octx,
     lowEnd: LOW, sizeCanvas: sizeCanvas,
     fitScenery: fitScenery,
+    drawTreeModel: drawTreeModel,
     tileCenter: tileCenter,
     diamondPath: diamondPath,
     pickTile: pickTile
