@@ -8,7 +8,7 @@
   <title>Clash of Trash</title>
   <link rel="preload" href="/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="theme.css?v=e0b8e0b9">
-  <link rel="stylesheet" href="game.css?v=fa1d7ba3">
+  <link rel="stylesheet" href="game.css?v=02d5a3cb">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -25,6 +25,8 @@
       <canvas id="buildings"></canvas>
       <canvas id="overlay"></canvas>
     </div>
+    <!-- sunlight from a hidden sun above the upper left corner: only its warm light and rays reach the screen -->
+    <div class="sun" id="sun" aria-hidden="true"><i></i><i></i></div>
     <!-- falling snow over the whole screen (drawn by ui.js, moves with the camera) -->
     <canvas id="snow" class="snow" aria-hidden="true"></canvas>
   </div>
@@ -530,18 +532,18 @@
   <script src="/config.js"></script>
   <script src="/vendor/supabase.js?v=2.45.4" defer></script>
   <script src="grassland.js?v=6896aede" defer></script>
-  <script src="render.js?v=0a647702" defer></script>
+  <script src="render.js?v=fa438a42" defer></script>
   <script src="sfx.js?v=14669281" defer></script>
   <script src="army.js?v=2602c906" defer></script>
   <script src="wall.js?v=e1e90e9c" defer></script>
-  <script src="game.js?v=c6e243df" defer></script>
+  <script src="game.js?v=dd375810" defer></script>
   <script src="zoom.js?v=944b444b" defer></script>
   <script src="tutorial.js?v=496df9ce" defer></script>
   <script src="guild.js?v=3196fe0d" defer></script>
   <script src="guildtroops.js?v=42369044" defer></script>
   <script src="chat.js?v=f31287d9" defer></script>
   <script src="announce.js?v=5ddf24fb" defer></script>
-  <script src="ui.js?v=50990c1d" defer></script>
+  <script src="ui.js?v=78fe74cd" defer></script>
   <script src="news.js?v=40b6a776" defer></script>
   <script src="leaderboard.js?v=ecf568b2" defer></script>
   <script src="session.js?v=598ca617" defer></script>

@@ -1,5 +1,5 @@
 {
- "version": "02d16486",
+ "version": "cd986618",
  "title": "New scenery: the village meadow",
  "files": {
   "admin.css": {
@@ -67,12 +67,12 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "6a89346e09af31c9964055d9dce0e93225b38985fd17591479023d4ce8827552",
-   "size": 70783
+   "sha256": "e6e6187353acb47c42d3248175ae3b80e3526f62d17b9c2794d22657f91e52b0",
+   "size": 72216
   },
   "game.js": {
-   "sha256": "fdd650a30ba44ea08a763823fbb2e7680d302f1eb075c84e480a320d6783c97d",
-   "size": 288181
+   "sha256": "9840fbd9bd862f93419a152f8b5da20cfd28f75ac3a0c5a4944a9bac2d1aee84",
+   "size": 289209
   },
   "grassland.js": {
    "sha256": "58172de2fe54944de70fba29abc9f13c834745546148abb8cc5d532d71e4ee42",
@@ -555,8 +555,8 @@
    "size": 67858
   },
   "index.html": {
-   "sha256": "17c711d057cc65b933fa5de03975f20cbe28ba85284f9f21845c307c9a94af71",
-   "size": 29595
+   "sha256": "72fedabc40648b21d21302427ad5fb63bbd9617e502b6db3798d6b100036da0a",
+   "size": 29782
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
@@ -575,8 +575,8 @@
    "size": 17270
   },
   "render.js": {
-   "sha256": "a555a5a549dc38de9c533da92a5c9296b1ea54e70be7466d02878d2164666a28",
-   "size": 40330
+   "sha256": "15121ea88601606092426de267af6ca24ed61bdc63e6028e237042db4d8014ab",
+   "size": 41814
   },
   "session.js": {
    "sha256": "c9720be9474ef9222bc806ebb7e2d9de6f648a2d096ce67fab9648c993c8f4d0",
@@ -639,8 +639,8 @@
    "size": 10747
   },
   "ui.js": {
-   "sha256": "4cb845057510e47e9c9aefe6fff2eb62f393b28ab5bf409fede6402f7e5ad3e9",
-   "size": 8102
+   "sha256": "09503f79cce36e3c52fb2df6cbb6a116d9000891c5167b418ed86711499bbc8d",
+   "size": 8193
   },
   "update-check.js": {
    "sha256": "73679b6fe820c035d2d68f5e28e90b0ce1d16816001d06c4fd2fd02532200e0c",
@@ -663,7 +663,7 @@
    "size": 9970
   },
   "update-stamp.json": {
-   "sha256": "94dd647d80ad0d5c3cba27fea904fc7bf5faab6d6b5533faaa1aaaaf50eee539",
+   "sha256": "6528b3634f1cf4899911709cebd2f991b25f8a2f9a6db806d12cd08f00cd5bf6",
    "size": 23
   }
  }

@@ -179,6 +179,7 @@
       b.classList.toggle('gold', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    $('sun').hidden = level === 'low'; // sun rays follow the graphics level like the snow
     paintSnow();
   }
   gfxBtns.forEach(function (b) {

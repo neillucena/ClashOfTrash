@@ -2735,6 +2735,18 @@
     c.restore();
   }
 
+  /* Sun shadow of a building: a block as wide as its walls (not the whole ground slab) and as tall as its art looks.
+     It is painted just before the building, so the art covers the near end of it. */
+  function drawShadow(c, b) {
+    var n = sizeOf(b.id), p = G.tileCenter(b.x + midOf(b), b.y + midOf(b));
+    if (isWall(b.id)) { G.castShadow(c, p.cx, p.cy, TW * 0.3, window.Wall.HEIGHT); return; }
+    var rise = isArcherTower(b.id) ? 0.95 : isFarm(b.id) || isFire(b.id) ? 0.18 : isCannon(b.id) || isMortar(b.id) ? 0.32 : 0.55;
+    var h = n * TW * rise;
+    if (b.wrecked) h *= 0.5;
+    else if (isBuilding(b)) h *= buildProgress(b); // the shadow grows with the building
+    G.castShadow(c, p.cx, p.cy, n * TW * 0.35, h);
+  }
+
   function drawBuildings() {
     if (battle) { drawBattle(); return; }
     if (visit) { drawVisit(); return; }
@@ -2750,11 +2762,14 @@
     sortedDrawables().forEach(function (d) {
       if (d.b) {
         if (drag && drag.building && drag.building.uid === d.b.uid) return;
+        drawShadow(ctx, d.b);
         if (d.b.wrecked) drawWreck(ctx, d.b);
         else if (isBuilding(d.b) && !battle) drawSite(ctx, d.b); else drawSprite(ctx, d.b.id, d.b.x, d.b.y, undefined, undefined, lvlOf(d.b));
       } else if (d.draw) {
+        if (d.draw !== drawPending) G.blobShadow(ctx, d.x, d.y, 24, 14); // troops and builders
         d.draw(ctx);
       } else {
+        G.blobShadow(ctx, d.t.x, d.t.y, 78, 28);
         drawTree(ctx, d.t);
       }
     });
@@ -5246,7 +5261,7 @@
     visit.blds.forEach(function (b) { if (isWall(b.id)) wallSet[b.x + ',' + b.y] = b.lvl || 1; });
     visit.blds.slice().sort(function (a, b) {
       return a.x + midOf(a) + a.y + midOf(a) - (b.x + midOf(b) + b.y + midOf(b)) || a.x - b.x;
-    }).forEach(function (b) { drawSprite(ctx, b.id, b.x, b.y, undefined, undefined, b.lvl); });
+    }).forEach(function (b) { drawShadow(ctx, b); drawSprite(ctx, b.id, b.x, b.y, undefined, undefined, b.lvl); });
   }
 
   function startVisit(name, placedList) {
@@ -5294,6 +5309,7 @@
     battle.blds.forEach(function (b) {
       if (b.hp > 0) list.push({ x: b.x + midOf(b), y: b.y + midOf(b), draw: function (c) {
         var shake = Date.now() - (b.hitT || 0) < 150;
+        drawShadow(c, b);
         if (shake) { c.save(); c.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2); }
         drawSprite(c, b.id, b.x, b.y, 1, b.cannon ? cannonPose(b) : b.mortar ? mortarPose(b) : null, b.lvl);
         if (shake) c.restore();
@@ -5316,6 +5332,7 @@
       }
       list.push({ x: u.x, y: u.y, draw: function (c) {
         var rising = u.spawnAt && nowD < u.spawnAt;
+        if (!rising) G.blobShadow(c, u.x, u.y, 24, 14);
         army.drawUnit(c, u.type, u.x, u.y, u.dir, u.moving, rising ? (nowD - u.born) / u.riseMs * 0.9 : u.t, rising ? 'spawn' : u.attacking ? 'attack' : null);
         var p = G.tileCenter(u.x, u.y);
         c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(p.cx - 15, p.cy - 62, 30, 6);
