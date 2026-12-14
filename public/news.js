@@ -7,7 +7,8 @@
     {
       id: '2026-12-14', date: 'December 14, 2026', title: 'New scenery: the village meadow',
       items: [
-        'The bare green around your village is now a meadow: trees, bushes, boulders, flowers and grass tufts surround your island on every side.',
+        'The bare green around your village is now a meadow: trees, bushes, boulders, flowers and grass tufts surround your island on every side, and the meadow fades into a real forest at its edges.',
+        'The village now sits directly on the ground, with no floating shadow between it and the scenery.',
         'The meadow is generated from your village map, so it stays the same every time you come back.',
         'It moves and zooms with the map, so you can drag around the edges to explore it.',
         'The scenery is painted once when your village opens, so it adds no work while you build, train or fight.',
