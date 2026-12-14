@@ -1,6 +1,6 @@
 {
- "version": "569ec923",
- "title": "New defence: the Mortar",
+ "version": "dc81b94b",
+ "title": "New scenery: the village meadow",
  "files": {
   "admin.css": {
    "sha256": "e329ad7727a543dd65b74ed1351face955dc4564709414d1f206c95f2c746568",
@@ -567,8 +567,8 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "e13f8c256d5e7485d4118e0bc07a0c64fe671cf8707ca56fd73675ce548979ce",
-   "size": 16421
+   "sha256": "663f137b84387524520d40bc6570ae2f90171c7a0c25d9c41b5209a205e1c2e1",
+   "size": 17107
   },
   "render.js": {
    "sha256": "3672e8f03277acf70aef3f0febcc7fd4c4595ab0a73f4a51ba8a0a23636484f0",
@@ -655,7 +655,7 @@
    "size": 9847
   },
   "update-stamp.json": {
-   "sha256": "fd2c544b6e03d77996046bb0305253ef8c7f3af6468fe8f6b2c09ac263d0e091",
+   "sha256": "54c3f15d54fa3856791b7d4a8d7f8c9e337b1b19790ead4ce27e0d32e08b114a",
    "size": 23
   }
  }

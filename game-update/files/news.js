@@ -5,6 +5,16 @@
 
   var NOTES = [
     {
+      id: '2026-12-14', date: 'December 14, 2026', title: 'New scenery: the village meadow',
+      items: [
+        'The bare green around your village is now a meadow: trees, bushes, boulders, flowers and grass tufts surround your island on every side.',
+        'The meadow is generated from your village map, so it stays the same every time you come back.',
+        'It moves and zooms with the map, so you can drag around the edges to explore it.',
+        'The scenery is painted once when your village opens, so it adds no work while you build, train or fight.',
+        'Low-end phones get a lighter version of the meadow to keep the game smooth.'
+      ]
+    },
+    {
       id: '2026-12-13-g', date: 'December 13, 2026', title: 'New defence: the Mortar',
       items: [
         'New building: the Mortar (player level 14). It lobs shells over walls from 11 tiles away, but it cannot hit troops closer than 3 tiles.',
