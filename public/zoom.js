@@ -243,6 +243,7 @@
     if (document.body.classList.contains('editing')) e.preventDefault();
   });
 
-  window.Zoom = { home: home };
+  /* view() is the live camera; the snow (ui.js) follows it. */
+  window.Zoom = { home: home, view: function () { return { s: scale, x: tx, y: ty }; } };
   home();
 })();
