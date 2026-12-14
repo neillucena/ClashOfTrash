@@ -80,28 +80,12 @@
   }
 
   function drawSlab(ctx) {
-    var topY = OY - TH / 2;
     var midY = OY + ((SIZE - 1) * TH) / 2;
     var botY = OY + (SIZE - 1) * TH + TH / 2;
     var leftX = OX - MAP_W / 2;
     var rightX = OX + MAP_W / 2;
-    var oy = DEPTH + 12;
 
-    /* Soft shadow under the floating land. */
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(OX, topY + oy);
-    ctx.lineTo(rightX, midY + oy);
-    ctx.lineTo(rightX, midY + DEPTH + oy);
-    ctx.lineTo(OX, botY + DEPTH + oy);
-    ctx.lineTo(leftX, midY + DEPTH + oy);
-    ctx.lineTo(leftX, midY + oy);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(0,0,0,0.20)';
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 26;
-    ctx.fill();
-    ctx.restore();
+    /* No drop shadow: the slab sits directly on the meadow so the village feels connected to the scenery. */
 
     /* Left soil face. */
     ctx.beginPath();
@@ -281,6 +265,51 @@
     };
   }
 
+  /* ---------- realistic forest ring ----------
+     A CC0 aerial forest photo (Unsplash, via Wikimedia Commons) fades in around the painted meadow, so the
+     village clearing melts into real treetops instead of a flat green field. It is decoded once and baked
+     into a single faded layer, so panning and zooming stay free. If the image is missing, the meadow simply
+     stays as it was. */
+  /* Photo: "Aerial view of a forest 1" by Maria Mekht, CC0 (Unsplash, via Wikimedia Commons). */
+  var FOREST_SRC = (window.assetUrl || function (p) { return p; })('/images/scenery/forest.jpg');
+  var forestImg = new Image();
+  var forestReady = false;
+  var forestLayer = null;
+  forestImg.onload = function () {
+    forestReady = true;
+    forestLayer = null;
+    if (state.map) drawScenery(state.map.seed); // repaint once the photo is decoded
+  };
+  forestImg.src = FOREST_SRC;
+
+  /* Cover-fit the photo and fade it out towards the village with an elliptical mask; grade it into the
+     game's greens so the daylight and colours sit next to the map instead of clashing with it. */
+  function buildForestLayer() {
+    if (!forestReady || !forestImg.naturalWidth || !forestImg.naturalHeight) return null;
+    var cv = document.createElement('canvas');
+    cv.width = SW; cv.height = SH;
+    var c = cv.getContext('2d');
+    var s = Math.max(SW / forestImg.naturalWidth, SH / forestImg.naturalHeight);
+    var iw = forestImg.naturalWidth * s, ih = forestImg.naturalHeight * s;
+    c.drawImage(forestImg, (SW - iw) / 2, (SH - ih) / 2, iw, ih);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = 'rgba(70,132,38,0.20)';
+    c.fillRect(0, 0, SW, SH);
+    c.fillStyle = 'rgba(210,235,160,0.07)';
+    c.fillRect(0, 0, SW, SH);
+    c.globalCompositeOperation = 'destination-in';
+    var cx = SW / 2, cy = SH / 2, r = SH * 0.55;
+    var mask = c.createRadialGradient(cx, cy, SH * 0.24, cx, cy, r);
+    mask.addColorStop(0, 'rgba(0,0,0,0)');
+    mask.addColorStop(0.45, 'rgba(0,0,0,0.05)');
+    mask.addColorStop(0.62, 'rgba(0,0,0,0.55)');
+    mask.addColorStop(0.85, 'rgba(0,0,0,0.95)');
+    mask.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = mask;
+    c.fillRect(0, 0, SW, SH);
+    return cv;
+  }
+
   /* Paint the meadow around the village: rolling grass tones, bushes, boulders, flowers and trees.
      Positions are rejected inside the land itself, where the map would hide them anyway. */
   function drawScenery(seed) {
@@ -293,11 +322,12 @@
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, sw, sh);
 
-    /* Ground: a little deeper than the village lawn, so the plateau reads as raised ground. */
+    /* Ground: close to the village lawn at the centre and a little deeper at the edges, so the meadow
+       flows out of the island instead of looking like a separate, sunken piece of ground. */
     var g = sctx.createLinearGradient(0, 0, sw * 0.24, sh);
-    g.addColorStop(0, '#4a8931');
-    g.addColorStop(0.48, '#57a03b');
-    g.addColorStop(1, '#3f7b29');
+    g.addColorStop(0, '#5aa23c');
+    g.addColorStop(0.48, '#5eac41');
+    g.addColorStop(1, '#4a8931');
     sctx.fillStyle = g;
     sctx.fillRect(0, 0, sw, sh);
 
@@ -330,6 +360,18 @@
       var mx = x / k - offX, my = y / k - offY;
       return Math.abs(mx - islandCx) / islandHw + Math.abs(my - islandCy) / islandHh > 1 + pad;
     }
+    /* Normalised distance from the backdrop centre: keeps painted details in the clearing, off the photo. */
+    function inClearing(x, y, d) {
+      var nx = (x - sw / 2) / (sw / 2), ny = (y - sh / 2) / (sh / 2);
+      return nx * nx + ny * ny < d * d;
+    }
+
+    /* Photo treetops around the clearing, under the painted details near the village. */
+    if (forestReady) {
+      if (!forestLayer) forestLayer = buildForestLayer();
+      if (forestLayer) sctx.drawImage(forestLayer, 0, 0);
+    }
+
     function shadow(x, y, rx, ry) {
       sctx.fillStyle = 'rgba(0,0,0,0.16)';
       sctx.beginPath(); sctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); sctx.fill();
@@ -419,26 +461,29 @@
     /* Ground-level details first. */
     for (i = 0; i < (LOW ? 90 : 240); i++) {
       var tx = rnd() * sw, ty = rnd() * sh;
-      if (outsideIsland(tx, ty, 0.01)) tuft(tx, ty);
+      if (outsideIsland(tx, ty, 0.01) && inClearing(tx, ty, 0.68)) tuft(tx, ty);
     }
     for (i = 0; i < (LOW ? 24 : 52); i++) {
       var fx = rnd() * sw, fy = rnd() * sh;
-      if (outsideIsland(fx, fy, 0.02)) flowers(fx, fy);
+      if (outsideIsland(fx, fy, 0.02) && inClearing(fx, fy, 0.66)) flowers(fx, fy);
     }
 
     /* Then trees, bushes and boulders, depth-sorted so tall things overlap correctly. */
     var items = [], nTrees = LOW ? 34 : 74, nBushes = LOW ? 24 : 48, nRocks = LOW ? 12 : 26;
+    /* The real forest brings its own treetops; the painted trees are only a fallback when the photo is missing.
+       The random values are still drawn every time so bushes and rocks keep the same spots when the photo loads. */
     for (i = 0; i < nTrees; i++) {
       var x = rnd() * sw, y = rnd() * sh;
-      if (outsideIsland(x, y, 0.045)) items.push({ x: x, y: y, s: 0.72 + rnd() * 0.8, t: rnd() < 0.34 ? 'pine' : 'tree' });
+      var sc = 0.72 + rnd() * 0.8, kind = rnd() < 0.34 ? 'pine' : 'tree';
+      if (!forestReady && outsideIsland(x, y, 0.045) && inClearing(x, y, 0.63)) items.push({ x: x, y: y, s: sc, t: kind });
     }
     for (i = 0; i < nBushes; i++) {
       var bx = rnd() * sw, by = rnd() * sh;
-      if (outsideIsland(bx, by, 0.02)) items.push({ x: bx, y: by, s: 0.7 + rnd() * 0.7, t: 'bush' });
+      if (outsideIsland(bx, by, 0.02) && inClearing(bx, by, 0.64)) items.push({ x: bx, y: by, s: 0.7 + rnd() * 0.7, t: 'bush' });
     }
     for (i = 0; i < nRocks; i++) {
       var rx = rnd() * sw, ry = rnd() * sh;
-      if (outsideIsland(rx, ry, 0.02)) items.push({ x: rx, y: ry, s: 0.55 + rnd() * 0.6, t: 'rock' });
+      if (outsideIsland(rx, ry, 0.02) && inClearing(rx, ry, 0.65)) items.push({ x: rx, y: ry, s: 0.55 + rnd() * 0.6, t: 'rock' });
     }
     items.sort(function (a, b) { return a.y - b.y; });
     items.forEach(function (it) {

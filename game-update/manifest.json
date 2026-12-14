@@ -1,5 +1,5 @@
 {
- "version": "be3721d0",
+ "version": "e412eaeb",
  "title": "New scenery: the village meadow",
  "files": {
   "admin.css": {
@@ -462,6 +462,10 @@
    "sha256": "5b8d5e4546536508f64d6da4e0029dcac1d7d759d76b730ea1e0bdcec9ea8904",
    "size": 83426
   },
+  "images/scenery/forest.jpg": {
+   "sha256": "9c26aa612983d70b72418e393dc147610e3d35535bbcf4d3ac814e934f276b80",
+   "size": 917390
+  },
   "images/seto.png": {
    "sha256": "ebb95f9c0791ead22eadf88ef86522276e11e9835848bee9d4ca050fda63caf2",
    "size": 36511
@@ -567,12 +571,12 @@
    "size": 7539
   },
   "news.js": {
-   "sha256": "663f137b84387524520d40bc6570ae2f90171c7a0c25d9c41b5209a205e1c2e1",
-   "size": 17107
+   "sha256": "d54549d0d7c4c2c36f86680da9f9889fd7d468a2dc516511994e3e4603ca081d",
+   "size": 17270
   },
   "render.js": {
-   "sha256": "3672e8f03277acf70aef3f0febcc7fd4c4595ab0a73f4a51ba8a0a23636484f0",
-   "size": 17147
+   "sha256": "53cc75264c9b2bfd7c848a685097e94c721eade2014475aac066b15c187a218e",
+   "size": 19962
   },
   "session.js": {
    "sha256": "c9720be9474ef9222bc806ebb7e2d9de6f648a2d096ce67fab9648c993c8f4d0",
@@ -655,7 +659,7 @@
    "size": 9847
   },
   "update-stamp.json": {
-   "sha256": "79a2b293c01809dd29174460d56859af34888274c66e1f460ad4b8743ec47f37",
+   "sha256": "b0a0ff18c8f0a9ac95d83933e15ad2e1ba92e596da5b88ed42b58221d02513ff",
    "size": 23
   }
  }
