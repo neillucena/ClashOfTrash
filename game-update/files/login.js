@@ -13,6 +13,15 @@
 
   function say(t, err) { msg.textContent = t || ''; msg.classList.toggle('err', !!err); }
 
+  /* Turn the browser's vague network errors into something a player can act on. */
+  function friendly(err) {
+    var m = String((err && err.message) || err || '');
+    if (/failed to fetch|networkerror|load failed|network request failed|timed out|timeout/i.test(m)) {
+      return 'Cannot reach the account server. Check your internet connection and try again. (If it keeps happening, the Supabase project may be paused.)';
+    }
+    return m;
+  }
+
   /* Saved accounts live in this device's localStorage as { email, password, name }.
      The list on the right shows only the display name (name), never the email or password. */
   var SAVED_KEY = 'cot.savedAccounts';
@@ -109,9 +118,14 @@
       ? sb.auth.signUp({ email: email, password: pass, options: { data: { username: name } } })
       : sb.auth.signInWithPassword({ email: email, password: pass });
 
+    /* Never leave the button stuck: a sign-in that gets no answer in 20 s counts as a network failure. */
+    req = Promise.race([req, new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error('timed out')); }, 20000);
+    })]);
+
     req.then(function (r) {
       submit.disabled = false;
-      if (r.error) { say(r.error.message, true); return; }
+      if (r.error) { say(friendly(r.error), true); return; }
       if (mode === 'signup' && !r.data.session) {
         if (saveIt) rememberAccount(email, pass, name);
         setMode('login');
@@ -131,7 +145,7 @@
       submit.disabled = true;
       say('Entering your village…');
       sb.auth.updateUser({ data: meta }).then(function (up) {
-        if (up.error) { submit.disabled = false; say(up.error.message, true); return; }
+        if (up.error) { submit.disabled = false; say(friendly(up.error), true); return; }
         window.DeviceSession.start(u.id, sid);
         var done = false;
         var go = function () { if (done) return; done = true; location.replace(nextUrl()); };
@@ -144,7 +158,7 @@
       });
     }).catch(function (err) {
       submit.disabled = false;
-      say(String((err && err.message) || err), true);
+      say(friendly(err), true);
     });
   });
 
@@ -155,7 +169,8 @@
         msg.classList.add('err');
         return;
       }
-      sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
+      /* lock: see noLock in auth.js (a stuck navigator.locks lock freezes login in phone web views). */
+      sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, { auth: { lock: function (name, acquireTimeout, fn) { return fn(); } } });
       sb.auth.getSession().then(function (r) {
         if (!r.data.session) return;
         if (reason) { sb.auth.signOut({ scope: 'local' }); return; } // a stale device: require a fresh login
