@@ -162,7 +162,11 @@
     });
   });
 
-  (window.__CONFIG__ ? Promise.resolve(window.__CONFIG__) : fetch('/api/config').then(function (r) { return r.json(); }))
+  /* Wait while the Android app is downloading a game update (it reloads this page when done), see session.js. */
+  (window.waitForUpdate ? window.waitForUpdate() : Promise.resolve())
+    .then(function () {
+      return window.__CONFIG__ ? window.__CONFIG__ : fetch('/api/config').then(function (r) { return r.json(); });
+    })
     .then(function (c) {
       if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) {
         msg.innerHTML = 'Accounts are not set up on this server yet. <a href="/">Play offline instead</a>';

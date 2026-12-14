@@ -322,7 +322,10 @@
     return fetch('/api/config').then(function (r) { return r.json(); });
   }
 
-  getConfig()
+  /* On Android the app may be downloading a game update and about to reload this page: do not sign in or open
+     the login screen until it is done (see waitForUpdate in session.js). */
+  (window.waitForUpdate ? window.waitForUpdate() : Promise.resolve())
+    .then(getConfig)
     .then(function (c) {
       cfg = c;
       if (!c.supabaseUrl || !c.supabaseAnonKey) { playLocal('this build has no Supabase settings'); return; }

@@ -13,11 +13,17 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         hideSystemBars();
-        // Lets the "Update required" pop-up (public/update-check.js) close the game.
+        // Lets the "Update required" pop-up (public/update-check.js) close the game, and lets the pages
+        // (public/session.js, waitForUpdate) hold back sign-in and the login screen while an update runs.
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void close() {
                 runOnUiThread(() -> finishAndRemoveTask());
+            }
+
+            @JavascriptInterface
+            public boolean isUpdating() {
+                return GameUpdater.isUpdating();
             }
         }, "GameApp");
         new GameUpdater(this, getBridge()).start(); // pull the newest game files from GitHub

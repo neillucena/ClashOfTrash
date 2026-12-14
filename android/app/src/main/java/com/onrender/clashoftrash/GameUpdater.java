@@ -1,11 +1,23 @@
 package com.onrender.clashoftrash;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import com.getcapacitor.Bridge;
 
@@ -34,6 +46,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * then the manifest is checked. When a newer version was published, only the changed files are downloaded,
  * every file is checked against its SHA-256, and the game reloads from the new copy. If anything fails
  * (offline, GitHub down, a bad file) the player keeps the copy they already have.
+ *
+ * While the check and the download run, a full-screen cover hides the game page, and the page itself waits
+ * (GameApp.isUpdating(), see public/session.js) instead of signing in or opening the login screen. The page is
+ * only reloaded while it is idle behind the cover, so the player never sees it flicker between login and game.
+ * On a slow or missing connection the cover is lifted after CHECK_GRACE_MS and the game starts normally;
+ * a download that finishes later is used on the next start.
  */
 class GameUpdater {
 
@@ -44,11 +62,26 @@ class GameUpdater {
     private static final String PREFS = "game-update";
     private static final AtomicBoolean BUSY = new AtomicBoolean(false);
 
+    /* How long the player may wait for the manifest before the game starts anyway. */
+    private static final long CHECK_GRACE_MS = 9000;
+    /* After switching to the new copy, keep the cover up while the new page starts. */
+    private static final long RELOAD_COVER_MS = 1800;
+
+    /* True while the cover is up. Read by the page through GameApp.isUpdating() (MainActivity). */
+    private static volatile boolean updating = false;
+
+    static boolean isUpdating() {
+        return updating;
+    }
+
     private final Activity activity;
     private final Bridge bridge;
     private final File root;
     private final SharedPreferences prefs;
-    private AlertDialog dialog;
+
+    private volatile boolean downloading = false; // a newer version was found; the cover stays until it is done
+    private View cover;          // UI thread only
+    private TextView coverText;  // UI thread only
 
     GameUpdater(Activity activity, Bridge bridge) {
         this.activity = activity;
@@ -71,40 +104,43 @@ class GameUpdater {
         if (current != null) bridge.setServerBasePath(current.getAbsolutePath());
 
         if (!BUSY.compareAndSet(false, true)) return;
+
+        // Cover the page right away (start() runs on the UI thread, so this happens before the first frame).
+        updating = true;
+        showCover("Checking for updates\u2026");
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (!downloading) endUpdate(0); // slow or no connection: let the player in
+        }, CHECK_GRACE_MS);
+
         new Thread(() -> {
+            boolean reloaded = false;
             try {
                 removeOldCopies(current);
-                update(current);
+                reloaded = update(current);
             } catch (Exception e) {
                 Log.w(TAG, "Update skipped: " + e);
-                hideProgress();
             } finally {
                 BUSY.set(false);
             }
+            if (!reloaded) endUpdate(0); // up to date, offline or failed: keep the current copy and open the game
         }).start();
     }
 
-    private void update(File current) throws Exception {
+    /* Returns true when a new copy was installed and the game was reloaded from it. */
+    private boolean update(File current) throws Exception {
         String bust = "?t=" + System.currentTimeMillis();
-        JSONObject manifest = new JSONObject(new String(download(MANIFEST_URL + bust), "UTF-8"));
+        JSONObject manifest = new JSONObject(new String(download(MANIFEST_URL + bust, 4000, 4000), "UTF-8"));
         String version = manifest.getString("version");
         if (!version.matches("[0-9a-f]{8,64}")) throw new IOException("bad version");
-        if (current != null && current.getName().equals(version)) return; // up to date
+        if (current != null && current.getName().equals(version)) return false; // up to date
 
         JSONObject files = manifest.getJSONObject("files");
         List<String> names = new ArrayList<>();
         for (Iterator<String> it = files.keys(); it.hasNext(); ) names.add(it.next());
         if (!names.contains("index.html")) throw new IOException("manifest has no index.html");
 
-        // The "Updating" box only shows when the game itself changed, not just the version stamp.
-        for (String name : names) {
-            if (name.equals("update-stamp.json")) continue;
-            String want = files.getJSONObject(name).getString("sha256");
-            if (!want.equals(sha256(local(current, name)))) {
-                showProgress();
-                break;
-            }
-        }
+        downloading = true;
+        setCoverText("Downloading the latest version.\nPlease wait\u2026");
 
         // Build a complete copy on the side, so a broken download never damages the game.
         File staging = new File(root, "staging");
@@ -114,7 +150,7 @@ class GameUpdater {
             String want = files.getJSONObject(name).getString("sha256");
             byte[] data = local(current, name); // unchanged files are copied, not downloaded
             if (!want.equals(sha256(data))) {
-                data = download(base + Uri.encode(name, "/") + "?v=" + want);
+                data = download(base + Uri.encode(name, "/") + "?v=" + want, 10000, 20000);
                 if (!want.equals(sha256(data))) throw new IOException("checksum mismatch: " + name);
             }
             File out = new File(staging, name);
@@ -133,16 +169,22 @@ class GameUpdater {
         if (!staging.renameTo(target)) throw new IOException("cannot save the update");
         prefs.edit().putString("version", version).apply();
 
+        final boolean[] switched = {false};
+        final Object lock = new Object();
         activity.runOnUiThread(() -> {
-            // Reload only when the player saw the "Updating" box; otherwise the copy is used on the next start.
-            boolean reload = dialog != null;
-            if (activity.isFinishing() || activity.isDestroyed()) return;
-            if (reload) {
-                dialog.dismiss();
-                dialog = null;
+            // Switch while the player is still behind the cover. If the cover was already lifted (the app is
+            // closing, or it was never needed), the new copy is simply used on the next start.
+            if (!activity.isFinishing() && !activity.isDestroyed() && cover != null) {
                 bridge.setServerBasePath(target.getAbsolutePath());
+                switched[0] = true;
+                endUpdate(RELOAD_COVER_MS);
             }
+            synchronized (lock) { lock.notifyAll(); }
         });
+        synchronized (lock) {
+            if (!switched[0]) lock.wait(2000);
+        }
+        return switched[0];
     }
 
     /* The player's present copy of a file: the downloaded folder, else the one inside the APK. Null if missing. */
@@ -156,10 +198,10 @@ class GameUpdater {
         }
     }
 
-    private static byte[] download(String address) throws IOException {
+    private static byte[] download(String address, int connectMs, int readMs) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setConnectTimeout(10000);
-        connection.setReadTimeout(20000);
+        connection.setConnectTimeout(connectMs);
+        connection.setReadTimeout(readMs);
         connection.setUseCaches(false);
         try {
             int status = connection.getResponseCode();
@@ -186,21 +228,78 @@ class GameUpdater {
         return hex.toString();
     }
 
-    private void showProgress() {
+    /* ---------- the cover (full-screen, hides the game page while it updates) ---------- */
+
+    private void showCover(String text) {
         activity.runOnUiThread(() -> {
-            if (activity.isFinishing() || activity.isDestroyed()) return;
-            dialog = new AlertDialog.Builder(activity)
-                    .setTitle("Updating Clash of Trash")
-                    .setMessage("Downloading the latest version. Please wait\u2026")
-                    .setCancelable(false)
-                    .show();
+            if (activity.isFinishing() || activity.isDestroyed() || cover != null) return;
+            float d = activity.getResources().getDisplayMetrics().density;
+
+            FrameLayout frame = new FrameLayout(activity);
+            frame.setBackgroundColor(0xFF3F7A27);
+            frame.setClickable(true); // swallow touches so nothing behind it can be pressed
+            frame.setFocusable(true);
+
+            LinearLayout box = new LinearLayout(activity);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            int pad = (int) (24 * d);
+            box.setPadding(pad, pad, pad, pad);
+
+            TextView title = new TextView(activity);
+            title.setText("Clash of Trash");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setGravity(Gravity.CENTER);
+            box.addView(title);
+
+            ProgressBar bar = new ProgressBar(activity);
+            bar.setIndeterminate(true);
+            bar.getIndeterminateDrawable().setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams((int) (48 * d), (int) (48 * d));
+            barParams.topMargin = (int) (20 * d);
+            box.addView(bar, barParams);
+
+            TextView label = new TextView(activity);
+            label.setText(text);
+            label.setTextColor(Color.WHITE);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            label.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            labelParams.topMargin = (int) (16 * d);
+            box.addView(label, labelParams);
+
+            frame.addView(box, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            activity.addContentView(frame, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            cover = frame;
+            coverText = label;
         });
     }
 
-    private void hideProgress() {
+    private void setCoverText(String text) {
         activity.runOnUiThread(() -> {
-            if (dialog != null && !activity.isDestroyed()) dialog.dismiss();
-            dialog = null;
+            if (coverText != null) coverText.setText(text);
+        });
+    }
+
+    /* Lets the page continue (GameApp.isUpdating() turns false) and removes the cover, after delayMs. */
+    private void endUpdate(long delayMs) {
+        activity.runOnUiThread(() -> {
+            updating = false;
+            final View old = cover;
+            cover = null;
+            coverText = null;
+            if (old == null) return;
+            Runnable remove = () -> {
+                ViewGroup parent = (ViewGroup) old.getParent();
+                if (parent != null) parent.removeView(old);
+            };
+            if (delayMs > 0) old.postDelayed(remove, delayMs);
+            else remove.run();
         });
     }
 

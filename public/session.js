@@ -41,3 +41,20 @@ window.DeviceSession = (function () {
     }
   };
 })();
+
+/* Android app: resolves once the app has finished checking for / downloading a game update.
+   While it is updating (GameApp.isUpdating comes from MainActivity.java) the page must not sign in, load the
+   save or open the login screen, because the app is about to reload the page from the new files. Resolves at
+   once on the web, on Windows and on older APKs that have no GameApp.isUpdating. */
+window.waitForUpdate = function () {
+  return new Promise(function (resolve) {
+    var waited = 0;
+    (function poll() {
+      var busy = false;
+      try { busy = !!(window.GameApp && window.GameApp.isUpdating && window.GameApp.isUpdating()); } catch (e) { /* no bridge */ }
+      if (!busy || waited >= 120000) { resolve(); return; } // never wait forever
+      waited += 200;
+      setTimeout(poll, 200);
+    })();
+  });
+};

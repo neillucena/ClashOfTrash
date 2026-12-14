@@ -3713,6 +3713,8 @@
     wallInv2 = 0;
     unitLevels = {};
     unitUps = {};
+    layouts = [];
+    lastMoves = null;
     shieldUntil = 0;
     nextUid = 1;
     placed = [{ uid: nextUid++, id: TOWN_HALL_ID, x: TOWN_HALL_POS.x, y: TOWN_HALL_POS.y, hp: maxHp(TOWN_HALL_ID, 1) }];
@@ -3724,6 +3726,184 @@
     builders = [];
     syncBuilders();
     army.load([]);
+  }
+
+  /* ---------- saved base layouts (the Layout window, public/layouts.js) ----------
+     A layout is only WHERE each building stands (no levels, timers or troops):
+       { id, name, at, g: { buildingId: [x0, y0, x1, y1, ...] } }
+     They ride along in the save (inv._layouts), so they follow the account to the cloud and to other devices.
+     Using a layout only moves buildings that are already placed; nothing is bought, sold, upgraded or stored. */
+
+  var LAYOUT_MAX = 8;     // layouts one account can keep
+  var layouts = [];
+  var lastMoves = null;   // uid -> { x, y } from before the last layout change, for Undo (memory only)
+
+  function layoutKind(id) { // colour group in the Layout window's little maps
+    var d = byId[id] || {};
+    if (d.townHall || d.guildHall) return 'hall';
+    if (d.wall) return 'wall';
+    if (d.cannon || d.mortar || d.archerTower || d.damage > 0) return 'defense';
+    if (d.farm || d.bank) return 'farm';
+    if (d.train || d.troops || d.house || d.university) return 'camp';
+    return 'other';
+  }
+
+  function layoutName(name) { return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+
+  /* Saves come from storage and the cloud, so every number is checked again. */
+  function cleanLayouts(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).slice(0, LAYOUT_MAX).forEach(function (l) {
+      if (!l || !l.g || typeof l.g !== 'object') return;
+      var g = {};
+      Object.keys(l.g).forEach(function (id) {
+        var a = l.g[id];
+        if (!byId[id] || !Array.isArray(a)) return;
+        var n = sizeOf(id), pts = [];
+        for (var i = 0; i + 1 < a.length; i += 2) {
+          var x = Math.floor(Number(a[i])), y = Math.floor(Number(a[i + 1]));
+          if (isFinite(x) && isFinite(y) && x >= 0 && y >= 0 && x + n <= SIZE && y + n <= SIZE) pts.push(x, y);
+        }
+        if (pts.length) g[id] = pts;
+      });
+      out.push({ id: String(l.id || Math.random().toString(36).slice(2, 9)), name: layoutName(l.name) || 'Layout', at: Number(l.at) || 0, g: g });
+    });
+    return out;
+  }
+
+  function layoutGroups() { // where everything stands right now
+    var g = {};
+    placed.forEach(function (b) { (g[b.id] || (g[b.id] = [])).push(b.x, b.y); });
+    return g;
+  }
+  function layoutCount(g) { return Object.keys(g).reduce(function (n, id) { return n + g[id].length / 2; }, 0); }
+  function layoutInfo(l) { return { id: l.id, name: l.name, at: l.at, count: layoutCount(l.g), g: l.g }; }
+  function findLayout(id) { return layouts.filter(function (l) { return l.id === id; })[0] || null; }
+
+  /* Why a layout cannot be used right now (empty text = fine). */
+  function layoutBusy() {
+    if (battle || visit) return 'Go back to your village first.';
+    if (pend || drag) return 'Finish placing or moving your building first.';
+    if (window.Tutorial && window.Tutorial.isActive()) return 'Finish the tutorial first.';
+    return '';
+  }
+
+  /* Work out where every building ends up when the ones in `target` (uid -> {x, y}) go to their spots.
+     A spot that is outside the field or under a tree is skipped, and a building whose own place is taken moves to the
+     nearest free place. Nothing is changed here. Returns null when there is no room for everything. */
+  function planMoves(target) {
+    var grid = {}, pos = {}, loose = [], blocked = 0;
+    trees.forEach(function (t) { grid[t.x + ',' + t.y] = true; });
+    function fits(id, x, y) {
+      var n = sizeOf(id);
+      if (x < 0 || y < 0 || x + n > SIZE || y + n > SIZE) return false;
+      for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) if (grid[(x + dx) + ',' + (y + dy)]) return false;
+      return true;
+    }
+    function take(b, x, y) {
+      var n = sizeOf(b.id);
+      for (var dx = 0; dx < n; dx++) for (var dy = 0; dy < n; dy++) grid[(x + dx) + ',' + (y + dy)] = true;
+      pos[b.uid] = { x: x, y: y };
+    }
+    placed.forEach(function (b) {
+      var t = target[b.uid];
+      if (t && fits(b.id, t.x, t.y)) take(b, t.x, t.y);
+      else { if (t) blocked++; loose.push(b); }
+    });
+    for (var i = 0; i < loose.length; i++) { // not in the layout, or its spot was blocked: stay, or move to the nearest gap
+      var b = loose[i], spot = null;
+      if (fits(b.id, b.x, b.y)) { take(b, b.x, b.y); continue; }
+      for (var r = 1; r < SIZE && !spot; r++) {
+        for (var dx = -r; dx <= r && !spot; dx++) {
+          for (var dy = -r; dy <= r; dy++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !fits(b.id, b.x + dx, b.y + dy)) continue;
+            spot = { x: b.x + dx, y: b.y + dy };
+            break;
+          }
+        }
+      }
+      if (!spot) return null;
+      take(b, spot.x, spot.y);
+    }
+    return { pos: pos, blocked: blocked };
+  }
+
+  /* Move the buildings (uid -> {x, y}) and remember where they were, for Undo. Returns how many moved. */
+  function commitMoves(pos) {
+    var before = {}, moved = 0;
+    placed.forEach(function (b) {
+      var p = pos[b.uid];
+      if (!p || (p.x === b.x && p.y === b.y)) return;
+      before[b.uid] = { x: b.x, y: b.y };
+      b.x = p.x; b.y = p.y;
+      moved++;
+    });
+    if (!moved) return 0;
+    lastMoves = before;
+    selectBuilding(null);
+    syncBuilders();
+    army.refresh(); // troops standing where a building now is step aside
+    octx.clearRect(0, 0, W, H);
+    pendDirty = true;
+    save(); updateShop(); updatePop(); drawBuildings();
+    return moved;
+  }
+
+  function applyLayout(layout) {
+    var busy = layoutBusy();
+    if (busy) return { ok: false, error: busy };
+    var byBid = {}, target = {}, missing = 0;
+    placed.forEach(function (b) { (byBid[b.id] || (byBid[b.id] = [])).push(b); });
+    Object.keys(layout.g).forEach(function (id) {
+      var pts = layout.g[id], slots = [];
+      for (var i = 0; i + 1 < pts.length; i += 2) slots.push({ x: pts[i], y: pts[i + 1] });
+      var rest = (byBid[id] || []).filter(function (b) { // one already standing on a saved spot stays there
+        for (var s = 0; s < slots.length; s++) {
+          if (slots[s].x === b.x && slots[s].y === b.y) { target[b.uid] = { x: b.x, y: b.y }; slots.splice(s, 1); return false; }
+        }
+        return true;
+      });
+      var pairs = [];
+      rest.forEach(function (b) { slots.forEach(function (s, si) { pairs.push({ b: b, s: si, d: Math.abs(b.x - s.x) + Math.abs(b.y - s.y) }); }); });
+      pairs.sort(function (p, q) { return p.d - q.d; }); // the rest take the nearest saved spot, so little has to travel far
+      var usedB = {}, usedS = {}, used = 0;
+      pairs.forEach(function (p) {
+        if (usedB[p.b.uid] || usedS[p.s]) return;
+        usedB[p.b.uid] = usedS[p.s] = true;
+        used++;
+        target[p.b.uid] = { x: slots[p.s].x, y: slots[p.s].y };
+      });
+      missing += slots.length - used; // saved spots with no building to put there (it is in storage, or gone)
+    });
+    var plan = planMoves(target);
+    if (!plan) return { ok: false, error: 'There is not enough free room to fit everything.' };
+    var matched = Object.keys(target).length;
+    return { ok: true, moved: commitMoves(plan.pos), missing: missing, blocked: plan.blocked, extra: placed.length - matched };
+  }
+
+  /* Undo (or redo) the last layout change: every building goes back to where it stood before. */
+  function undoLayout() {
+    var busy = layoutBusy();
+    if (busy) return { ok: false, error: busy };
+    if (!lastMoves) return { ok: false, error: 'Nothing to undo.' };
+    var plan = planMoves(lastMoves);
+    if (!plan) return { ok: false, error: 'There is not enough free room to fit everything.' };
+    return { ok: true, moved: commitMoves(plan.pos), missing: 0, blocked: plan.blocked, extra: 0 };
+  }
+
+  /* Save how the village looks now. With replaceId it overwrites that layout; otherwise it adds a new one. */
+  function saveLayout(name, replaceId) {
+    var l = replaceId ? findLayout(replaceId) : null, now = Date.now();
+    if (l) {
+      l.g = layoutGroups(); l.at = now;
+      if (layoutName(name)) l.name = layoutName(name);
+    } else {
+      if (layouts.length >= LAYOUT_MAX) return null;
+      l = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), name: layoutName(name) || 'Layout ' + (layouts.length + 1), at: now, g: layoutGroups() };
+      layouts.push(l);
+    }
+    save();
+    return layoutInfo(l);
   }
 
   function snapshot() {
@@ -3742,6 +3922,7 @@
     if (shieldUntil > Date.now()) { invOut._shield = shieldUntil; invOut._shieldTier = shieldTier; }
     if (Object.keys(unitUps).length) invOut._unitUps = Object.assign({}, unitUps);
     if (Object.keys(unitLevels).length) invOut._unitLv = Object.assign({}, unitLevels);
+    if (layouts.length) invOut._layouts = layouts; // saved base layouts
     return {
       gold: gold,
       grains: grains,
@@ -3875,6 +4056,7 @@
         }
       }
       army.load(data.inv && data.inv._army);
+      layouts = cleanLayouts(data.inv && data.inv._layouts);
       var savedLv = data.inv && data.inv._unitLv;
       if (savedLv && typeof savedLv === 'object') {
         Object.keys(savedLv).forEach(function (type) {
@@ -4058,6 +4240,20 @@
 
   window.Game = {
     visit: startVisit,
+    /* Used by layouts.js (the Layout window). */
+    layout: {
+      max: LAYOUT_MAX,
+      size: SIZE,
+      list: function () { return layouts.map(layoutInfo); },
+      current: function () { return layoutGroups(); },
+      meta: function (id) { var d = byId[id] || {}; return { name: d.name || id, size: sizeOf(id), kind: layoutKind(id) }; },
+      save: saveLayout,
+      apply: function (id) { var l = findLayout(id); return l ? applyLayout(l) : { ok: false, error: 'That layout was not found.' }; },
+      undo: undoLayout,
+      canUndo: function () { return !!lastMoves; },
+      rename: function (id, name) { var l = findLayout(id), n = layoutName(name); if (!l || !n) return false; l.name = n; save(); return true; },
+      remove: function (id) { var n = layouts.length; layouts = layouts.filter(function (l) { return l.id !== id; }); if (layouts.length === n) return false; save(); return true; }
+    },
     notify: function (text) { toast(text); },
     /* Used by guildtroops.js: what can be donated, and moving one troop out of (or back into) the army. */
     armyCounts: function () { return army.counts(); },
