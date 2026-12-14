@@ -160,7 +160,7 @@
 
     /* Stubble: short, faint blades that fill in the lawn between the swaying tufts. */
     var stubDark = new Path2D(), stubLight = new Path2D();
-    for (var i = 0; i < (LOW ? 4 : 8); i++) {
+    for (var i = 0; i < (LOW ? 8 : 18); i++) {
       var t = spot(i + 20, 61);
       var sl = (hash(x * 3 + i, y * 7, seed + 63) - 0.5) * 2;
       (i % 2 ? stubLight : stubDark).moveTo(t.px, t.py);
@@ -168,8 +168,8 @@
     }
     ctx.lineCap = 'round';
     ctx.lineWidth = 1.1;
-    ctx.strokeStyle = 'rgba(40,104,30,0.38)'; ctx.stroke(stubDark);
-    ctx.strokeStyle = 'rgba(150,212,100,0.42)'; ctx.stroke(stubLight);
+    ctx.strokeStyle = 'rgba(40,104,30,0.46)'; ctx.stroke(stubDark);
+    ctx.strokeStyle = 'rgba(150,212,100,0.46)'; ctx.stroke(stubLight);
     /* A few tiles get a tiny clover flower. */
     if (hash(x * 17, y * 19, seed + 51) < 0.16) {
       var f = spot(9, 55);
@@ -670,7 +670,7 @@
      Set WIND.on = false to freeze the grass. People who ask their device for reduced motion get one still frame. */
   var staticCache = null;
   var tuftData = null;
-  var TUFTS_PER_TILE = 6;
+  var TUFTS_PER_TILE = 12;              // swaying tufts a tile can hold when zoomed in (how thick the grass is)
   var wlen = Math.hypot(0.93, 0.37);
   var WIND = {
     on: true,
@@ -679,7 +679,7 @@
     speed: 1.7,                         // radians per second: how fast the gusts travel
     amp: 5.5                            // how far a tuft's tips bend in a full gust (map px)
   };
-  var windMax = LOW ? 1200 : 4500;      // most tufts drawn per frame
+  var windMax = LOW ? 2000 : 8000;      // most tufts drawn per frame
   var windBudget = windMax;
   var windCost = 0;                     // running average of the time one frame takes (ms)
   var windRaf = 0, windLast = 0;
@@ -701,7 +701,7 @@
           d.px[k] = s.px; d.py[k] = s.py;
           d.ph[k] = hash(x * 3 + i, y * 5, seed + 17) * Math.PI * 2;
           for (var n = 0; n < 3; n++) {
-            d.h[k * 3 + n] = 3.5 + hash(x * 5 + i, y * 3 + n, seed + 9) * 4.5;          // blade height
+            d.h[k * 3 + n] = 4 + hash(x * 5 + i, y * 3 + n, seed + 9) * 5.5;            // blade height
             d.lean[k * 3 + n] = (hash(x * 3 + n, y * 7 + i, seed + 13) - 0.5) * 4;      // resting lean of the tip
           }
         }
@@ -738,7 +738,7 @@
       if (d.cx[i] >= x0 - TW && d.cx[i] <= x1 + TW && d.cy[i] >= y0 - TH && d.cy[i] <= y1 + TH + 12) visIdx[n++] = i;
     }
     if (!n) return;
-    var per = reducedMotion ? TUFTS_PER_TILE : Math.max(1, Math.min(LOW ? 3 : TUFTS_PER_TILE, Math.floor(windBudget / n)));
+    var per = reducedMotion ? TUFTS_PER_TILE : Math.max(1, Math.min(LOW ? 5 : TUFTS_PER_TILE, Math.floor(windBudget / n)));
 
     var dark = new Path2D(), mid = new Path2D(), light = new Path2D();
     var wt = t * WIND.speed, wk = WIND.k;
@@ -761,7 +761,7 @@
     }
     bctx.save();
     bctx.lineCap = 'round';
-    bctx.lineWidth = 1.3;
+    bctx.lineWidth = 1.5;
     bctx.strokeStyle = 'rgba(36,96,28,0.60)'; bctx.stroke(dark);
     bctx.strokeStyle = 'rgba(84,158,58,0.60)'; bctx.stroke(mid);
     bctx.strokeStyle = 'rgba(158,218,108,0.70)'; bctx.stroke(light);
@@ -788,7 +788,7 @@
     drawWind(now / 1000);
     /* If frames get slow, draw fewer tufts; if there is room again, bring them back. */
     windCost = windCost * 0.9 + (performance.now() - t0) * 0.1;
-    if (windCost > 12 && windBudget > 600) windBudget = Math.max(600, windBudget * 0.85);
+    if (windCost > 12 && windBudget > 900) windBudget = Math.max(900, windBudget * 0.85);
     else if (windCost < 4 && windBudget < windMax) windBudget = Math.min(windMax, windBudget * 1.05);
   }
   function startWind() {
