@@ -1,5 +1,5 @@
 {
- "version": "da08d287",
+ "version": "569ec923",
  "title": "New defence: the Mortar",
  "files": {
   "admin.css": {
@@ -67,8 +67,8 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "31f53b32ffb2344880a990395859f27151210ff175d355a68b69d42f11f01069",
-   "size": 70204
+   "sha256": "714ab47268c68751c0d2d36c824ce686f0c7165dffe5c2ab77853a3ea95ef42d",
+   "size": 70337
   },
   "game.js": {
    "sha256": "9e63e8ff35fd5f7fef8f2e1495bd6b84a9a5f36b3085177b84fd30e1b65e089d",
@@ -551,8 +551,8 @@
    "size": 67858
   },
   "index.html": {
-   "sha256": "a748a39b8d04539d2e187780b9e58c3d99e26f03dd483eae0f78d3eeceebe10c",
-   "size": 28915
+   "sha256": "151954fd7c57ffa5b316f173cc16539a64fdd9c7df7b9558eda1b959f46bd449",
+   "size": 28972
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
@@ -571,8 +571,8 @@
    "size": 16421
   },
   "render.js": {
-   "sha256": "520a2d59f157a1f289ee56530447444fb5ec594694e587755c722e12dc6c09d0",
-   "size": 7966
+   "sha256": "3672e8f03277acf70aef3f0febcc7fd4c4595ab0a73f4a51ba8a0a23636484f0",
+   "size": 17147
   },
   "session.js": {
    "sha256": "c9720be9474ef9222bc806ebb7e2d9de6f648a2d096ce67fab9648c993c8f4d0",
@@ -651,11 +651,11 @@
    "size": 22450
   },
   "zoom.js": {
-   "sha256": "091f176e32a00bccf2cf75eeed8bce49615449af2cdfc5db75e3a63349bb770c",
-   "size": 9730
+   "sha256": "ef9e42e0911a0ea7d331cda7baab50554df0bff6d714aaba2e2a3ef071276582",
+   "size": 9847
   },
   "update-stamp.json": {
-   "sha256": "904bc849d2e5bbd286c53c44c0884a5c0c21e6448eb07ae5d64857bbf9d87e1b",
+   "sha256": "fd2c544b6e03d77996046bb0305253ef8c7f3af6468fe8f6b2c09ac263d0e091",
    "size": 23
   }
  }

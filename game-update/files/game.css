@@ -34,7 +34,8 @@ body {
   transform-origin: 0 0;
   will-change: transform;
 }
-#map { display: block; width: 100%; height: auto; }
+#scenery { position: absolute; left: 0; top: 0; pointer-events: none; } /* painted meadow behind the village */
+#map { position: relative; display: block; width: 100%; height: auto; }
 /* low-end phones (set by render.js): no layered background or full-screen vignette to blend while panning */
 html.low-end .viewport { background: linear-gradient(#3f7a27, #2c5a1b); }
 html.low-end .viewport::after { display: none; }
