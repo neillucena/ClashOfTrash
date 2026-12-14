@@ -23,6 +23,8 @@
   var pinch = null;
   var suppressClick = false;
   var raf = 0;
+  var sunWorld = document.getElementById('sunWorld');
+  var anchor = null;                 // the opening view: where the sunlight was placed over the village
 
   function cancelZoomAnim() {
     if (zoomRaf) { cancelAnimationFrame(zoomRaf); zoomRaf = 0; }
@@ -52,6 +54,10 @@
   function paint() {
     raf = 0;
     wrap.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + scale + ')';
+    if (sunWorld && anchor) { // the sunlight stays over the same spot of the village
+      var k = scale / anchor.s;
+      sunWorld.style.transform = 'translate3d(' + (tx - k * anchor.x) + 'px,' + (ty - k * anchor.y) + 'px,0) scale(' + k + ')';
+    }
     viewport.classList.toggle('zoomed', baseW * scale > vw() + 1 || baseH * scale > vh() + 1);
     var l = document.getElementById('zoomLevel');
     if (l) l.textContent = Math.round(scale * 100) + '%';
@@ -102,7 +108,8 @@
     var cover = vh() / baseH;
     var hs = clamp(cover * 0.8, 1, 2.6);
     if (Math.min(vw(), vh()) <= 520) hs = Math.max(hs, 1.55);
-    return { s: hs, x: (vw() - baseW * hs) / 2, y: (vh() - baseH * hs) / 2 };
+    anchor = { s: hs, x: (vw() - baseW * hs) / 2, y: (vh() - baseH * hs) / 2 };
+    return anchor;
   }
   var homeRaf = 0;
   function homeSmooth() {
@@ -166,7 +173,7 @@
       cancelZoomAnim();
       var c = centre(), oldW = baseW;
       var mx = (c.x - tx) / (oldW * scale), my = (c.y - ty) / (baseH * scale);
-      layout();
+      homeTarget(); // lays out for the new screen size and re-places the sunlight
       tx = vw() / 2 - mx * baseW * scale;
       ty = vh() / 2 - my * baseH * scale;
       apply();
