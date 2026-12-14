@@ -1938,8 +1938,8 @@
     for (var i = trees.length - 1; i >= 0; i--) {
       var t = trees[i];
       var c = G.tileCenter(t.x, t.y);
-      var top = c.cy - (t.v === 1 ? 100 : 64);
-      if (p.x >= c.cx - 24 && p.x <= c.cx + 24 && p.y >= top && p.y <= c.cy + 16) return t;
+      var top = c.cy - (t.v === 1 ? 102 : 76);
+      if (p.x >= c.cx - 26 && p.x <= c.cx + 26 && p.y >= top && p.y <= c.cy + 16) return t;
     }
     return null;
   }
@@ -1959,7 +1959,7 @@
     octx.textBaseline = 'middle';
     var cutting = !!t.cutAt;
     var label = cutting ? Math.max(0, Math.ceil((t.cutAt - Date.now()) / 1000)) + 's' : TREE_COST + 'g';
-    var ty = c.cy - (t.v === 1 ? 112 : 78);
+    var ty = c.cy - (t.v === 1 ? 114 : 90);
     octx.lineWidth = 5;
     octx.strokeStyle = 'rgba(0,0,0,0.65)';
     octx.strokeText(label, c.cx, ty);
@@ -1975,37 +1975,8 @@
     var cx = p.cx, cy = p.cy;
     c.save();
 
-    /* Ground shadow. */
-    c.fillStyle = 'rgba(0,0,0,0.20)';
-    c.beginPath();
-    c.ellipse(cx, cy + 9, 19, 7, 0, 0, Math.PI * 2);
-    c.fill();
-
-    /* Trunk. */
-    c.fillStyle = '#6b4323';
-    c.fillRect(cx - 4, cy - 26, 8, 34);
-    c.fillStyle = 'rgba(255,255,255,0.14)';
-    c.fillRect(cx - 4, cy - 26, 3, 34);
-
-    if (t.v === 1) {
-      /* Pine tree. */
-      c.fillStyle = '#2e6b2c';
-      c.beginPath(); c.moveTo(cx, cy - 74); c.lineTo(cx + 22, cy - 34); c.lineTo(cx - 22, cy - 34); c.closePath(); c.fill();
-      c.fillStyle = '#3f8a37';
-      c.beginPath(); c.moveTo(cx, cy - 86); c.lineTo(cx + 17, cy - 50); c.lineTo(cx - 17, cy - 50); c.closePath(); c.fill();
-      c.fillStyle = '#55a847';
-      c.beginPath(); c.moveTo(cx, cy - 96); c.lineTo(cx + 12, cy - 66); c.lineTo(cx - 12, cy - 66); c.closePath(); c.fill();
-    } else {
-      /* Round leafy tree. */
-      c.fillStyle = '#2f6b2a';
-      c.beginPath(); c.arc(cx, cy - 38, 22, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#3f8a33';
-      c.beginPath(); c.arc(cx - 9, cy - 44, 16, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#54a743';
-      c.beginPath(); c.arc(cx + 8, cy - 50, 14, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.18)';
-      c.beginPath(); c.arc(cx + 12, cy - 56, 6, 0, Math.PI * 2); c.fill();
-    }
+    /* The model (trunk, canopy, shadow) is shared with the scenery backdrop: public/render.js > drawTreeModel. */
+    G.drawTreeModel(c, cx, cy, 1, t.v === 1, t.x * 31 + t.y * 17);
 
     /* Cutting progress: countdown bar above the canopy. */
     if (t.cutAt) {
@@ -2013,7 +1984,7 @@
       var pct = Math.max(0, Math.min(1, 1 - left / TREE_DESTROY_MS));
       var bw = 46, bh = 8;
       var bx = cx - bw / 2;
-      var by = cy - (t.v === 1 ? 124 : 94);
+      var by = cy - (t.v === 1 ? 126 : 106);
       c.fillStyle = 'rgba(0,0,0,0.65)';
       c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
       c.fillStyle = 'rgba(255,255,255,0.22)';
