@@ -37,11 +37,33 @@
   var sessionTimer = null;
   var mySession = '';       // this device's login id (see public/session.js)
 
-  /* Not logged in / not configured: play locally with the shared local save. */
-  function playLocal() {
-    function go() { window.Game.setUser(null); show(); }
+  /* Not logged in / not configured / could not reach the account server: play locally with the shared local save.
+     `why` says what went wrong. It is shown, so a phone that falls back to offline play never does it silently,
+     and the button in the corner becomes "Log in" so the player can always get to the login page. */
+  function playLocal(why) {
+    if (why && typeof why !== 'string') why = why.message || String(why);
+    console.warn('Playing offline:', why || 'accounts are not set up');
+    function go() {
+      window.Game.setUser(null);
+      show();
+      if (logoutBtn) { logoutBtn.hidden = false; logoutBtn.textContent = 'Log in'; }
+      if (why) toast('Not signed in: ' + why, 12000);
+    }
     if (window.Game.ready) go(); else window.Game.onReady = go;
   }
+
+  /* Reject if a promise has not answered after ms (auth calls on a bad connection can hang forever). */
+  function withTimeout(p, ms, msg) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error(msg)); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  /* supabase-js normally serialises auth calls with navigator.locks. In Android/iOS web views a lock can get stuck
+     (after the app is suspended or killed) and then every login, logout and session check waits forever.
+     This game has one page and one client, so the lock is not needed. */
+  function noLock(name, acquireTimeout, fn) { return fn(); }
 
   function show() {
     if (gate) { gate.remove(); gate = null; }
@@ -192,11 +214,22 @@
     pull();
   }
 
+  /* Log out. Works even with no signal: the sign-out is local (no server round trip), the saved tokens are
+     wiped by hand, and the login page opens after 1.5 s at the latest whatever the server does. */
   logoutBtn.addEventListener('click', function () {
-    if (!sb) return;
+    if (!sb || !user) { toLogin(); return; } // offline play: the button says "Log in"
     flush();
     if (window.DeviceSession) window.DeviceSession.clear();
-    sb.auth.signOut().then(toLogin);
+    var done = false;
+    function go() { if (done) return; done = true; toLogin(); }
+    try {
+      Object.keys(localStorage).forEach(function (k) { if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); });
+    } catch (e) { /* storage blocked */ }
+    try {
+      var p = sb.auth.signOut({ scope: 'local' });
+      if (p && p.then) p.then(go, go); else go();
+    } catch (e) { go(); }
+    setTimeout(go, 1500);
   });
 
   /* ---------- one active device per account ----------
@@ -292,13 +325,14 @@
   getConfig()
     .then(function (c) {
       cfg = c;
-      if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase) { playLocal(); return; } // not configured: play locally
+      if (!c.supabaseUrl || !c.supabaseAnonKey) { playLocal('this build has no Supabase settings'); return; }
+      if (!window.supabase) { playLocal('the Supabase library did not load'); return; }
       sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
-        auth: { persistSession: true, autoRefreshToken: true },
+        auth: { persistSession: true, autoRefreshToken: true, lock: noLock },
         realtime: { params: { eventsPerSecond: 5 } }
       });
       window.SB = sb; // shared client (chat uses the same connection)
-      return sb.auth.getSession().then(function (r) {
+      return withTimeout(sb.auth.getSession(), 12000, 'the account server did not answer (check your internet connection)').then(function (r) {
         if (!r.data.session) { toLogin(); return; }
         user = r.data.session.user;
         token = r.data.session.access_token;
@@ -416,5 +450,14 @@
         });
       });
     })
-    .catch(playLocal);
+    .catch(function (e) {
+      console.error('Account start-up failed:', e);
+      var why = (e && e.message) || String(e);
+      if (user) { // signed in, but a later step threw: do not silently switch to the offline village
+        show();
+        toast('Signed in, but part of the game failed to start (' + why + '). Close and reopen the app.', 15000);
+        return;
+      }
+      playLocal(why);
+    });
 })();
