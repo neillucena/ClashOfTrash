@@ -40,20 +40,28 @@ body {
 html.low-end .viewport { background: linear-gradient(#3f7a27, #2c5a1b); }
 html.low-end .viewport::after { display: none; }
 /* Sunlight. The sun itself is off screen (upper left) and never drawn: a warm glow plus two sets of rays that sway
-   against each other so the beams shimmer. Only transform and opacity animate, so it stays cheap. */
+   against each other so the beams shimmer. #sunWorld is pinned to the village: zoom.js moves and scales it with the
+   camera. */
 .sun {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(circle at 5% -10%, rgba(255, 232, 160, 0.42), rgba(255, 214, 120, 0.14) 35%, transparent 70%);
 }
+#sunWorld { position: absolute; inset: 0; transform-origin: 0 0; }
+#sunWorld::before,
 .sun i {
   position: absolute;
   left: calc(5% - 110vmax);
   top: calc(-10% - 110vmax);
   width: 220vmax;
   height: 220vmax;
+}
+#sunWorld::before { /* the warm glow around the hidden sun */
+  content: "";
+  background: radial-gradient(circle closest-side, rgba(255, 232, 160, 0.42), rgba(255, 214, 120, 0.14) 50%, transparent);
+}
+.sun i {
   background: repeating-conic-gradient(from 0deg,
     transparent 0deg, rgba(255, 238, 175, 0.20) 3deg, transparent 7deg,
     transparent 13deg, rgba(255, 238, 175, 0.11) 14.5deg, transparent 16deg,
