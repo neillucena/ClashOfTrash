@@ -1,5 +1,5 @@
 {
- "version": "21e752b8",
+ "version": "8b6c00bf",
  "title": "New scenery: the village meadow",
  "files": {
   "admin.css": {
@@ -47,8 +47,8 @@
    "size": 19609
   },
   "config.js": {
-   "sha256": "5160ed3d0ab15cb505828aef60d1d55b1268823a30480e4c94b806578ece19cd",
-   "size": 2324
+   "sha256": "89c2caa9b42553b61e43780aa2e26d6710a6bf4732ca2aaa245f98589e6a0232",
+   "size": 2354
   },
   "fonts/OFL-Lilita.txt": {
    "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
@@ -67,8 +67,8 @@
    "size": 38764
   },
   "game.css": {
-   "sha256": "4e8c7ba323a3552c22587e4bfd0d726170cbc2e4b4e97a39e7c37363a8518de5",
-   "size": 70548
+   "sha256": "b11befc5b8e1ef8b2fe17e2e120928feeaa6b2032201786a88e67332dbcd9e95",
+   "size": 70944
   },
   "game.js": {
    "sha256": "fdd650a30ba44ea08a763823fbb2e7680d302f1eb075c84e480a320d6783c97d",
@@ -555,8 +555,8 @@
    "size": 67858
   },
   "index.html": {
-   "sha256": "83a8e32efae8cf2b1a2d6b5a0cb0b2fb4f1e5c999bd0104d05036c3064070b88",
-   "size": 29441
+   "sha256": "581de85aa49cd219bcb15ab95583a343506abba983956064074a84fe51fdd4b2",
+   "size": 29674
   },
   "leaderboard.js": {
    "sha256": "5f71ec061bc0af1439b4be5721a2a9ede697acd1ead3c9e1a4570ae6cb847bc6",
@@ -639,8 +639,8 @@
    "size": 10747
   },
   "ui.js": {
-   "sha256": "596fc087abac20a08c428f1a48dc8d6346ea0294f913f1a651bd3dacadee89ac",
-   "size": 3112
+   "sha256": "9264d802fa3ae77117db3b4f11aedaea18211cbe44074498259c03a4e3aabb44",
+   "size": 4133
   },
   "update-check.js": {
    "sha256": "73679b6fe820c035d2d68f5e28e90b0ce1d16816001d06c4fd2fd02532200e0c",
@@ -649,6 +649,10 @@
   "vendor/supabase.js": {
    "sha256": "8596965fe918e656600a1b568d3a168f5c0d3d22a600886bb6f44a6555db01e7",
    "size": 110797
+  },
+  "videos/snow.mp4": {
+   "sha256": "5b0e24f47884ff6296983da6aeeb878291d393f17dfae9465e51621f2dfdb527",
+   "size": 1393578
   },
   "wall.js": {
    "sha256": "d1e9c7cb59c3650aa2b37deb005ee4b6e2ddbf1c449076fd632b0aebc2dfccda",
@@ -659,7 +663,7 @@
    "size": 9847
   },
   "update-stamp.json": {
-   "sha256": "3b3297990483f218afe3411acd7594a1ec22aed79c052af7a870ffc92d165cd3",
+   "sha256": "5295527ba5db734def04dc2c8ac3ba36fdba524b364c065be30c659ff522223f",
    "size": 23
   }
  }
