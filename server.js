@@ -281,6 +281,8 @@ const CURRENCY = buildCurrency();
 const CATALOG = buildCatalog();
 /* Apply game-config.js. A missing or mistyped value is reported at startup rather than silently ignored. */
 const amount = (v) => Number.isInteger(v) && v >= 0;
+/* A decimal above 0 (Mortar range / splashRadius may be 11.5, 1.5 ...). */
+const posNum = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /* One whole-number setting of a building, falling back to the defaults. */
 function setting(name, field) {
@@ -301,7 +303,7 @@ function upgradesOf(name) {
       console.warn(`game-config.js: "${name}" upgrade to level ${i + 2} needs whole numbers for hp, gold, grains and seconds. Ignoring it and everything after it.`);
       break;
     }
-    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, goldCap: amount(u.goldCap) && u.goldCap > 0 ? u.goldCap : undefined, pop: amount(u.pop) && u.pop > 0 ? u.pop : undefined, troops: amount(u.troops) && u.troops > 0 ? u.troops : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1, needTownHall: amount(u.needTownHall) && u.needTownHall > 0 ? u.needTownHall : 1 });
+    out.push({ level: i + 2, hp: u.hp, damage: u.damage || 0, range: posNum(u.range) ? u.range : undefined, splashRadius: posNum(u.splashRadius) ? u.splashRadius : undefined, troopCapacity: amount(u.troopCapacity) ? u.troopCapacity : undefined, goldCap: amount(u.goldCap) && u.goldCap > 0 ? u.goldCap : undefined, pop: amount(u.pop) && u.pop > 0 ? u.pop : undefined, troops: amount(u.troops) && u.troops > 0 ? u.troops : undefined, gold: u.gold, grains: u.grains, seconds: u.seconds, playerLevel: amount(u.playerLevel) && u.playerLevel > 0 ? u.playerLevel : 1, needTownHall: amount(u.needTownHall) && u.needTownHall > 0 ? u.needTownHall : 1 });
   }
   return out;
 }
@@ -315,6 +317,13 @@ CATALOG.forEach((b) => {
   b.needGuildHall = setting(b.name, 'needGuildHall');
   b.maxOwned = setting(b.name, 'maxOwned');
   b.build = b.townHall ? 0 : setting(b.name, 'buildSeconds');
+  if (b.mortar) { // Mortar attack range and splash radius (tiles); left out when missing or invalid so the client uses its built-in values
+    ['range', 'splashRadius'].forEach((k) => {
+      const v = B[b.name] ? B[b.name][k] : undefined;
+      if (posNum(v)) b[k] = v;
+      else if (v !== undefined) console.warn(`game-config.js: "${b.name}" ${k} must be a number above 0. Using the built-in value.`);
+    });
+  }
   b.upgrades = b.townHall || b.guildHall || b.wall || b.farm || b.bank || b.house || b.troops > 0 || b.cannon || b.mortar || b.archerTower ? upgradesOf(b.name) : [];
   b.troopCapacity = b.guildHall ? (amount(B[b.name] && B[b.name].troopCapacity) && B[b.name].troopCapacity > 0 ? B[b.name].troopCapacity : 10) : 0; // guild troops the Guild Hall holds at level 1
   if (b.guildHall) { // the Guild Hall is repaired, never bought: its price is the repair price

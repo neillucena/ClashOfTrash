@@ -1441,8 +1441,10 @@
   function isMortar(id) { return !!(byId[id] && byId[id].mortar); }
   function isArcherTower(id) { return !!(byId[id] && byId[id].archerTower); }
   function isBank(id) { return !!(byId[id] && byId[id].bank); }
-  /* Attack radius shown in Edit Base for defences that have one (0 = none). */
-  function rangeOf(id) { return isCannon(id) ? CANNON_RANGE : isMortar(id) ? MORTAR_RANGE : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
+  /* Attack radius shown in Edit Base for defences that have one (0 = none). A Mortar's range comes from game-config.js (per level). */
+  function rangeOf(id, lvl) { return isCannon(id) ? CANNON_RANGE : isMortar(id) ? (statAt(id, lvl, 'range') || MORTAR_RANGE) : isArcherTower(id) ? ARCHER_TOWER_RANGE : 0; }
+  /* Tiles around a Mortar shell's landing spot that take its damage (game-config.js: Mortar > splashRadius, per level). */
+  function splashOf(id, lvl) { return isMortar(id) ? (statAt(id, lvl, 'splashRadius') || MORTAR_SPLASH) : 0; }
   /* A Mortar's blind spot, shown as a hole in its range circle (0 = no minimum). */
   function minRangeOf(id) { return isMortar(id) ? MORTAR_MIN_RANGE : 0; }
   function isWall(id) { return !!(byId[id] && byId[id].wall); }
@@ -2745,8 +2747,8 @@
 
   /* Attack radius of a defence anchored at (x, y): a circle on the ground is a 2:1 ellipse on screen.
      A Mortar also shows its blind spot as a hole in the middle of the ring. */
-  function drawRange(c, id, x, y) {
-    var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = rangeOf(id) * Math.SQRT2;
+  function drawRange(c, id, x, y, lvl) {
+    var m = (sizeOf(id) - 1) / 2, p = G.tileCenter(x + m, y + m), r = rangeOf(id, lvl) * Math.SQRT2;
     var inner = minRangeOf(id) * Math.SQRT2;
     c.save();
     c.beginPath();
@@ -2770,7 +2772,7 @@
     if (editing || pend) {
       drawGridLines(ctx);
       placed.forEach(function (b) {
-        if (rangeOf(b.id) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y);
+        if (rangeOf(b.id, b.lvl) && !(drag && drag.building && drag.building.uid === b.uid)) drawRange(ctx, b.id, b.x, b.y, b.lvl);
       });
     }
     sortedDrawables().forEach(function (d) {
@@ -2840,7 +2842,7 @@
       footprint(octx, drag.id, drag.tile.x, drag.tile.y,
         ok ? 'rgba(120,255,120,0.30)' : 'rgba(255,80,70,0.38)',
         ok ? 'rgba(200,255,200,0.9)' : 'rgba(255,170,160,0.9)');
-      if (rangeOf(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y);
+      if (rangeOf(drag.id)) drawRange(octx, drag.id, drag.tile.x, drag.tile.y, drag.building && drag.building.lvl);
       if (drag.building && drag.building.wrecked) { octx.save(); octx.globalAlpha = ok ? 0.9 : 0.55; drawWreck(octx, { id: drag.id, x: drag.tile.x, y: drag.tile.y }); octx.restore(); }
       else drawSprite(octx, drag.id, drag.tile.x, drag.tile.y, ok ? 0.9 : 0.55, undefined, drag.building ? lvlOf(drag.building) : 1);
     } else if (hover) {
@@ -3445,7 +3447,7 @@
   function highlightBuilding(b) {
     octx.clearRect(0, 0, W, H);
     footprint(octx, b.id, b.x, b.y, 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0.8)');
-    if (rangeOf(b.id)) drawRange(octx, b.id, b.x, b.y);
+    if (rangeOf(b.id, b.lvl)) drawRange(octx, b.id, b.x, b.y, b.lvl);
     drawNameTag(b);
     if (isWall(b.id) || isBuilding(b)) return;
     var ak = artKey(b.id, lvlOf(b));
@@ -3561,7 +3563,8 @@
       if (isFarm(b.id)) html += row('Grains / sec', farmRateAt(lv), u && farmRateAt(lv + 1)) + row('Grain storage', farmCapAt(lv), u && farmCapAt(lv + 1));
       if (isBank(b.id)) html += row('Gold storage', statAt(b.id, lv, 'goldCap') || d.goldCap, u && u.goldCap);
       if (damageOf(b.id, lv)) html += row(isCannon(b.id) || isMortar(b.id) || isArcherTower(b.id) ? 'Damage / shot' : 'Damage / sec', damageOf(b.id, lv), u && u.damage);
-      if (rangeOf(b.id)) html += row('Range (tiles)', rangeOf(b.id));
+      if (rangeOf(b.id, lv)) html += row('Range (tiles)', rangeOf(b.id, lv), u && isMortar(b.id) ? rangeOf(b.id, lv + 1) : undefined);
+      if (splashOf(b.id, lv)) html += row('Splash radius (tiles)', splashOf(b.id, lv), u ? splashOf(b.id, lv + 1) : undefined);
       if (minRangeOf(b.id)) html += row('Blind spot (tiles)', minRangeOf(b.id));
       if (d.house) html += row('Population', statAt(b.id, lv, 'pop') || d.pop, u && u.pop);
       if (isFire(b.id)) html += row('Troops held', troopsOf(b), u && u.troops);
@@ -4923,10 +4926,11 @@
      target stood, splashing every attacker near the impact point. */
   function mortarStep(d, units, now) {
     var cx = d.x + midOf(d), cy = d.y + midOf(d);
+    var mrange = statAt(d.id, d.lvl, 'range') || MORTAR_RANGE; // game-config.js: Mortar > range
     var inRange = function (u) {
       if (u.hp <= 0) return false;
       var q = Math.hypot(u.x - cx, u.y - cy);
-      return q <= MORTAR_RANGE && q >= MORTAR_MIN_RANGE;
+      return q <= mrange && q >= MORTAR_MIN_RANGE;
     };
     if (!d.aim || !inRange(d.aim)) {
       var bd = 1e9;
@@ -4977,8 +4981,9 @@
       if (now - s.t < flight) return true;
       var dmg = damageOf(s.from.id, s.from.lvl); // one shot, from game-config.js
       if (s.kind === 'mortar') {
+        var splash = splashOf(s.from.id, s.from.lvl); // game-config.js: Mortar > splashRadius
         battle.units.forEach(function (u) {
-          if (u.hp <= 0 || Math.hypot(u.x - s.to.x, u.y - s.to.y) > MORTAR_SPLASH) return;
+          if (u.hp <= 0 || Math.hypot(u.x - s.to.x, u.y - s.to.y) > splash) return;
           u.hp -= dmg;
           if (u.hp <= 0) { u.hp = 0; u.diedAt = now; }
           battle.fx.push({ k: 'spark', b: { x: u.x, y: u.y, h: 30 }, t: now });

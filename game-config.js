@@ -13,6 +13,10 @@
  *                    Cannon = damage of one cannonball      Mortar = damage of one shell (splashes)
  *                    Archer Tower = damage of one arrow
  *                  Every other building ignores it (leave 0).
+ *   range          (Mortar only) attack range in tiles: how far from its centre it can hit. Decimals allowed (11.5).
+ *   splashRadius   (Mortar only) tiles around the spot where a shell lands that take its damage. Decimals allowed (1.5).
+ *                  Both can also be set inside an upgrade entry to change them at that level; an upgrade that leaves them out keeps
+ *                  the previous level's value. If left out entirely, the built-in values (range 11, splashRadius 1.5) are used.
  *   unlockLevel    PLAYER level (the XP level in the HUD) needed before it can be bought. 1 = from the start.
  *   needTownHall   Town Hall level needed before it can be bought. 1 = no requirement.
  *   needGuildHall  Guild Hall level needed before it can be bought. 0 = no requirement.
@@ -140,9 +144,9 @@ module.exports = {
         { hp: 1300, damage: 20, gold: 5000, grains: 2000, seconds: 900, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
       ]
     },
-    'Mortar':        { gold: 2200, grains: 900,  hp: 700, damage: 55, unlockLevel: 14, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 90,
+    'Mortar':        { gold: 2200, grains: 900,  hp: 700, damage: 55, range: 15, splashRadius: 2, unlockLevel: 14, needTownHall: 1, needGuildHall: 0, maxOwned: 2,   buildSeconds: 90,
       upgrades: [
-        { hp: 1150, damage: 85, gold: 6000, grains: 2500, seconds: 1200, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
+        { hp: 1150, damage: 85, range: 15, splashRadius: 2, gold: 6000, grains: 2500, seconds: 1200, needTownHall: 2 }   // -> level 2 (needs Town Hall level 2; needs a free builder)
       ]
     },
     'Wall':          { gold: 100,  grains: 100,  hp: 200, damage: 0,  unlockLevel: 3,  needTownHall: 1, needGuildHall: 0, maxOwned: 150, buildSeconds: 3,
