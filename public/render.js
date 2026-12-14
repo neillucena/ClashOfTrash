@@ -36,6 +36,21 @@
   var RES = LOW ? 0.625 : 1; // backing pixels per drawing unit
   if (LOW) document.documentElement.classList.add('low-end');
 
+  /* Graphics setting (gear menu), remembered in the browser. It controls how much grass is drawn:
+     share = part of the swaying tufts, stubble = short blades per tile, flowers = chance of a clover flower,
+     meadow = draw every Nth tuft around the village (0 = none). */
+  var GFX_KEY = 'clashoftrash.graphics';
+  var GFX_LEVELS = {
+    low: { share: 0, stubble: 0, flowers: 0, meadow: 0 },
+    medium: { share: 1 / 3, stubble: LOW ? 3 : 6, flowers: 0.06, meadow: 3 },
+    high: { share: 1, stubble: LOW ? 8 : 18, flowers: 0.16, meadow: 1 }
+  };
+  var gfx = 'high';
+  try {
+    var savedGfx = localStorage.getItem(GFX_KEY);
+    if (GFX_LEVELS.hasOwnProperty(savedGfx)) gfx = savedGfx;
+  } catch (e) { /* storage blocked: stay on high */ }
+
   var PALETTE = {
     grass: ['#5eac41', '#5ba93e', '#58a63b'],
     soilLeft: '#6d4f2f',
@@ -160,7 +175,7 @@
 
     /* Stubble: short, faint blades that fill in the lawn between the swaying tufts. */
     var stubDark = new Path2D(), stubLight = new Path2D();
-    for (var i = 0; i < (LOW ? 8 : 18); i++) {
+    for (var i = 0; i < GFX_LEVELS[gfx].stubble; i++) {
       var t = spot(i + 20, 61);
       var sl = (hash(x * 3 + i, y * 7, seed + 63) - 0.5) * 2;
       (i % 2 ? stubLight : stubDark).moveTo(t.px, t.py);
@@ -171,7 +186,7 @@
     ctx.strokeStyle = 'rgba(40,104,30,0.46)'; ctx.stroke(stubDark);
     ctx.strokeStyle = 'rgba(150,212,100,0.46)'; ctx.stroke(stubLight);
     /* A few tiles get a tiny clover flower. */
-    if (hash(x * 17, y * 19, seed + 51) < 0.16) {
+    if (hash(x * 17, y * 19, seed + 51) < GFX_LEVELS[gfx].flowers) {
       var f = spot(9, 55);
       var fc = ['#fff3bf', '#ffe27a', '#ffc2d6', '#e3f0ff'][Math.floor(hash(x, y, seed + 57) * 4)];
       ctx.strokeStyle = 'rgba(40,104,30,0.65)';
@@ -629,7 +644,8 @@
     /* Ground-level details first. */
     for (i = 0; i < (LOW ? 90 : 240); i++) {
       var tx = rnd() * sw, ty = rnd() * sh;
-      if (outsideIsland(tx, ty, 0.01) && inClearing(tx, ty, 0.68)) tuft(tx, ty);
+      var every = GFX_LEVELS[gfx].meadow;
+      if (every && i % every === 0 && outsideIsland(tx, ty, 0.01) && inClearing(tx, ty, 0.68)) tuft(tx, ty);
     }
     for (i = 0; i < (LOW ? 24 : 52); i++) {
       var fx = rnd() * sw, fy = rnd() * sh;
@@ -712,7 +728,8 @@
 
   function drawWind(t) {
     var d = tuftData;
-    if (!d || !staticCache) return;
+    var share = GFX_LEVELS[gfx].share;
+    if (!d || !staticCache || !share) return;
     var r = base.getBoundingClientRect();
     if (!r.width || !r.height) return;
     /* The part of the map that is on screen, in map units. */
@@ -744,7 +761,10 @@
     var wt = t * WIND.speed, wk = WIND.k;
     for (var v = 0; v < n; v++) {
       var base0 = visIdx[v] * TUFTS_PER_TILE;
-      for (var j = 0; j < per; j++) {
+      /* A fixed random number per tile rounds fractions up or down, so medium stays at a third of high even when
+         high only has a few tufts per tile. */
+      var count = Math.floor(per * share + hash(visIdx[v], 7, 401));
+      for (var j = 0; j < count; j++) {
         var k = base0 + j, px = d.px[k], py = d.py[k];
         var phi = (px * WIND.dx + py * WIND.dy) * wk - wt;   // same wave for every tuft: it travels along the wind
         var w = 0.5 + 0.5 * Math.sin(phi);                   // 0 in the lulls, 1 at the crest of a gust
@@ -792,7 +812,7 @@
     else if (windCost < 4 && windBudget < windMax) windBudget = Math.min(windMax, windBudget * 1.05);
   }
   function startWind() {
-    if (windRaf || !WIND.on || reducedMotion || document.hidden) return;
+    if (windRaf || !WIND.on || !GFX_LEVELS[gfx].share || reducedMotion || document.hidden) return;
     windRaf = requestAnimationFrame(windLoop);
   }
   function stopWind() {
@@ -812,12 +832,26 @@
     history.replaceState(null, '', '?seed=' + state.map.seed);
   }
 
+  /* Switch graphics level and repaint the lawn and meadow straight away. */
+  function setGraphics(level) {
+    if (!GFX_LEVELS.hasOwnProperty(level) || level === gfx) return;
+    gfx = level;
+    try { localStorage.setItem(GFX_KEY, level); } catch (e) { /* storage blocked: lasts until reload */ }
+    stopWind();
+    render();
+    drawWind(0);
+    startWind();
+    drawScenery(state.map.seed);
+  }
+
   /* Shared API used by game.js (buildings, drag and drop). */
   window.IsoMap = {
     SIZE: SIZE, TW: TW, TH: TH, W: W, H: H,
     overlay: overlay, octx: octx,
     lowEnd: LOW, sizeCanvas: sizeCanvas,
     fitScenery: fitScenery,
+    getGraphics: function () { return gfx; },
+    setGraphics: setGraphics,
     drawTreeModel: drawTreeModel,
     tileCenter: tileCenter,
     diamondPath: diamondPath,

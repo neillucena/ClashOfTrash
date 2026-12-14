@@ -80,6 +80,14 @@
             <span id="volumeIcon" aria-hidden="true">&#128266;</span>
             <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume">
           </label>
+          <div class="gfx" role="group" aria-label="Graphics quality">
+            <span class="gfx-title">Graphics</span>
+            <div class="gfx-btns" id="gfxBtns">
+              <button type="button" class="btn small" data-gfx="low">Low</button>
+              <button type="button" class="btn small" data-gfx="medium">Medium</button>
+              <button type="button" class="btn small" data-gfx="high">High</button>
+            </div>
+          </div>
           <span class="who" id="who" hidden></span>
           <a class="btn small blue" id="adminLink" href="/admin.html" hidden>Admin panel</a>
           <button type="button" class="btn danger small" id="logoutBtn" hidden>Log out</button>
