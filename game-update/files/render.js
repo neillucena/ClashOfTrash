@@ -349,6 +349,25 @@
     c.restore();
   }
 
+  /* The village trees never change shape, but drawTreeModel builds a dozen gradients per tree. Paint each tree once
+     and stamp the picture on later redraws. */
+  var treeCache = {}, treeCount = 0;
+  var TREE_L = 44, TREE_T = 108, TREE_W = 92, TREE_H = 134; // picture size and where the trunk's foot sits, in map px
+  function drawTreeSprite(c, x, y, pine, n) {
+    var key = (pine ? 'p' : 't') + n, cv = treeCache[key];
+    if (!cv) {
+      if (treeCount >= 64) { treeCache = {}; treeCount = 0; }
+      cv = treeCache[key] = document.createElement('canvas');
+      treeCount++;
+      cv.width = Math.ceil(TREE_W * RES);
+      cv.height = Math.ceil(TREE_H * RES);
+      var tc = cv.getContext('2d');
+      tc.scale(cv.width / TREE_W, cv.height / TREE_H);
+      drawTreeModel(tc, TREE_L, TREE_T, 1, pine, n);
+    }
+    c.drawImage(cv, x - TREE_L, y - TREE_T, TREE_W, TREE_H);
+  }
+
   function drawLight(ctx) {
     ctx.save();
     mapDiamondPath(ctx);
@@ -687,13 +706,19 @@
   var staticCache = null;
   var tuftData = null;
   var TUFTS_PER_TILE = 12;              // swaying tufts a tile can hold when zoomed in (how thick the grass is)
+  /* Tufts are drawn from a small picture sheet built once: VARIANTS_N shapes (columns of blade heights and leans),
+     each pre-bent into SWAY_FRAMES poses. Stamping a picture is far cheaper than stroking three curves per tuft. */
+  var VARIANTS_N = 8, SWAY_FRAMES = 20;
+  var SPR_W = 24, SPR_H = 14, SPR_OX = 8, SPR_OY = 12; // one picture, in map px; (OX, OY) is the tuft's foot
+  var sheet = null, sheetCW = 0, sheetCH = 0;
   var wlen = Math.hypot(0.93, 0.37);
   var WIND = {
     on: true,
     dx: 0.93 / wlen, dy: 0.37 / wlen,   // direction the wind blows on screen: to the right and a little down
     k: Math.PI * 2 / 900,               // gust spacing: one gust every 900 px of map
     speed: 1.7,                         // radians per second: how fast the gusts travel
-    amp: 5.5                            // how far a tuft's tips bend in a full gust (map px)
+    amp: 5.5,                           // how far a tuft's tips bend in a full gust (map px)
+    flutter: 0.85                       // small extra shiver on top of the gust (map px)
   };
   var windMax = LOW ? 2000 : 8000;      // most tufts drawn per frame
   var windBudget = windMax;
@@ -703,11 +728,41 @@
   var visIdx = new Int32Array(SIZE * SIZE);
   var reducedMotion = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Where every tuft stands and how tall and leaning its three blades are: worked out once per map. */
+  function buildSheet() {
+    var k = base.width / W;
+    sheetCW = Math.ceil(SPR_W * k); sheetCH = Math.ceil(SPR_H * k);
+    sheet = document.createElement('canvas');
+    sheet.width = sheetCW * SWAY_FRAMES; sheet.height = sheetCH * VARIANTS_N;
+    var c = sheet.getContext('2d');
+    var colours = ['rgba(84,158,58,0.60)', 'rgba(36,96,28,0.60)', 'rgba(158,218,108,0.70)']; // left, middle, right blade
+    var lo = -WIND.flutter, hi = WIND.amp + WIND.flutter;
+    for (var v = 0; v < VARIANTS_N; v++) {
+      for (var f = 0; f < SWAY_FRAMES; f++) {
+        var sway = lo + (hi - lo) * f / (SWAY_FRAMES - 1);
+        var w = Math.max(0, Math.min(1, sway / WIND.amp));
+        c.setTransform(k, 0, 0, k, f * sheetCW, v * sheetCH);
+        c.lineCap = 'round';
+        c.lineWidth = 1.5;
+        for (var n = 0; n < 3; n++) {
+          var height = 4 + hash(v * 5, n * 3, 9) * 5.5;          // blade height
+          var lean = (hash(v * 3 + n, v * 7, 13) - 0.5) * 4;     // resting lean of the tip
+          var bx = SPR_OX + (n - 1) * 2.2, h = height * (1 - 0.10 * w);
+          var tip = lean + sway * (height / 7);                  // tall blades bend more
+          c.strokeStyle = colours[n];
+          c.beginPath();
+          c.moveTo(bx, SPR_OY);
+          c.quadraticCurveTo(bx + tip * 0.3, SPR_OY - h * 0.6, bx + tip, SPR_OY - h);
+          c.stroke();
+        }
+      }
+    }
+  }
+
+  /* Where every tuft stands, which shape it has and how it flutters: worked out once per map. */
   function buildTufts(map) {
     var N = SIZE * SIZE, T = TUFTS_PER_TILE, seed = map.seed | 0;
     var d = { cx: new Float32Array(N), cy: new Float32Array(N), px: new Float32Array(N * T), py: new Float32Array(N * T),
-      h: new Float32Array(N * T * 3), lean: new Float32Array(N * T * 3), ph: new Float32Array(N * T) };
+      shape: new Uint8Array(N * T), ph: new Float32Array(N * T) };
     for (var y = 0; y < SIZE; y++) {
       for (var x = 0; x < SIZE; x++) {
         var idx = y * SIZE + x, c = tileCenter(x, y);
@@ -716,14 +771,12 @@
           var s = tileSpot(c, x, y, i, 3, seed), k = idx * T + i;
           d.px[k] = s.px; d.py[k] = s.py;
           d.ph[k] = hash(x * 3 + i, y * 5, seed + 17) * Math.PI * 2;
-          for (var n = 0; n < 3; n++) {
-            d.h[k * 3 + n] = 4 + hash(x * 5 + i, y * 3 + n, seed + 9) * 5.5;            // blade height
-            d.lean[k * 3 + n] = (hash(x * 3 + n, y * 7 + i, seed + 13) - 0.5) * 4;      // resting lean of the tip
-          }
+          d.shape[k] = Math.floor(hash(x * 5 + i, y * 3, seed + 9) * VARIANTS_N);
         }
       }
     }
     tuftData = d;
+    if (!sheet) buildSheet();
   }
 
   function drawWind(t) {
@@ -757,8 +810,9 @@
     if (!n) return;
     var per = reducedMotion ? TUFTS_PER_TILE : Math.max(1, Math.min(LOW ? 5 : TUFTS_PER_TILE, Math.floor(windBudget / n)));
 
-    var dark = new Path2D(), mid = new Path2D(), light = new Path2D();
     var wt = t * WIND.speed, wk = WIND.k;
+    var lo = -WIND.flutter, perSway = (SWAY_FRAMES - 1) / (WIND.amp + 2 * WIND.flutter);
+    bctx.save();
     for (var v = 0; v < n; v++) {
       var base0 = visIdx[v] * TUFTS_PER_TILE;
       /* A fixed random number per tile rounds fractions up or down, so medium stays at a third of high even when
@@ -770,21 +824,16 @@
         var w = 0.5 + 0.5 * Math.sin(phi);                   // 0 in the lulls, 1 at the crest of a gust
         w *= w;
         var sway = w * WIND.amp + Math.sin(phi * 3.3 - wt * 1.6 + d.ph[k]) * (0.35 + 0.5 * w); // push of the gust + a little flutter
-        for (var b = 0; b < 3; b++) {
-          var bx = px + (b - 1) * 2.2, h = d.h[k * 3 + b] * (1 - 0.10 * w);
-          var tip = d.lean[k * 3 + b] + sway * (d.h[k * 3 + b] / 7); // tall blades bend more
-          var path = b === 1 ? dark : b === 0 ? mid : light;
-          path.moveTo(bx, py);
-          path.quadraticCurveTo(bx + tip * 0.3, py - h * 0.6, bx + tip, py - h);
-        }
+        var f = ((sway - lo) * perSway + 0.5) | 0;
+        f = f < 0 ? 0 : f >= SWAY_FRAMES ? SWAY_FRAMES - 1 : f;
+        bctx.drawImage(sheet, f * sheetCW, d.shape[k] * sheetCH, sheetCW, sheetCH, px - SPR_OX, py - SPR_OY, SPR_W, SPR_H);
       }
     }
+    bctx.restore();
+
+    /* The sheen repaints the whole visible lawn, so only High on a capable device gets it. */
+    if (gfx !== 'high' || LOW) return;
     bctx.save();
-    bctx.lineCap = 'round';
-    bctx.lineWidth = 1.5;
-    bctx.strokeStyle = 'rgba(36,96,28,0.60)'; bctx.stroke(dark);
-    bctx.strokeStyle = 'rgba(84,158,58,0.60)'; bctx.stroke(mid);
-    bctx.strokeStyle = 'rgba(158,218,108,0.70)'; bctx.stroke(light);
 
     /* Sheen: bands of light that ride the gusts (same wave as the tufts). */
     mapDiamondPath(bctx);
@@ -802,7 +851,9 @@
 
   function windLoop(now) {
     windRaf = requestAnimationFrame(windLoop);
-    if (now - windLast < windFrameMs) return;
+    /* While the view is being dragged or zoomed, spend the frames on that: the grass updates a third as often. */
+    if (now - windLast < (now < busyUntil ? windFrameMs * 3 : windFrameMs)) return;
+    if (document.querySelector('.modal:not([hidden])')) return; // a window is open over the village
     windLast = now;
     var t0 = performance.now();
     drawWind(now / 1000);
@@ -810,6 +861,13 @@
     windCost = windCost * 0.9 + (performance.now() - t0) * 0.1;
     if (windCost > 12 && windBudget > 900) windBudget = Math.max(900, windBudget * 0.85);
     else if (windCost < 4 && windBudget < windMax) windBudget = Math.min(windMax, windBudget * 1.05);
+  }
+  var busyUntil = 0;
+  var viewportEl = document.getElementById('viewport');
+  function markBusy() { busyUntil = performance.now() + 200; }
+  if (viewportEl) {
+    viewportEl.addEventListener('wheel', markBusy, { capture: true, passive: true });
+    viewportEl.addEventListener('pointermove', function (e) { if (e.buttons) markBusy(); }, { capture: true, passive: true });
   }
   function startWind() {
     if (windRaf || !WIND.on || !GFX_LEVELS[gfx].share || reducedMotion || document.hidden) return;
@@ -853,6 +911,7 @@
     getGraphics: function () { return gfx; },
     setGraphics: setGraphics,
     drawTreeModel: drawTreeModel,
+    drawTreeSprite: drawTreeSprite,
     tileCenter: tileCenter,
     diamondPath: diamondPath,
     pickTile: pickTile

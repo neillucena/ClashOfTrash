@@ -1394,7 +1394,8 @@
       var fsig = farmPillSignature();
       if (fsig !== farmPillSig) { farmPillSig = fsig; pendDirty = true; }
     }
-    if (shopEl.hidden && ts - drawTs >= drawGap() && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
+    /* At home, 30 redraws a second is plenty for walking troops and timers (battles keep their own pace). */
+    if (shopEl.hidden && ts - drawTs >= Math.max(drawGap(), 32) && (pendDirty || (needsAnim() && ts - animTs > ANIM_MS))) { animTs = drawTs = ts; pendDirty = false; drawBuildings(); }
     requestAnimationFrame(frame);
   });
 
@@ -1976,7 +1977,7 @@
     c.save();
 
     /* The model (trunk, canopy, shadow) is shared with the scenery backdrop: public/render.js > drawTreeModel. */
-    G.drawTreeModel(c, cx, cy, 1, t.v === 1, t.x * 31 + t.y * 17);
+    G.drawTreeSprite(c, cx, cy, t.v === 1, t.x * 31 + t.y * 17);
 
     /* Cutting progress: countdown bar above the canopy. */
     if (t.cutAt) {
